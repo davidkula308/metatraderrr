@@ -67,7 +67,34 @@ function toIcon(file: File): Promise<string> {
   });
 }
 
+/** Point the page at the freshly saved manifest/icon so the phone stops using its cached copy. */
+function refreshHomeScreenLinks(name: string) {
+  const v = Date.now();
+  const set = (sel: string, make: () => HTMLElement, attr: string, val: string) => {
+    let el = document.head.querySelector(sel) as HTMLElement | null;
+    if (!el) { el = make(); document.head.appendChild(el); }
+    el.setAttribute(attr, val);
+  };
+  const link = (rel: string) => () => Object.assign(document.createElement("link"), { rel });
+  const meta = (n: string) => () => Object.assign(document.createElement("meta"), { name: n });
+  set('link[rel="manifest"]', link("manifest"), "href", `/api/public/manifest?v=${v}`);
+  set('link[rel="apple-touch-icon"]', link("apple-touch-icon"), "href", `/api/public/app-icon?v=${v}`);
+  set('meta[name="apple-mobile-web-app-title"]', meta("apple-mobile-web-app-title"), "content", name);
+  set('meta[name="application-name"]', meta("application-name"), "content", name);
+  document.title = name;
+}
+
 function HomeScreenSection({ a }: { a: AdminConfig }) {
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      patchAdmin({ appName: (a.appName ?? "").trim(), appIcon: a.appIcon ?? "" });
+      await new Promise((r) => setTimeout(r, 1500));
+      refreshHomeScreenLinks((a.appName ?? "").trim() || "MetaTrader 5");
+      toast.success("Saved. Remove the old home-screen icon and add the app again to see the new one.", { duration: 7000 });
+    } finally { setSaving(false); }
+  };
   return (
     <Section title="Home screen app">
       <Field label="App name" hint="Shown under the icon when the app is added to the home screen.">
@@ -92,8 +119,11 @@ function HomeScreenSection({ a }: { a: AdminConfig }) {
             }} />
           </label>
           {a.appIcon && <button type="button" className="text-[14px] text-muted-foreground" onClick={() => patchAdmin({ appIcon: "" })}>Use default</button>}
+          <button type="button" disabled={saving} onClick={save} className="ml-auto rounded-lg bg-primary px-3 py-2 text-[14px] font-medium text-primary-foreground disabled:opacity-60">
+            {saving ? "Saving…" : "Save icon & name"}
+          </button>
         </div>
-        <span className="mt-1 block text-[12px] text-muted-foreground">Phones pick up the new name and icon when the app is next added to the home screen.</span>
+        <span className="mt-1 block text-[12px] text-muted-foreground">After saving, phones show the new icon and name once the app is removed from the home screen and added again (phones keep the old icon until then).</span>
       </div>
     </Section>
   );
