@@ -27,6 +27,8 @@ const adminPatch = z
     startTime: z.string().max(10),
     batchDelay: duration,
     useTpSl: z.boolean(),
+    appName: z.string().max(30),
+    appIcon: z.string().max(400_000).regex(/^$|^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/),
   })
   .partial();
 

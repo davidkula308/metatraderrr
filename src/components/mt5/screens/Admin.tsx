@@ -44,6 +44,62 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 const inputCls =
   "font-num h-11 w-full rounded-lg border border-input bg-background px-3 text-[16px] text-foreground outline-none focus:border-primary";
 
+/** Shrink an uploaded picture to a 512px square PNG so it stays small enough to save. */
+function toIcon(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 512;
+      const ctx = c.getContext("2d");
+      if (!ctx) return reject(new Error("no canvas"));
+      const k = Math.max(512 / img.width, 512 / img.height);
+      const w = img.width * k, h = img.height * k;
+      ctx.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL("image/png");
+      if (out.length > 380_000) out = c.toDataURL("image/webp", 0.85);
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error("bad image"));
+    img.src = url;
+  });
+}
+
+function HomeScreenSection({ a }: { a: AdminConfig }) {
+  return (
+    <Section title="Home screen app">
+      <Field label="App name" hint="Shown under the icon when the app is added to the home screen.">
+        <input value={a.appName ?? ""} maxLength={30} placeholder="MetaTrader 5" onChange={(e) => patchAdmin({ appName: e.target.value })} className={inputCls} />
+      </Field>
+      <div>
+        <span className="text-[14px] font-medium text-foreground">App icon</span>
+        <div className="mt-2 flex items-center gap-3">
+          <img src={a.appIcon || "/app-icon.png"} alt="App icon" className="h-16 w-16 rounded-2xl border border-input object-cover" />
+          <label className="cursor-pointer rounded-lg border border-input px-3 py-2 text-[14px] text-primary">
+            Upload image
+            <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              try {
+                const icon = await toIcon(f);
+                if (icon.length > 400_000) return void toast.error("Image is too large");
+                patchAdmin({ appIcon: icon });
+                toast.success("App icon updated");
+              } catch { toast.error("Could not read that image"); }
+            }} />
+          </label>
+          {a.appIcon && <button type="button" className="text-[14px] text-muted-foreground" onClick={() => patchAdmin({ appIcon: "" })}>Use default</button>}
+        </div>
+        <span className="mt-1 block text-[12px] text-muted-foreground">Phones pick up the new name and icon when the app is next added to the home screen.</span>
+      </div>
+    </Section>
+  );
+}
+
+
 function NumInput({ value, onChange, step = 1, min = 0 }: { value: number; onChange: (v: number) => void; step?: number; min?: number }) {
   const [txt, setTxt] = useState(String(value));
   useEffect(() => {
@@ -245,6 +301,8 @@ function AdminPanel() {
             <PositionsList emptyText="No trades" />
           </div>
         </Section>
+
+        <HomeScreenSection a={a} />
 
         <Section title="Account">
           <Field label="Account balance (USD)" hint="Set balance adds a deposit or withdrawal. Reset clears all trades and history.">

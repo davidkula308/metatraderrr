@@ -28,6 +28,8 @@ import { Route as OrderRouteImport } from './routes/order'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SymbolsRouteImport } from './routes/symbols'
 import { Route as TradeRouteImport } from './routes/trade'
+import { Route as ApiPublicAppIconRouteImport } from './routes/api/public/app-icon'
+import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicRemoteConfigRouteImport } from './routes/api/public/remote-config'
 import { Route as ApiPublicTickRouteImport } from './routes/api/public/tick'
 
@@ -126,6 +128,16 @@ const TradeRoute = TradeRouteImport.update({
   path: '/trade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAppIconRoute = ApiPublicAppIconRouteImport.update({
+  id: '/api/public/app-icon',
+  path: '/api/public/app-icon',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicManifestRoute = ApiPublicManifestRouteImport.update({
+  id: '/api/public/manifest',
+  path: '/api/public/manifest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicRemoteConfigRoute = ApiPublicRemoteConfigRouteImport.update({
   id: '/api/public/remote-config',
   path: '/api/public/remote-config',
@@ -157,6 +169,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/app-icon': typeof ApiPublicAppIconRoute
+  '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
 }
@@ -180,6 +194,8 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/app-icon': typeof ApiPublicAppIconRoute
+  '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
 }
@@ -204,6 +220,8 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/app-icon': typeof ApiPublicAppIconRoute
+  '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
 }
@@ -229,6 +247,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/app-icon'
+    | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
   fileRoutesByTo: FileRoutesByTo
@@ -252,6 +272,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/app-icon'
+    | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
   id:
@@ -275,6 +297,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/app-icon'
+    | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
   fileRoutesById: FileRoutesById
@@ -299,6 +323,8 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SymbolsRoute: typeof SymbolsRoute
   TradeRoute: typeof TradeRoute
+  ApiPublicAppIconRoute: typeof ApiPublicAppIconRoute
+  ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicRemoteConfigRoute: typeof ApiPublicRemoteConfigRoute
   ApiPublicTickRoute: typeof ApiPublicTickRoute
 }
@@ -438,6 +464,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/app-icon': {
+      id: '/api/public/app-icon'
+      path: '/api/public/app-icon'
+      fullPath: '/api/public/app-icon'
+      preLoaderRoute: typeof ApiPublicAppIconRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/manifest': {
+      id: '/api/public/manifest'
+      path: '/api/public/manifest'
+      fullPath: '/api/public/manifest'
+      preLoaderRoute: typeof ApiPublicManifestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/remote-config': {
       id: '/api/public/remote-config'
       path: '/api/public/remote-config'
@@ -475,6 +515,8 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SymbolsRoute: SymbolsRoute,
   TradeRoute: TradeRoute,
+  ApiPublicAppIconRoute: ApiPublicAppIconRoute,
+  ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicRemoteConfigRoute: ApiPublicRemoteConfigRoute,
   ApiPublicTickRoute: ApiPublicTickRoute,
 }

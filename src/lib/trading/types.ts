@@ -98,6 +98,10 @@ export interface AdminConfig {
   startTime: string;
   batchDelay: Duration;
   useTpSl: boolean;
+  /** Name shown under the icon on the phone home screen. */
+  appName?: string;
+  /** Home-screen icon as a PNG data URL (empty = default). */
+  appIcon?: string;
 }
 
 export interface Batch {
