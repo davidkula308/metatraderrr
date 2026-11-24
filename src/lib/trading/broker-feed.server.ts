@@ -31,7 +31,7 @@ export const brokerActionSchema = z.discriminatedUnion("action", [
 export function brokerView(snap: TerminalSnapshot) {
   const s = snap.shared;
   const prices = s.display;
-  const sum = summarize(s.account.balance, s.positions, prices, s.account.leverage, prices);
+  const sum = summarize(s.account.balance, s.positions, prices, s.account.leverage);
   return {
     serverTime: snap.serverTime,
     account: {
