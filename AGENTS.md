@@ -36,3 +36,4 @@ use the editor.
 - The Android app is a thin WebView wrapper around the published site, built from `android/` by `android/build.sh` into `public/downloads/`. Why: the app updates itself whenever the site is republished; only a wrapper change needs a new APK.
 - Remote commands use a bearer-secret-verified public receiver and the terminal's existing versioned commit; remote settings live in that same singleton JSON record, and private contact fields are removed from snapshots. Why: concurrent local and remote changes must remain atomic without exposing contact data.
 - Remote mixed-direction simulation uses per-position marks and the existing position-profit and settlement formulas. Why: buy and sell positions cannot all win at one shared market price.
+- The Android build reads app name, colours (web manifest) and APP_HOST at build time; android/keystore.properties + release.keystore must be reused for every APK. Why: updates must install over older versions.

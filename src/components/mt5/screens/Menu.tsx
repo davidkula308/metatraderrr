@@ -202,6 +202,11 @@ export function SettingsScreen() {
   const [checking, setChecking] = useState(false);
   const hydrated = useHydrated();
   const inApp = hydrated && isAndroidApp();
+  const installWebApp = async () => {
+    const p = (window as unknown as { __installPrompt?: { prompt: () => Promise<void> } }).__installPrompt;
+    if (p) { await p.prompt(); return; }
+    toast("Open your browser menu and tap “Add to Home screen” / “Install app”");
+  };
   const checkUpdates = async () => {
     if (checking) return;
     setChecking(true);
@@ -246,14 +251,25 @@ export function SettingsScreen() {
           }}
         />
         {!inApp && (
-          <a href={APK_URL} download="TradeSim5.apk" className="block">
+          <>
+            <a href={APK_URL} download="TradeSim5.apk" className="block">
+              <SettingRow
+                title="Download APK File"
+                sub="Android app for this account"
+                right={<Download className="h-5 w-5 text-primary" />}
+                onClick={() => toast("Downloading the app… open the file to install it")}
+              />
+            </a>
             <SettingRow
-              title="Install app"
-              sub="Download the Android app (APK)"
+              title="Install App"
+              sub="Add to your home screen"
               right={<Download className="h-5 w-5 text-primary" />}
-              onClick={() => toast("Downloading the app… open the file to install it")}
+              onClick={() => void installWebApp()}
             />
-          </a>
+            <div className="px-4 pb-3 text-[12px] leading-snug text-muted-foreground">
+              The APK download works only after the app is published. Your phone will ask permission to install apps from unknown sources.
+            </div>
+          </>
         )}
         <SettingRow
           title="Fetch latest updates"

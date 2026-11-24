@@ -14,4 +14,5 @@
 - [x] "Fetch latest updates" button in Settings that pulls the newest version and reloads
 - [x] New remote control key saved; receiver address on the new site
 - [x] Site icon + admin upload for home-screen icon and app name
+- [x] Download APK File + Install App buttons in Settings (APK rebuilt for metatraderrr.lovable.app)
 - [ ] Broker app (separate project) — waiting on user's screenshots

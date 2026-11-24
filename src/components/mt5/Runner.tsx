@@ -19,6 +19,8 @@ export function TerminalRunner() {
 
   useEffect(() => {
     hydrate();
+    const onPrompt = (e: Event) => { e.preventDefault(); (window as unknown as { __installPrompt?: Event }).__installPrompt = e; };
+    window.addEventListener("beforeinstallprompt", onPrompt);
     captureBaseline();
     setTransport({
       sync: (d) => syncFn({ data: d }) as Promise<Snapshot>,
@@ -42,6 +44,7 @@ export function TerminalRunner() {
     document.addEventListener("visibilitychange", onVis);
     return () => {
       clearInterval(id);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [syncFn, sendFn]);

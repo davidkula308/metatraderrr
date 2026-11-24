@@ -18,9 +18,9 @@ import android.webkit.WebViewClient;
 
 /** Thin wrapper: shows the published web app full screen, so it always runs the latest version. */
 public class MainActivity extends Activity {
-    static final String HOST = "metatraderr5.lovable.app";
+    static final String HOST = BuildConfig.HOST;
     static final String START_URL = "https://" + HOST + "/?app=android";
-    static final int VERSION_CODE = 1;
+    static final int VERSION_CODE = 2;
 
     private WebView web;
 
@@ -28,8 +28,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Window w = getWindow();
-        w.setStatusBarColor(Color.WHITE);
-        w.setNavigationBarColor(Color.WHITE);
+        int theme = Color.parseColor(BuildConfig.THEME_COLOR);
+        w.setStatusBarColor(theme);
+        w.setNavigationBarColor(theme);
         if (Build.VERSION.SDK_INT >= 26) {
             w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         } else {
@@ -37,7 +38,7 @@ public class MainActivity extends Activity {
         }
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.WHITE);
+        web.setBackgroundColor(Color.parseColor(BuildConfig.BACKGROUND_COLOR));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
