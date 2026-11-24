@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/public/manifest")({
     return Response.json({
       id: "/", name: b.name, short_name: b.name, start_url: "/", display: "standalone",
       background_color: "#ffffff", theme_color: "#ffffff",
-      icons: [{ src: `/api/public/app-icon?v=${v}`, sizes: "512x512", type: "image/png", purpose: "any" }],
+      icons: [{ src: `/api/public/app-icon?v=${v}`, sizes: "512x512", purpose: "any" }],
     }, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-cache" } });
   } } },
 });

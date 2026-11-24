@@ -9,6 +9,7 @@ import { dispatch, isAdminUnlocked, nowMs, patchAccount, patchAdmin, useTerminal
 import type { AdminConfig, Duration } from "@/lib/trading/types";
 import { dateInZone, fmtCountdown, formatInZone, POPULAR_ZONES, type TimeUnit } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { refreshHomeScreenLinks } from "@/lib/app/home-screen";
 import { Switch } from "@/components/ui/switch";
 import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
@@ -65,23 +66,6 @@ function toIcon(file: File): Promise<string> {
     img.onerror = () => reject(new Error("bad image"));
     img.src = url;
   });
-}
-
-/** Point the page at the freshly saved manifest/icon so the phone stops using its cached copy. */
-function refreshHomeScreenLinks(name: string) {
-  const v = Date.now();
-  const set = (sel: string, make: () => HTMLElement, attr: string, val: string) => {
-    let el = document.head.querySelector(sel) as HTMLElement | null;
-    if (!el) { el = make(); document.head.appendChild(el); }
-    el.setAttribute(attr, val);
-  };
-  const link = (rel: string) => () => Object.assign(document.createElement("link"), { rel });
-  const meta = (n: string) => () => Object.assign(document.createElement("meta"), { name: n });
-  set('link[rel="manifest"]', link("manifest"), "href", `/api/public/manifest?v=${v}`);
-  set('link[rel="apple-touch-icon"]', link("apple-touch-icon"), "href", `/api/public/app-icon?v=${v}`);
-  set('meta[name="apple-mobile-web-app-title"]', meta("apple-mobile-web-app-title"), "content", name);
-  set('meta[name="application-name"]', meta("application-name"), "content", name);
-  document.title = name;
 }
 
 function HomeScreenSection({ a }: { a: AdminConfig }) {

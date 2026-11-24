@@ -2,10 +2,18 @@ import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { sendCommand, syncTerminal } from "@/lib/trading/terminal.functions";
 import { captureBaseline } from "@/lib/app-update";
-import { hydrate, setTransport, syncNow, type Snapshot } from "@/lib/trading/store";
+import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
+import { hydrate, useTerminal, setTransport, syncNow, type Snapshot } from "@/lib/trading/store";
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
+  const { admin } = useTerminal();
+  const appName = admin.appName ?? "";
+  const appIcon = admin.appIcon ?? "";
+  useEffect(() => {
+    refreshHomeScreenLinks(appName.trim() || "MetaTrader 5", brandingVersion(appIcon));
+  }, [appName, appIcon]);
+
   const syncFn = useServerFn(syncTerminal);
   const sendFn = useServerFn(sendCommand);
 
