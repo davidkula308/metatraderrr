@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.terminal IS 'Shared trading terminal state (singleton row)';

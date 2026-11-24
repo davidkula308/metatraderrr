@@ -8,6 +8,13 @@
       "when": 1795523866827,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795559997393,
+      "tag": "0001_terminal_comment",
+      "breakpoints": true
     }
   ]
 }
