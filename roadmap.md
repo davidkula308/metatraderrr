@@ -1,0 +1,14 @@
+# Roadmap
+- [x] Add secure remote receiver and validate all remote settings
+- [x] Apply remote trading, account, appearance and latest-change-wins rules
+- [x] Test remote commands (real shared key, live UI, profitable closure and history)
+- [x] Republish receiver with saved shared key and verify published connection (200 with key, 401 without)
+- [x] Provide shared-key Generate form
+- [x] Provide published connection address: https://metatraderr5.lovable.app/api/public/remote-config
+- [x] Fix live prices not showing (price source rate-limited) — add backup sources
+- [x] Share account, admin settings and trades across all phones (Lovable Cloud)
+- [x] Keep simulation running when the app is closed (scheduled server tick every minute; works on the published site)
+- [x] Verify a full batch opens, closes in profit and grows the balance in the app
+- [x] Check Quotes, Charts, Trade, Admin and Settings at phone size
+- [x] Android app (APK) that opens the published site; downloadable from Settings next to Admin ("Install app")
+- [x] "Fetch latest updates" button in Settings that pulls the newest version and reloads
