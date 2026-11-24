@@ -16,9 +16,10 @@ export type Command =
   | { t: "resume" }
   | { t: "stop" }
   | { t: "setBalance"; value: number }
+  | { t: "withdraw"; amount: number }
   | { t: "reset"; value: number };
 
-const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "reset"]);
+const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "withdraw", "reset"]);
 
 export function needsAdmin(cmd: Command): boolean {
   return ADMIN_ONLY.has(cmd.t);
@@ -77,6 +78,11 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
       return { state: stopEngineNow({ ...s, remote: s.remote ? { ...s.remote, active: false } : null }, now), result: {} };
     case "setBalance":
       return { state: balanceOperation({ ...s, remote: s.remote ? { ...s.remote, config: { ...s.remote.config, balance: cmd.value } } : null }, cmd.value - s.account.balance, now), result: {} };
+    case "withdraw": {
+      const amount = Math.min(Math.max(0, cmd.amount), s.account.balance);
+      const next = balanceOperation(s, -amount, now);
+      return { state: { ...next, remote: next.remote ? { ...next.remote, config: { ...next.remote.config, balance: next.account.balance } } : null }, result: { profit: -amount } };
+    }
     case "reset": {
       const fresh = initialState(now);
       const deals = fresh.deals.map((d) => ({ ...d, profit: cmd.value }));

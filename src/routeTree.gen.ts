@@ -29,6 +29,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SymbolsRouteImport } from './routes/symbols'
 import { Route as TradeRouteImport } from './routes/trade'
 import { Route as ApiPublicAppIconRouteImport } from './routes/api/public/app-icon'
+import { Route as ApiPublicBrokerRouteImport } from './routes/api/public/broker'
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicRemoteConfigRouteImport } from './routes/api/public/remote-config'
 import { Route as ApiPublicTickRouteImport } from './routes/api/public/tick'
@@ -133,6 +134,11 @@ const ApiPublicAppIconRoute = ApiPublicAppIconRouteImport.update({
   path: '/api/public/app-icon',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBrokerRoute = ApiPublicBrokerRouteImport.update({
+  id: '/api/public/broker',
+  path: '/api/public/broker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicManifestRoute = ApiPublicManifestRouteImport.update({
   id: '/api/public/manifest',
   path: '/api/public/manifest',
@@ -170,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
+  '/api/public/broker': typeof ApiPublicBrokerRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
@@ -195,6 +202,7 @@ export interface FileRoutesByTo {
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
+  '/api/public/broker': typeof ApiPublicBrokerRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
@@ -221,6 +229,7 @@ export interface FileRoutesById {
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
+  '/api/public/broker': typeof ApiPublicBrokerRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/symbols'
     | '/trade'
     | '/api/public/app-icon'
+    | '/api/public/broker'
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
@@ -273,6 +283,7 @@ export interface FileRouteTypes {
     | '/symbols'
     | '/trade'
     | '/api/public/app-icon'
+    | '/api/public/broker'
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
@@ -298,6 +309,7 @@ export interface FileRouteTypes {
     | '/symbols'
     | '/trade'
     | '/api/public/app-icon'
+    | '/api/public/broker'
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
@@ -324,6 +336,7 @@ export interface RootRouteChildren {
   SymbolsRoute: typeof SymbolsRoute
   TradeRoute: typeof TradeRoute
   ApiPublicAppIconRoute: typeof ApiPublicAppIconRoute
+  ApiPublicBrokerRoute: typeof ApiPublicBrokerRoute
   ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicRemoteConfigRoute: typeof ApiPublicRemoteConfigRoute
   ApiPublicTickRoute: typeof ApiPublicTickRoute
@@ -471,6 +484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAppIconRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/broker': {
+      id: '/api/public/broker'
+      path: '/api/public/broker'
+      fullPath: '/api/public/broker'
+      preLoaderRoute: typeof ApiPublicBrokerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/manifest': {
       id: '/api/public/manifest'
       path: '/api/public/manifest'
@@ -516,6 +536,7 @@ const rootRouteChildren: RootRouteChildren = {
   SymbolsRoute: SymbolsRoute,
   TradeRoute: TradeRoute,
   ApiPublicAppIconRoute: ApiPublicAppIconRoute,
+  ApiPublicBrokerRoute: ApiPublicBrokerRoute,
   ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicRemoteConfigRoute: ApiPublicRemoteConfigRoute,
   ApiPublicTickRoute: ApiPublicTickRoute,

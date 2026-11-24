@@ -101,3 +101,8 @@ export async function runCycle(opts: { cmd?: Command; remoteConfig?: RemoteConfi
   const logs = opts.noLogs ? [] : await readLogs(full ? 0 : (opts.since ?? 0));
   return { shared: { ...shared, remote: publicRemote(shared.remote) }, logs, full, serverTime: Date.now(), result };
 }
+
+export async function loadPositionTickets(): Promise<number[]> {
+  const row = await load();
+  return (row?.state.positions ?? []).map((p) => p.ticket);
+}

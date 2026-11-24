@@ -1,0 +1,37 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/api/public/broker")({
+  server: { handlers: {
+    OPTIONS: async () => {
+      const { brokerCors } = await import("@/lib/trading/broker-feed.server");
+      return new Response(null, { status: 204, headers: brokerCors });
+    },
+    GET: async ({ request }) => {
+      const { brokerCors, brokerAuthorized, brokerView } = await import("@/lib/trading/broker-feed.server");
+      if (!(await brokerAuthorized(request, process.env["BROKER_KEY"]))) return Response.json({ ok: false }, { status: 401, headers: brokerCors });
+      try {
+        const { runCycle } = await import("@/lib/trading/terminal.server");
+        return Response.json({ ok: true, ...brokerView(await runCycle({ noLogs: true })) }, { headers: brokerCors });
+      } catch {
+        return Response.json({ ok: false, error: "Busy, retry" }, { status: 503, headers: brokerCors });
+      }
+    },
+    POST: async ({ request }) => {
+      const { brokerCors, brokerAuthorized, brokerView, brokerActionSchema } = await import("@/lib/trading/broker-feed.server");
+      if (!(await brokerAuthorized(request, process.env["BROKER_KEY"]))) return Response.json({ ok: false }, { status: 401, headers: brokerCors });
+      let body: unknown;
+      try { body = JSON.parse((await request.text()).slice(0, 20_000)); } catch { return Response.json({ ok: false }, { status: 400, headers: brokerCors }); }
+      const parsed = brokerActionSchema.safeParse(body);
+      if (!parsed.success) return Response.json({ ok: false, error: "Invalid action" }, { status: 400, headers: brokerCors });
+      try {
+        const { runCycle, loadPositionTickets } = await import("@/lib/trading/terminal.server");
+        const a = parsed.data;
+        const cmd = a.action === "withdraw" ? { t: "withdraw" as const, amount: a.amount }
+          : { t: "close" as const, tickets: a.action === "close" ? a.tickets : await loadPositionTickets() };
+        return Response.json({ ok: true, ...brokerView(await runCycle({ cmd, noLogs: true })) }, { headers: brokerCors });
+      } catch {
+        return Response.json({ ok: false, error: "Busy, retry" }, { status: 503, headers: brokerCors });
+      }
+    },
+  } },
+});
