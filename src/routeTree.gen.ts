@@ -35,6 +35,7 @@ import { Route as ApiPublicLicensingRouteImport } from './routes/api/public/lice
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicRemoteConfigRouteImport } from './routes/api/public/remote-config'
 import { Route as ApiPublicTickRouteImport } from './routes/api/public/tick'
+import { Route as ApiPublicCryptoTransfersTransferIdRouteImport } from './routes/api/public/crypto-transfers/$transferId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -166,6 +167,12 @@ const ApiPublicTickRoute = ApiPublicTickRouteImport.update({
   path: '/api/public/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCryptoTransfersTransferIdRoute =
+  ApiPublicCryptoTransfersTransferIdRouteImport.update({
+    id: '/api/public/crypto-transfers/$transferId',
+    path: '/api/public/crypto-transfers/$transferId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
+  '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -222,6 +230,7 @@ export interface FileRoutesByTo {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
+  '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -251,6 +260,7 @@ export interface FileRoutesById {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
+  '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -281,6 +291,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
+    | '/api/public/crypto-transfers/$transferId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
+    | '/api/public/crypto-transfers/$transferId'
   id:
     | '__root__'
     | '/'
@@ -337,6 +349,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
+    | '/api/public/crypto-transfers/$transferId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -366,6 +379,7 @@ export interface RootRouteChildren {
   ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicRemoteConfigRoute: typeof ApiPublicRemoteConfigRoute
   ApiPublicTickRoute: typeof ApiPublicTickRoute
+  ApiPublicCryptoTransfersTransferIdRoute: typeof ApiPublicCryptoTransfersTransferIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -552,6 +566,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/crypto-transfers/$transferId': {
+      id: '/api/public/crypto-transfers/$transferId'
+      path: '/api/public/crypto-transfers/$transferId'
+      fullPath: '/api/public/crypto-transfers/$transferId'
+      preLoaderRoute: typeof ApiPublicCryptoTransfersTransferIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -582,6 +603,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicRemoteConfigRoute: ApiPublicRemoteConfigRoute,
   ApiPublicTickRoute: ApiPublicTickRoute,
+  ApiPublicCryptoTransfersTransferIdRoute:
+    ApiPublicCryptoTransfersTransferIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

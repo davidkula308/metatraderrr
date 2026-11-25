@@ -62,6 +62,60 @@ export type Database = {
         }
         Relationships: []
       }
+      crypto_transfers: {
+        Row: {
+          asset: string
+          created_at: string
+          credit_usdt: number
+          debit_usd: number
+          delivered_at: string | null
+          delivery_attempts: number
+          delivery_status: string
+          destination_address: string
+          last_error: string | null
+          network: string
+          next_attempt_at: string
+          source_account: string
+          status: string
+          transfer_id: string
+          wallet_id: string
+        }
+        Insert: {
+          asset?: string
+          created_at?: string
+          credit_usdt: number
+          debit_usd: number
+          delivered_at?: string | null
+          delivery_attempts?: number
+          delivery_status?: string
+          destination_address: string
+          last_error?: string | null
+          network?: string
+          next_attempt_at?: string
+          source_account: string
+          status?: string
+          transfer_id: string
+          wallet_id: string
+        }
+        Update: {
+          asset?: string
+          created_at?: string
+          credit_usdt?: number
+          debit_usd?: number
+          delivered_at?: string | null
+          delivery_attempts?: number
+          delivery_status?: string
+          destination_address?: string
+          last_error?: string | null
+          network?: string
+          next_attempt_at?: string
+          source_account?: string
+          status?: string
+          transfer_id?: string
+          wallet_id?: string
+        }
+        Relationships: []
+      }
       license_manager_config: {
         Row: {
           credential_hash: string
@@ -172,6 +226,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      crypto_transfer_debit: {
+        Args: {
+          p_expected: number
+          p_logs: Json
+          p_state: Json
+          p_transfer: Json
+        }
+        Returns: string
+      }
       license_bind: {
         Args: { p_app: string; p_device: string; p_hash: string; p_key: Json }
         Returns: Json

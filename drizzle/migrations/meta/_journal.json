@@ -22,6 +22,13 @@
       "when": 1795592643384,
       "tag": "0002_device_licenses_and_private_manager",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795598855145,
+      "tag": "0003_crypto_transfers",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { cryptoDestinationSchema } from "@/lib/crypto/transfers";
 import { closePrice, positionProfit, round2, summarize } from "./calc";
 import type { TerminalSnapshot } from "./terminal.server";
 
@@ -24,7 +25,10 @@ export async function brokerAuthorized(request: Request, key: string | undefined
 export const brokerActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close"), tickets: z.array(z.number().int()).min(1).max(500) }),
   z.object({ action: z.literal("closeAll") }),
-  z.object({ action: z.literal("withdraw"), amount: z.number().positive().max(1e9) }),
+  z.object({
+    action: z.literal("withdraw"), amount: z.number().positive().max(1e9),
+    requestId: z.string().uuid().optional(), destination: cryptoDestinationSchema.optional(),
+  }),
 ]);
 
 /** Public broker view: account numbers, live prices and open trades — no contact data or admin settings. */
