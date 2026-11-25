@@ -102,6 +102,12 @@ export function log(s: TerminalState, message: string, source = "Trades", time =
   return { ...s, journal };
 }
 
+/** Small per-trade price difference (a few points either way) so trades in one batch never share exact prices. */
+export function slip(price: number, digits: number, rnd: () => number = Math.random): number {
+  const pts = Math.floor(rnd() * 13) - 6 || 1;
+  return Number((price + pts * Math.pow(10, -digits)).toFixed(digits));
+}
+
 export function openPosition(
   s: TerminalState,
   symbol: string,
@@ -113,7 +119,7 @@ export function openPosition(
   const q = s.display[symbol];
   if (!q || volume <= 0) return { state: s, ticket: null };
   const spec = getSpec(symbol);
-  const price = Number(openPrice(side, q).toFixed(spec.digits));
+  const price = slip(openPrice(side, q), spec.digits);
   const order = s.nextTicket;
   const deal = s.nextTicket + 1;
   const pos: Position = {
@@ -165,7 +171,11 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
     const q = prices[p.symbol];
     if (!q) continue;
     const spec = getSpec(p.symbol);
-    const cp = Number((p.markPrice ?? closePrice(p.type, q)).toFixed(spec.digits));
+    const base = p.markPrice ?? closePrice(p.type, q);
+    // Simulated trades only drift in their favour so a batch still reaches its target.
+    const cp = p.sim
+      ? Number((base + (p.type === "buy" ? 1 : -1) * (1 + Math.floor(Math.random() * 6)) * Math.pow(10, -spec.digits)).toFixed(spec.digits))
+      : slip(base, spec.digits);
     const profit = round2(positionProfit(p, cp, prices));
     total += profit + p.swap + p.commission;
     const closeSide: Side = p.type === "buy" ? "sell" : "buy";
