@@ -122,10 +122,12 @@ export function withRealQuotes(s: TerminalState, quotes: MarketQuote[], now: num
   const real: Record<string, RealQuote> = { ...s.real };
   for (const q of quotes) {
     const d = getSpec(q.symbol).digits;
-    // Sources give fewer decimals than MT5 shows; keep the last digit alive within one point.
-    const jitter = d >= 3 ? Math.round((rnd() - 0.5) * 3) * Math.pow(10, -d) : 0;
+    // Live feeds refresh every few seconds; between refreshes the price keeps moving with a
+    // small, time-based wiggle sized by the pair's own daily range, so every app sees the same tick.
+    const wiggle = microMove(q.symbol, now, q.high - q.low, q.price, d);
+    const jitter = d >= 3 ? Math.round((rnd() - 0.5) * 2) * Math.pow(10, -d) : 0;
     real[q.symbol] = {
-      bid: Number((q.price + jitter).toFixed(d)),
+      bid: Number((q.price + wiggle + jitter).toFixed(d)),
       prevClose: q.prevClose,
       high: q.high,
       low: q.low,
@@ -134,6 +136,20 @@ export function withRealQuotes(s: TerminalState, quotes: MarketQuote[], now: num
   }
   const ns = { ...s, real };
   return { ...ns, display: computeDisplay(ns) };
+}
+
+/** Smooth, zero-centred price movement shared by every app (depends only on symbol and time). */
+export function microMove(symbol: string, now: number, range: number, price: number, digits: number): number {
+  let seed = 0;
+  for (const c of symbol) seed = (seed * 31 + c.charCodeAt(0)) % 1000;
+  const r = range > 0 ? range : price * 0.004;
+  const amp = Math.max(r * 0.004, Math.pow(10, -digits) * 4);
+  const t = now / 1000;
+  const w =
+    Math.sin(t * 1.7 + seed) * 0.45 +
+    Math.sin(t * 0.63 + seed * 1.3) * 0.35 +
+    Math.sin(t * 3.9 + seed * 0.7) * 0.2;
+  return w * amp;
 }
 
 /** Run the simulation from the last step up to `now`, in steps of about a second. */

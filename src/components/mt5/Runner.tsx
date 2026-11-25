@@ -39,7 +39,7 @@ export function TerminalRunner() {
       }
     };
     void loop();
-    const id = setInterval(loop, 1000);
+    const id = setInterval(loop, 500);
     const onVis = () => void loop();
     document.addEventListener("visibilitychange", onVis);
     return () => {

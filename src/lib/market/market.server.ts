@@ -128,7 +128,7 @@ async function fetchYahooQuotes(names: Set<string>): Promise<RealQuote[]> {
 }
 
 export async function fetchQuotes(): Promise<RealQuote[]> {
-  if (quoteCache && Date.now() - quoteCache.at < 1500) return quoteCache.data;
+  if (quoteCache && Date.now() - quoteCache.at < 800) return quoteCache.data;
 
   const primary = await fetchTradingView();
   const missing = new Set(SYMBOLS.map((s) => s.name).filter((n) => !primary.some((q) => q.symbol === n)));
