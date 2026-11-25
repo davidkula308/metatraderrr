@@ -120,7 +120,7 @@ describe("shared settings and accounting", () => {
     const config = { balance: 1000, historyDeposit: 500, charge: 10, version: 1 };
     let s = applyRemoteConfig(gold(), config, now);
     expect(s.account.balance).toBe(990);
-    expect(s.deals.find((d) => d.comment === "Remote history deposit")?.profit).toBe(500);
+    expect(s.deals.find((d) => d.profit === 500)?.profit).toBe(500);
     const count = s.deals.length;
     s = applyRemoteConfig(s, { ...config, version: 2 }, now + 1);
     expect(s.account.balance).toBe(990);

@@ -46,7 +46,7 @@ export function initialState(now = Date.now()): TerminalState {
         volume: 0,
         price: 0,
         profit: 1000,
-        comment: "D-DemoDeposit-USD",
+        comment: DEPOSIT_CAPTION,
       },
     ],
     orders: [],
@@ -214,6 +214,9 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
   return { state: st, profit: total };
 }
 
+export const DEPOSIT_CAPTION = "Deposit-USDT(SOL)-CPS-APP";
+export const WITHDRAWAL_CAPTION = "Withdrawal-USDT(SOL)-CPS-APP";
+
 export function balanceOperation(s: TerminalState, amount: number, now: number, comment?: string): TerminalState {
   if (!Number.isFinite(amount) || amount === 0) return s;
   return {
@@ -229,7 +232,7 @@ export function balanceOperation(s: TerminalState, amount: number, now: number, 
         volume: 0,
         price: 0,
         profit: round2(amount),
-        comment: comment ?? (amount > 0 ? "D-Deposit-USD" : "W-Withdrawal-USD"),
+        comment: comment ?? (amount > 0 ? DEPOSIT_CAPTION : WITHDRAWAL_CAPTION),
       },
       ...s.deals,
     ],

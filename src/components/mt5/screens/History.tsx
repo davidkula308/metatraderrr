@@ -1,3 +1,4 @@
+import { DEPOSIT_CAPTION, WITHDRAWAL_CAPTION } from "@/lib/trading/ops";
 import { useMemo, useState } from "react";
 import { ArrowDownUp, CalendarDays, CalendarRange, Check, ChartColumnIncreasing, CircleDollarSign } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -165,7 +166,7 @@ export function HistoryScreen() {
                 <span className="font-num text-[15px] text-muted-foreground">{fmtDateTime(d.time)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="font-condensed text-[15px] text-muted-foreground">{d.comment}</span>
+                <span className="font-condensed text-[15px] text-muted-foreground">{d.profit > 0 ? DEPOSIT_CAPTION : d.profit < 0 ? WITHDRAWAL_CAPTION : d.comment}</span>
                 <span className={cn("font-num text-[17px] font-semibold", d.profit < 0 ? "text-down" : "text-up")}>
                   {fmtMoney(d.profit)}
                 </span>
@@ -235,8 +236,8 @@ export function HistoryScreen() {
           ) : (
             <>
               <Row label="Profit:" value={fmtMoney(profit)} valueClass={profit < 0 ? "text-down" : "text-up"} />
-              <Row label="Deposit" value={fmtMoney(deposit)} />
-              {withdrawal !== 0 && <Row label="Withdrawal" value={fmtMoney(withdrawal)} />}
+              <Row label="Deposit:" value={fmtMoney(deposit)} />
+              {withdrawal !== 0 && <Row label="Withdrawal:" value={fmtMoney(withdrawal)} />}
               <Row label="Swap:" value={fmtMoney(swap)} />
               <Row label="Commission:" value={fmtMoney(commission)} />
               <Row label="Balance:" value={fmtMoney(balance)} />

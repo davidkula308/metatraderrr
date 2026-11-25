@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ShieldCheck } from "lucide-react";
 import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
-import { ClearHistorySection } from "./ClearHistory";
+import { ClearBalanceSection, ClearHistorySection } from "./ClearHistory";
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -387,6 +387,10 @@ function AdminPanel() {
 
         <Section title="Trade history">
           <ClearHistorySection inputCls={inputCls} />
+        </Section>
+
+        <Section title="Balance records">
+          <ClearBalanceSection />
         </Section>
 
         <Section title="Trades">

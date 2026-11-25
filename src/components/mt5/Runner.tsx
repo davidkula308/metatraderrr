@@ -10,6 +10,17 @@ export function TerminalRunner() {
   const { admin } = useTerminal();
   const appName = admin.appName ?? "";
   const appIcon = admin.appIcon ?? "";
+  // Installed app (home screen or Android): always open on the home screen, so Back returns there.
+  useEffect(() => {
+    const app = window.matchMedia("(display-mode: standalone)").matches || new URLSearchParams(location.search).get("app") === "android";
+    if (app && location.pathname !== "/" && window.history.length <= 2) {
+      const target = location.pathname + location.search;
+      window.history.replaceState(window.history.state, "", "/");
+      if (!target.startsWith("/settings")) window.history.pushState(window.history.state, "", target);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+  }, []);
+
   useEffect(() => {
     refreshHomeScreenLinks(appName.trim() || "MetaTrader 5", brandingVersion(appIcon));
   }, [appName, appIcon]);

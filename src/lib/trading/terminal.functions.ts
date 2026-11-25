@@ -74,6 +74,20 @@ export const sendCommand = createServerFn({ method: "POST" })
     return runCycle({ cmd, since: data.since, epoch: data.epoch });
   });
 
+/** Remove every deposit/withdrawal record, then add one deposit record equal to the current balance. */
+export const clearBalanceRecords = createServerFn({ method: "POST" })
+  .middleware([requireLicense])
+  .inputValidator((d: unknown) => z.object({ code: z.string().max(20) }).parse(d))
+  .handler(async ({ data }) => {
+    if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: n, error } = await supabaseAdmin.rpc("terminal_clear_balance_records");
+    if (error) throw new Error(`Could not clear balance records: ${error.message}`);
+    const { runCycle } = await import("./terminal.server");
+    await runCycle({ cmd: { t: "balanceRecord" }, noLogs: true });
+    return { removed: Number(n ?? 0) };
+  });
+
 /** Remove closed trades (and their trade deals/orders) from a chosen time onward. Balance records stay. */
 export const clearHistory = createServerFn({ method: "POST" })
   .middleware([requireLicense])

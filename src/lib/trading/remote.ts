@@ -50,10 +50,10 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
   };
   s = { ...s, account, admin, engine: { ...s.engine, config: admin } };
   if (patch.historyDeposit !== undefined && patch.historyDeposit !== old.historyDeposit) {
-    s = balanceOperation(s, patch.historyDeposit - (old.historyDeposit ?? 0), now, "Remote history deposit");
+    s = balanceOperation(s, patch.historyDeposit - (old.historyDeposit ?? 0), now, undefined);
   }
   if (patch.balance !== undefined && patch.balance !== old.balance) s = balanceOperation(s, patch.balance - s.account.balance, now);
-  if (patch.charge !== undefined && patch.charge !== old.charge) s = balanceOperation(s, -(patch.charge - (old.charge ?? 0)), now, "Remote charge");
+  if (patch.charge !== undefined && patch.charge !== old.charge) s = balanceOperation(s, -(patch.charge - (old.charge ?? 0)), now);
   if (patch.swap !== undefined || patch.commission !== undefined) s = { ...s, positions: s.positions.map((p) => ({
     ...p, swap: patch.swap ?? p.swap, commission: patch.commission ?? p.commission,
   })) };
