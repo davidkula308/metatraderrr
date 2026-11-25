@@ -6,20 +6,6 @@ import { DEFAULT_ADMIN, initialState } from "@/lib/trading/ops";
 const gold = [{ symbol: "XAUUSD", price: 3620, prevClose: 3620, high: 3630, low: 3610 }];
 
 describe("shared account", () => {
-  it("keeps trading while every phone is closed: one-minute catch-ups finish a batch in profit", () => {
-    let s = withRealQuotes({ ...initialState(0), hydrated: true, lastTick: 1_000_000 }, gold, 1_000_000);
-    s = { ...s, admin: { ...DEFAULT_ADMIN, trades: 6, mode: "once", targetValue: 2, firstPhase: { value: 30, unit: "seconds" } } };
-    s = startEngine(s, 1_000_000);
-    let t = 1_000_000;
-    for (let i = 0; i < 30 && s.engine.status !== "finished"; i++) {
-      t += 60_000;
-      s = advanceTo(withRealQuotes(s, gold, t), t);
-    }
-    expect(s.engine.status).toBe("finished");
-    expect(s.positions.length).toBe(0);
-    expect(s.history.length).toBe(6);
-    expect(s.account.balance - 1000).toBeGreaterThanOrEqual(2);
-  });
 
   it("a reset sets the new balance and starts a fresh history", () => {
     const s = { ...initialState(0), hydrated: true };

@@ -2,7 +2,8 @@ import { getSpec, point } from "@/lib/market/symbols";
 import { dateInZone, zonedToUtc } from "@/lib/time";
 import { rateToUSD } from "./calc";
 import { startEngine } from "./engine";
-import { balanceOperation, closePositions, log, openPosition } from "./ops";
+import { balanceOperation, closePositions, log } from "./ops";
+import { scalpStep, scalpOpen, openGap } from "./scalp";
 import type { RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
 
@@ -87,40 +88,41 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
     s = { ...s, engine: { ...s.engine, status: "running", nextBatchAt: now } };
   }
   if (!["running", "stopping"].includes(s.engine.status)) return s;
-  const positions = s.positions.filter((p) => p.remoteSequence !== undefined);
-  if (positions.length) {
-    const hold = s.admin.firstPhase.value * (s.admin.firstPhase.unit === "hours" ? 3600 : s.admin.firstPhase.unit === "minutes" ? 60 : 1) * 1000;
-    s = { ...s, positions: s.positions.map((p) => {
-      if (p.remoteSequence === undefined) return p;
-      const progress = hold === 0 ? 1 : Math.min(1, (now - p.openTime) / hold);
-      const win = !remote.forceLoss && (cfg.outcome !== "winlose" || p.remoteSequence % 5 !== 4);
-      const target = targetPrice(s, p, win);
-      return { ...p, markPrice: p.openPrice + (target - p.openPrice) * progress };
-    }) };
-    const due = s.positions.filter((p) => p.remoteSequence !== undefined && now - p.openTime >= hold);
-    if (!due.length) return s;
-    const result = closePositions(s, due.map((p) => p.ticket), now);
-    s = result.state;
-    if (!s.positions.some((p) => p.remoteSequence !== undefined)) s = { ...s, engine: {
-      ...s.engine, batch: null, batchesDone: s.engine.batchesDone + 1,
-      totalProfit: Math.round((s.engine.totalProfit + result.profit) * 100) / 100,
-      nextBatchAt: now + s.admin.batchDelay.value * (s.admin.batchDelay.unit === "hours" ? 3600 : s.admin.batchDelay.unit === "minutes" ? 60 : 1) * 1000,
-    } };
-    return s;
+  const stepped = scalpStep(s, now);
+  s = stepped.state;
+  if (stepped.profit !== 0) s = { ...s, engine: { ...s.engine, totalProfit: Math.round((s.engine.totalProfit + stepped.profit) * 100) / 100 } };
+  const live = s.positions.some((p) => p.remoteSequence !== undefined);
+  const batch = s.engine.batch;
+  if (batch && batch.toOpen > 0) {
+    let sequence = s.remote?.tradeSequence ?? 0;
+    let at = batch.nextOpenAt ?? now;
+    let left = batch.toOpen;
+    const tickets = [...batch.tickets];
+    while (left > 0 && at <= now) {
+      const mode = cfg.execMode ?? "buy";
+      const side = mode === "sell" ? "sell" : mode === "buy" ? "buy" : mode === "candle" ? ((s.display[s.admin.symbol]?.dir ?? 1) < 0 ? "sell" : "buy") : sequence % 2 === 0 ? "buy" : "sell";
+      const win = !remote.forceLoss && (cfg.outcome !== "winlose" || sequence % 5 !== 4);
+      const res = scalpOpen(s, s.admin.symbol, side, s.admin.lot, at, Math.random, win, {
+        remoteSequence: sequence, swap: cfg.swap ?? 0, commission: cfg.commission ?? 0,
+      });
+      s = res.state;
+      if (res.ticket !== null) { sequence++; tickets.push(res.ticket); }
+      left--;
+      at += openGap();
+    }
+    return { ...s, engine: { ...s.engine, batch: { ...batch, toOpen: left, tickets, nextOpenAt: at } }, remote: s.remote ? { ...s.remote, tradeSequence: sequence } : s.remote };
+  }
+  if (live) return s;
+  if (batch) {
+    return { ...s, engine: { ...s.engine, batch: null, batchesDone: s.engine.batchesDone + 1,
+      nextBatchAt: now + s.admin.batchDelay.value * (s.admin.batchDelay.unit === "hours" ? 3600 : s.admin.batchDelay.unit === "minutes" ? 60 : 1) * 1000 } };
   }
   if (s.engine.status === "stopping" || (s.admin.mode === "once" && s.engine.batchesDone >= 1)) {
     return { ...s, engine: { ...s.engine, status: "finished", nextBatchAt: null }, remote: { ...remote, active: false } };
   }
   if (now < (s.engine.nextBatchAt ?? now) || !s.display[s.admin.symbol]) return s;
-  let sequence = remote.tradeSequence;
-  for (let i = 0; i < s.admin.trades; i++) {
-    const mode = cfg.execMode ?? "buy";
-    const side = mode === "sell" ? "sell" : mode === "buy" ? "buy" : mode === "candle" ? ((s.display[s.admin.symbol]?.dir ?? 1) < 0 ? "sell" : "buy") : sequence % 2 === 0 ? "buy" : "sell";
-    const result = openPosition(s, s.admin.symbol, side, s.admin.lot, now, true);
-    s = { ...result.state, positions: result.state.positions.map((p) => p.ticket === result.ticket ? {
-      ...p, remoteSequence: sequence, markPrice: p.openPrice, swap: cfg.swap ?? 0, commission: cfg.commission ?? 0,
-    } : p) };
-    if (result.ticket !== null) sequence++;
-  }
-  return { ...s, remote: { ...remote, tradeSequence: sequence } };
+  return { ...s, engine: { ...s.engine, batch: {
+    id: s.engine.batchesDone + 1, symbol: s.admin.symbol, side: "buy", toOpen: Math.max(1, Math.min(100, Math.round(s.admin.trades))),
+    tickets: [], openedAt: now, firstEndsAt: now, phase: "opening", F: 0, target: 0, depth: 0, nextOpenAt: now,
+  } } };
 }

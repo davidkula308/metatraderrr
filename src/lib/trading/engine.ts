@@ -1,7 +1,8 @@
 import { getSpec, point } from "@/lib/market/symbols";
 import { unitMs, zonedToUtc } from "@/lib/time";
 import { closePrice, positionProfit, rateToUSD } from "./calc";
-import { closePositions, computeDisplay, log, openPosition } from "./ops";
+import { closePositions, computeDisplay, log } from "./ops";
+import { openGap, scalpOpen, scalpStep } from "./scalp";
 import type { AdminConfig, Batch, TerminalState } from "./types";
 
 /** Close target in USD for a batch. */
@@ -43,7 +44,7 @@ export function startEngine(s: TerminalState, now: number): TerminalState {
 }
 
 /** Batch floating P/L in the favourable direction (positive = towards target). */
-function batchFloating(s: TerminalState, b: Batch, sign: number): number {
+export function batchFloating(s: TerminalState, b: Batch, sign: number): number {
   let sum = 0;
   for (const p of s.positions) {
     if (!b.tickets.includes(p.ticket)) continue;
@@ -74,7 +75,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   const noise = Math.sqrt(stepK);
   const e = s.engine;
   const cfg = e.config;
-  const controlled = e.batch && e.batch.phase !== "opening" ? e.batch.symbol : null;
+  const controlled: string | null = null;
 
   // Let any simulation offset drift back to the real market price.
   let offsetsChanged = false;
@@ -99,22 +100,27 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     return log(s, "Simulation started", "Admin", now);
   }
 
-  // running or stopping
+  // running or stopping: trades open a few hundred ms apart and each closes on its own within 3 s.
+  const stepped = scalpStep(s, now, rnd);
+  s = stepped.state;
+  if (stepped.profit !== 0) {
+    s = { ...s, engine: { ...s.engine, totalProfit: Math.round((s.engine.totalProfit + stepped.profit) * 100) / 100 } };
+  }
   const b = s.engine.batch;
   if (!b) {
     const expired = s.engine.endAt !== null && now >= s.engine.endAt;
     const onceDone = cfg.mode === "once" && s.engine.batchesDone >= 1;
     if (s.engine.status === "stopping" || expired || onceDone) {
+      if (s.positions.some((p) => p.sim)) return s;
       s = { ...s, engine: { ...s.engine, status: "finished", nextBatchAt: null } };
       return log(s, "Simulation finished", "Admin", now);
     }
     if (s.engine.nextBatchAt !== null && now < s.engine.nextBatchAt) return s;
     if (!s.display[cfg.symbol]) return s;
-    const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : cfg.direction;
     const batch: Batch = {
       id: s.engine.batchesDone + 1,
       symbol: cfg.symbol,
-      side,
+      side: cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : cfg.direction,
       toOpen: Math.max(1, Math.min(100, Math.round(cfg.trades))),
       tickets: [],
       openedAt: now,
@@ -123,82 +129,27 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
       F: 0,
       target: batchTarget(cfg, s.account.balance),
       depth: Math.max(0.01, cfg.maxFloating),
+      nextOpenAt: now,
     };
-    return { ...s, engine: { ...s.engine, batch } };
+    s = { ...s, engine: { ...s.engine, batch } };
   }
-
-  const sign = cfg.closeOn === "profit" ? 1 : -1;
-
-  if (b.phase === "opening") {
-    const { state, ticket } = openPosition(s, b.symbol, b.side, Math.max(0.01, cfg.lot), now, true);
-    s = state;
-    const tickets = ticket !== null ? [...b.tickets, ticket] : b.tickets;
-    const toOpen = ticket !== null ? b.toOpen - 1 : b.toOpen;
-    let nb: Batch = { ...b, tickets, toOpen };
-    if (toOpen <= 0) {
-      nb = {
-        ...nb,
-        phase: "first",
-        openedAt: now,
-        firstEndsAt: now + unitMs(cfg.firstPhase.value, cfg.firstPhase.unit),
-        F: batchFloating(s, nb, sign),
-      };
-    }
-    return { ...s, engine: { ...s.engine, batch: nb } };
-  }
-
-  const alive = s.positions.filter((p) => b.tickets.includes(p.ticket));
-  if (alive.length === 0) return finishBatch(s, now);
-
-  // Evolve the favourable P/L along the configured path.
-  let F = b.F;
-  let phase = b.phase;
-  if (phase === "first" && now >= b.firstEndsAt) phase = "second";
-  if (phase === "first") {
-    const wave = -b.depth * (0.6 + 0.4 * Math.sin(((now - b.openedAt) / 18000) * Math.PI * 2));
-    F += (wave - F) * ease(0.12) + (rnd() - 0.5) * b.depth * 0.1 * noise;
-    F = Math.min(-0.02 * b.depth, Math.max(-b.depth * 1.1, F));
-  } else {
-    const goal = b.target * 1.3 + b.depth * 0.1;
-    F += (goal - F) * ease(0.05) + (rnd() - 0.42) * Math.max(b.depth, b.target) * 0.06 * noise;
-  }
-
-  // Translate the desired P/L into the symbol price shown in the app.
-  const spec = getSpec(b.symbol);
-  const real = s.real[b.symbol];
-  if (!real) return s;
-  const dir = b.side === "buy" ? 1 : -1;
-  const rate = rateToUSD(spec.quote, s.display);
-  let k = 0;
-  let w = 0;
-  for (const p of alive) {
-    const units = p.volume * spec.contract * rate;
-    k += units;
-    w += p.openPrice * units;
-  }
-  const avgOpen = w / k;
-  const desiredPnl = F * sign;
-  const closeAt = avgOpen + desiredPnl / (dir * k);
-  const desiredBid = b.side === "buy" ? closeAt : closeAt - spec.spread * point(spec);
-  s = { ...s, offsets: { ...s.offsets, [b.symbol]: desiredBid - real.bid } };
-  s = { ...s, display: computeDisplay(s) };
-
-  const actual = batchFloating(s, b, sign);
-  if (phase === "second" && actual >= b.target) {
-    const res = closePositions(s, alive.map((p) => p.ticket), now);
+  let nb = s.engine.batch!;
+  let at = nb.nextOpenAt ?? now;
+  while (nb.toOpen > 0 && at <= now) {
+    const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : nb.side;
+    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, cfg.closeOn !== "loss");
     s = res.state;
-    s = log(s, `Batch #${b.id} closed, result ${res.profit.toFixed(2)} USD`, "Admin", now);
-    s = {
-      ...s,
-      engine: {
-        ...s.engine,
-        batchesDone: s.engine.batchesDone + 1,
-        totalProfit: Math.round((s.engine.totalProfit + res.profit) * 100) / 100,
-      },
-    };
+    nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };
+    at += openGap(rnd);
+  }
+  nb = { ...nb, nextOpenAt: at };
+  s = { ...s, engine: { ...s.engine, batch: nb } };
+  if (nb.toOpen <= 0 && !s.positions.some((p) => nb.tickets.includes(p.ticket))) {
+    s = log(s, `Batch #${nb.id} closed`, "Admin", now);
+    s = { ...s, engine: { ...s.engine, batchesDone: s.engine.batchesDone + 1 } };
     return finishBatch(s, now);
   }
-  return { ...s, engine: { ...s.engine, batch: { ...b, F, phase } } };
+  return s;
 }
 
 /** Close all simulated positions immediately and stop. */

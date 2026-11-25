@@ -178,7 +178,9 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
     const step = Math.pow(10, -spec.digits);
     const dir = p.type === "buy" ? 1 : -1;
     const factor = 0.85 + Math.random() * 0.3;
-    const cp = p.sim
+    const cp = p.targetProfit !== undefined && p.markPrice !== undefined
+      ? p.markPrice
+      : p.sim
       ? Number((p.openPrice + (base - p.openPrice) * factor + dir * (1 + Math.floor(Math.random() * 4)) * step).toFixed(spec.digits))
       : slip(base, spec.digits);
     const profit = round2(positionProfit(p, cp, prices));

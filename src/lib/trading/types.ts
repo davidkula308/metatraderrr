@@ -17,6 +17,9 @@ export interface Position {
   sim?: boolean;
   markPrice?: number;
   remoteSequence?: number;
+  /** Fast simulated trades: when they close and the profit they close at. */
+  closeAt?: number;
+  targetProfit?: number;
 }
 
 export interface ClosedPosition extends Position {
@@ -116,6 +119,8 @@ export interface Batch {
   F: number; // favourable floating P/L (positive = towards the close target)
   target: number;
   depth: number;
+  /** Next staggered open time (ms). */
+  nextOpenAt?: number;
 }
 
 export interface EngineState {

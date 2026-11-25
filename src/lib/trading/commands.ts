@@ -164,7 +164,7 @@ export function advanceTo(input: TerminalState, now: number, rnd: () => number =
   const last = input.lastTick || now;
   const gap = now - last;
   if (gap <= 0) return input;
-  const steps = Math.min(240, Math.max(1, Math.ceil(gap / 1000)));
+  const steps = Math.min(600, Math.max(1, Math.ceil(gap / 200)));
   const dt = gap / steps;
   let s = input;
   for (let i = 1; i <= steps; i++) {

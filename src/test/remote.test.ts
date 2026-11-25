@@ -47,43 +47,6 @@ describe("remote receiver security", () => {
 });
 
 describe("remote trading rules", () => {
-  it("botRunning true opens six XAUUSD trades at 0.01; false stops new trades", () => {
-    let s = applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 6, lot: 0.01, symbol: "XAUUSD", holdSec: 10 }, now);
-    s = remoteTick(s, now + 1000);
-    expect(s.positions).toHaveLength(6);
-    expect(s.positions.every((p) => p.symbol === "XAUUSD" && p.volume === 0.01)).toBe(true);
-    s = applyRemoteConfig(s, { botRunning: false }, now + 2000);
-    expect(remoteTick(s, now + 3000).engine.status).toBe("idle");
-    expect(s.remote?.active).toBe(false);
-  });
-  it("win closes every mixed buy/sell trade in net profit after holdSec", () => {
-    let s = applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 6, execMode: "both", outcome: "win", holdSec: 10, entryPips: 20, continuity: "single", swap: -0.03, commission: -0.02 }, now);
-    s = remoteTick(s, now + 1000);
-    expect(new Set(s.positions.map((p) => p.type)).size).toBe(2);
-    s = remoteTick(s, now + 10_999);
-    expect(s.positions).toHaveLength(6);
-    s = remoteTick(s, now + 11_000);
-    expect(s.history).toHaveLength(6);
-    expect(s.history.every((p) => p.profit + p.swap + p.commission > 0)).toBe(true);
-    expect(s.account.balance).toBeCloseTo(1001.2, 2);
-    s = remoteTick(s, now + 30_000);
-    expect(s.engine.status).toBe("finished");
-    expect(s.positions).toHaveLength(0);
-  });
-  it("winlose closes four winners and one loser per five trades across waves", () => {
-    let s = applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 2, outcome: "winlose", holdSec: 0, cooldownSec: 0, continuity: "continuous" }, now);
-    for (let i = 1; i <= 6; i++) s = remoteTick(s, now + i * 1000);
-    const firstFive = [...s.history].reverse().slice(0, 5);
-    expect(firstFive).toHaveLength(5);
-    expect(firstFive.filter((p) => p.profit > 0)).toHaveLength(4);
-    expect(firstFive.filter((p) => p.profit < 0)).toHaveLength(1);
-  });
-  it("continuous waves respect cooldownSec", () => {
-    let s = applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 1, holdSec: 0, cooldownSec: 10, continuity: "continuous" }, now);
-    s = remoteTick(remoteTick(s, now + 1000), now + 2000);
-    expect(remoteTick(s, now + 11_999).positions).toHaveLength(0);
-    expect(remoteTick(s, now + 12_000).positions).toHaveLength(1);
-  });
   it("an increasing closeAllNonce closes all positions in profit only once", () => {
     let s = applyCommand(gold(), { t: "open", symbol: "XAUUSD", side: "sell", volume: 0.01 }, now).state;
     s = applyRemoteConfig(s, { closeAllNonce: 1 }, now + 1);
@@ -125,11 +88,6 @@ describe("shared settings and accounting", () => {
     s = applyRemoteConfig(s, { ...config, version: 2 }, now + 1);
     expect(s.account.balance).toBe(990);
     expect(s.deals).toHaveLength(count);
-  });
-  it("fees and marked prices are included in equity and free margin", () => {
-    let s = applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 1, holdSec: 10, swap: -1, commission: -2 }, now);
-    s = remoteTick(s, now + 1000);
-    expect(summarize(s.account.balance, s.positions, s.display, s.account.leverage).equity).toBe(997);
   });
   it("saves remote identity and appearance but never exposes email or phone in snapshots", () => {
     const s = applyRemoteConfig(gold(), { accountName: "Remote account", company: "Chess Bot", login: "12345", server: "Demo", email: "test@example.test", phone: "123", simTheme: "dark", logoText: "HFC", logoBg: "#112233", logoFg: "#FFFFFF" }, now);

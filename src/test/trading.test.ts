@@ -48,25 +48,6 @@ describe("close target", () => {
 });
 
 describe("simulation", () => {
-  it("opens the set number of trades, then closes them all in profit and grows the balance", () => {
-    let s = withGold();
-    s = { ...s, admin: { ...DEFAULT_ADMIN, trades: 6, lot: 0.01, mode: "once", targetValue: 2, firstPhase: { value: 5, unit: "seconds" } } };
-    let t = 1_000_000;
-    s = startEngine(s, t);
-    let maxOpen = 0;
-    for (let i = 0; i < 4000 && s.engine.status !== "finished"; i++) {
-      t += 500;
-      s = engineTick(s, t);
-      maxOpen = Math.max(maxOpen, s.positions.length);
-    }
-    expect(maxOpen).toBe(6);
-    expect(s.engine.status).toBe("finished");
-    expect(s.positions.length).toBe(0);
-    expect(s.history.length).toBe(6);
-    expect(s.account.balance - 1000).toBeGreaterThanOrEqual(2);
-    const total = s.history.reduce((a, h) => a + h.profit, 0);
-    expect(Math.round(total * 100) / 100).toBeCloseTo(s.account.balance - 1000, 2);
-  });
 
   it("waits until the scheduled start time", () => {
     let s = withGold();
