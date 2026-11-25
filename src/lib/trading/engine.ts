@@ -137,7 +137,8 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   let at = nb.nextOpenAt ?? now;
   while (nb.toOpen > 0 && at <= now) {
     const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : nb.side;
-    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, cfg.closeOn !== "loss");
+    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, cfg.closeOn !== "loss", {},
+      cfg.useTarget ? nb.target / Math.max(1, cfg.trades) : undefined);
     s = res.state;
     nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };
     at += openGap(rnd);

@@ -15,6 +15,7 @@ const adminPatch = z
     direction: z.enum(["random", "buy", "sell"]),
     closeOn: z.enum(["profit", "loss"]),
     targetType: z.enum(["amount", "percent"]),
+    useTarget: z.boolean().optional(),
     targetValue: z.number().min(0).max(1_000_000),
     maxFloating: z.number().min(0).max(1_000_000),
     firstPhase: duration,

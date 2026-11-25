@@ -443,6 +443,14 @@ function AdminPanel() {
               ]}
             />
           </Field>
+          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+            <div>
+              <div className="text-[14px] font-medium">Use profit / % equity target</div>
+              <div className="text-[12px] text-muted-foreground">{a.useTarget ? "Trades close at the target below." : "Off: trades close fast, each at its own small profit."}</div>
+            </div>
+            <Switch checked={!!a.useTarget} onCheckedChange={(v) => patchAdmin({ useTarget: v })} />
+          </div>
+          {a.useTarget && (<>
           <Field label="Close when the batch reaches">
             <Segmented
               value={a.targetType}
@@ -459,6 +467,7 @@ function AdminPanel() {
           >
             <NumInput value={a.targetValue} step={0.1} onChange={(v) => patchAdmin({ targetValue: v })} />
           </Field>
+          </>)}
           <Field
             label={`Stay in ${a.closeOn === "profit" ? "loss" : "profit"} for`}
             hint={`Trades swing ${a.closeOn === "profit" ? "negative" : "positive"} for this long before turning.`}

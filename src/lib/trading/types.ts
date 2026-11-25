@@ -88,6 +88,8 @@ export interface AdminConfig {
   direction: "random" | "buy" | "sell";
   closeOn: "profit" | "loss";
   targetType: "amount" | "percent";
+  /** When false (default) the profit / %-equity target is ignored and trades close at their own 0.xx. */
+  useTarget?: boolean;
   targetValue: number;
   maxFloating: number;
   firstPhase: Duration;

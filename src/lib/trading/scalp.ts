@@ -5,8 +5,8 @@ import type { Side } from "./calc";
 import type { Position, TerminalState } from "./types";
 
 /** Longest a simulated trade may stay open. */
-export const MAX_LIFE_MS = 3000;
-export const MIN_LIFE_MS = 700;
+export const MAX_LIFE_MS = 1400;
+export const MIN_LIFE_MS = 350;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -18,7 +18,7 @@ export function scalpTarget(lot: number, rnd: () => number = Math.random): numbe
 
 /** Gap between two opens in the same batch (milliseconds). */
 export function openGap(rnd: () => number = Math.random): number {
-  return 80 + Math.floor(rnd() * 420);
+  return 30 + Math.floor(rnd() * 170);
 }
 
 function priceFor(s: TerminalState, p: Position, profit: number, digits?: number): number {
@@ -32,13 +32,13 @@ function priceFor(s: TerminalState, p: Position, profit: number, digits?: number
 /** Open one fast simulated trade at its own price that will close within three seconds. */
 export function scalpOpen(
   s: TerminalState, symbol: string, side: Side, lot: number, at: number,
-  rnd: () => number = Math.random, win = true, extra: Partial<Position> = {},
+  rnd: () => number = Math.random, win = true, extra: Partial<Position> = {}, fixedTarget?: number,
 ): { state: TerminalState; ticket: number | null } {
   const res = openPosition(s, symbol, side, lot, at, true);
   if (res.ticket === null) return res;
   const spec = getSpec(symbol);
   const jitter = (Math.floor(rnd() * 31) - 15) * point(spec);
-  const target = scalpTarget(lot, rnd);
+  const target = fixedTarget !== undefined ? Math.max(0.01, round2(fixedTarget * (0.85 + rnd() * 0.3))) : scalpTarget(lot, rnd);
   const state = { ...res.state, positions: res.state.positions.map((p) => {
     if (p.ticket !== res.ticket) return p;
     const openPrice = Number((p.openPrice + jitter).toFixed(spec.digits));
@@ -56,7 +56,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
   s = { ...s, positions: s.positions.map((p) => {
     if (!p.sim) return p;
     if (p.closeAt === undefined || p.targetProfit === undefined) {
-      return { ...p, closeAt: now + MIN_LIFE_MS + Math.floor(rnd() * 1500), targetProfit: scalpTarget(p.volume, rnd), openTime: Math.min(p.openTime, now) };
+      return { ...p, closeAt: now + MIN_LIFE_MS + Math.floor(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)), targetProfit: scalpTarget(p.volume, rnd), openTime: Math.min(p.openTime, now) };
     }
     return p;
   }) };
@@ -74,7 +74,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
     const progress = Math.min(1, Math.max(0, (now - p.openTime) / life));
     // Brief dip right after opening, then into profit well before closing.
     const t = Math.abs(p.targetProfit);
-    const base = p.targetProfit > 0 ? t * (-0.2 + 1.2 * Math.sqrt(progress)) : -t * progress;
+    const base = p.targetProfit > 0 ? (progress < 0.25 ? -t * 0.3 * (0.5 + progress * 2) : t * Math.min(1, (progress - 0.25) / 0.6)) : -t * progress;
     const pnl = base + (rnd() - 0.5) * t * 0.2;
     return { ...p, markPrice: priceFor(s, p, pnl) };
   }) };

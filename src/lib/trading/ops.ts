@@ -9,6 +9,7 @@ export const DEFAULT_ADMIN: AdminConfig = {
   direction: "random",
   closeOn: "profit",
   targetType: "amount",
+  useTarget: false,
   targetValue: 2,
   maxFloating: 6,
   firstPhase: { value: 30, unit: "seconds" },
