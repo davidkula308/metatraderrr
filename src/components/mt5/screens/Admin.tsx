@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ShieldCheck } from "lucide-react";
 import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
+import { ClearHistorySection } from "./ClearHistory";
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -382,6 +383,10 @@ function AdminPanel() {
           <Field label="Server">
             <input value={s.account.server} onChange={(ev) => patchAccount({ server: ev.target.value })} className={inputCls} />
           </Field>
+        </Section>
+
+        <Section title="Trade history">
+          <ClearHistorySection inputCls={inputCls} />
         </Section>
 
         <Section title="Trades">

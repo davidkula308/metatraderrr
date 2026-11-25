@@ -244,6 +244,7 @@ export type Database = {
         Args: { p_bucket: string; p_limit: number }
         Returns: boolean
       }
+      terminal_clear_history: { Args: { p_from: number }; Returns: number }
       terminal_commit: {
         Args: {
           p_expected: number

@@ -73,3 +73,15 @@ export const sendCommand = createServerFn({ method: "POST" })
     const { runCycle } = await import("./terminal.server");
     return runCycle({ cmd, since: data.since, epoch: data.epoch });
   });
+
+/** Remove closed trades (and their trade deals/orders) from a chosen time onward. Balance records stay. */
+export const clearHistory = createServerFn({ method: "POST" })
+  .middleware([requireLicense])
+  .inputValidator((d: unknown) => z.object({ from: z.number().int().min(0), code: z.string().max(20) }).parse(d))
+  .handler(async ({ data }) => {
+    if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: n, error } = await supabaseAdmin.rpc("terminal_clear_history", { p_from: data.from });
+    if (error) throw new Error(`Could not clear history: ${error.message}`);
+    return { removed: Number(n ?? 0) };
+  });

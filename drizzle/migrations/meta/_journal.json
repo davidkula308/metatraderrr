@@ -29,6 +29,13 @@
       "when": 1795598855145,
       "tag": "0003_crypto_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795622636937,
+      "tag": "0004_clear_trade_history",
+      "breakpoints": true
     }
   ]
 }
