@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Command } from "./commands";
+import { requireLicense } from "@/lib/licensing/middleware";
 
 const ADMIN_CODE = "4030";
 
@@ -54,6 +55,7 @@ const syncInput = z.object({ since: z.number().int().min(0), epoch: z.number().i
 
 /** Refresh prices, advance the shared simulation and return the latest account. */
 export const syncTerminal = createServerFn({ method: "POST" })
+  .middleware([requireLicense])
   .inputValidator((d: unknown) => syncInput.parse(d))
   .handler(async ({ data }) => {
     const { runCycle } = await import("./terminal.server");
@@ -62,6 +64,7 @@ export const syncTerminal = createServerFn({ method: "POST" })
 
 /** Run one trade or admin action on the shared account. */
 export const sendCommand = createServerFn({ method: "POST" })
+  .middleware([requireLicense])
   .inputValidator((d: unknown) => syncInput.extend({ cmd: command, code: z.string().max(20).optional() }).parse(d))
   .handler(async ({ data }) => {
     const { needsAdmin } = await import("./commands");

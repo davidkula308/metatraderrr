@@ -16,3 +16,7 @@
 - [x] Site icon + admin upload for home-screen icon and app name
 - [x] Download APK File + Install App buttons in Settings (APK rebuilt for metatraderrr.lovable.app)
 - [ ] Broker app (separate project) — waiting on user's screenshots
+- [ ] Device-bound license lock, activation and server enforcement
+- [ ] Private license manager: generate/copy, expiry, suspend/revoke, device reassignment, identifier change
+- [ ] Verify licensing rules and live manager/activation flows
+- [ ] Connect central licensing to other apps — waiting on their published addresses and project access

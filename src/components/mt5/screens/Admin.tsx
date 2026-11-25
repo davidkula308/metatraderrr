@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Navigate } from "@tanstack/react-router";
+import { Navigate, Link } from "@tanstack/react-router";
 import { Pause, Play, Square, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { getSpec, SYMBOLS } from "@/lib/market/symbols";
@@ -11,6 +11,8 @@ import { dateInZone, fmtCountdown, formatInZone, POPULAR_ZONES, type TimeUnit } 
 import { cn } from "@/lib/utils";
 import { refreshHomeScreenLinks } from "@/lib/app/home-screen";
 import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import { ShieldCheck } from "lucide-react";
 import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
 
@@ -244,6 +246,9 @@ function AdminPanel() {
     <Page nav={false}>
       <TopBar back title="Admin" />
       <Scroll>
+        <div className="border-b-8 border-section px-4 py-4">
+          <Button asChild variant="outline" className="h-11 w-full justify-start"><Link to="/licenses"><ShieldCheck />License management</Link></Button>
+        </div>
         {/* Status */}
         <div className="m-4 rounded-2xl bg-section p-4">
           <div className="flex items-center justify-between">

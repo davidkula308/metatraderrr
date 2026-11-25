@@ -20,6 +20,7 @@ import { Route as CommunityRouteImport } from './routes/community'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as JournalRouteImport } from './routes/journal'
+import { Route as LicensesRouteImport } from './routes/licenses'
 import { Route as MailboxRouteImport } from './routes/mailbox'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as Mql5RouteImport } from './routes/mql5'
@@ -30,6 +31,7 @@ import { Route as SymbolsRouteImport } from './routes/symbols'
 import { Route as TradeRouteImport } from './routes/trade'
 import { Route as ApiPublicAppIconRouteImport } from './routes/api/public/app-icon'
 import { Route as ApiPublicBrokerRouteImport } from './routes/api/public/broker'
+import { Route as ApiPublicLicensingRouteImport } from './routes/api/public/licensing'
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicRemoteConfigRouteImport } from './routes/api/public/remote-config'
 import { Route as ApiPublicTickRouteImport } from './routes/api/public/tick'
@@ -89,6 +91,11 @@ const JournalRoute = JournalRouteImport.update({
   path: '/journal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LicensesRoute = LicensesRouteImport.update({
+  id: '/licenses',
+  path: '/licenses',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MailboxRoute = MailboxRouteImport.update({
   id: '/mailbox',
   path: '/mailbox',
@@ -139,6 +146,11 @@ const ApiPublicBrokerRoute = ApiPublicBrokerRouteImport.update({
   path: '/api/public/broker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLicensingRoute = ApiPublicLicensingRouteImport.update({
+  id: '/api/public/licensing',
+  path: '/api/public/licensing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicManifestRoute = ApiPublicManifestRouteImport.update({
   id: '/api/public/manifest',
   path: '/api/public/manifest',
@@ -167,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/guide': typeof GuideRoute
   '/history': typeof HistoryRoute
   '/journal': typeof JournalRoute
+  '/licenses': typeof LicensesRoute
   '/mailbox': typeof MailboxRoute
   '/messages': typeof MessagesRoute
   '/mql5': typeof Mql5Route
@@ -177,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/trade': typeof TradeRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
+  '/api/public/licensing': typeof ApiPublicLicensingRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
@@ -193,6 +207,7 @@ export interface FileRoutesByTo {
   '/guide': typeof GuideRoute
   '/history': typeof HistoryRoute
   '/journal': typeof JournalRoute
+  '/licenses': typeof LicensesRoute
   '/mailbox': typeof MailboxRoute
   '/messages': typeof MessagesRoute
   '/mql5': typeof Mql5Route
@@ -203,6 +218,7 @@ export interface FileRoutesByTo {
   '/trade': typeof TradeRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
+  '/api/public/licensing': typeof ApiPublicLicensingRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
@@ -220,6 +236,7 @@ export interface FileRoutesById {
   '/guide': typeof GuideRoute
   '/history': typeof HistoryRoute
   '/journal': typeof JournalRoute
+  '/licenses': typeof LicensesRoute
   '/mailbox': typeof MailboxRoute
   '/messages': typeof MessagesRoute
   '/mql5': typeof Mql5Route
@@ -230,6 +247,7 @@ export interface FileRoutesById {
   '/trade': typeof TradeRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
+  '/api/public/licensing': typeof ApiPublicLicensingRoute
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
@@ -248,6 +266,7 @@ export interface FileRouteTypes {
     | '/guide'
     | '/history'
     | '/journal'
+    | '/licenses'
     | '/mailbox'
     | '/messages'
     | '/mql5'
@@ -258,6 +277,7 @@ export interface FileRouteTypes {
     | '/trade'
     | '/api/public/app-icon'
     | '/api/public/broker'
+    | '/api/public/licensing'
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
@@ -274,6 +294,7 @@ export interface FileRouteTypes {
     | '/guide'
     | '/history'
     | '/journal'
+    | '/licenses'
     | '/mailbox'
     | '/messages'
     | '/mql5'
@@ -284,6 +305,7 @@ export interface FileRouteTypes {
     | '/trade'
     | '/api/public/app-icon'
     | '/api/public/broker'
+    | '/api/public/licensing'
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
@@ -300,6 +322,7 @@ export interface FileRouteTypes {
     | '/guide'
     | '/history'
     | '/journal'
+    | '/licenses'
     | '/mailbox'
     | '/messages'
     | '/mql5'
@@ -310,6 +333,7 @@ export interface FileRouteTypes {
     | '/trade'
     | '/api/public/app-icon'
     | '/api/public/broker'
+    | '/api/public/licensing'
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
@@ -327,6 +351,7 @@ export interface RootRouteChildren {
   GuideRoute: typeof GuideRoute
   HistoryRoute: typeof HistoryRoute
   JournalRoute: typeof JournalRoute
+  LicensesRoute: typeof LicensesRoute
   MailboxRoute: typeof MailboxRoute
   MessagesRoute: typeof MessagesRoute
   Mql5Route: typeof Mql5Route
@@ -337,6 +362,7 @@ export interface RootRouteChildren {
   TradeRoute: typeof TradeRoute
   ApiPublicAppIconRoute: typeof ApiPublicAppIconRoute
   ApiPublicBrokerRoute: typeof ApiPublicBrokerRoute
+  ApiPublicLicensingRoute: typeof ApiPublicLicensingRoute
   ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicRemoteConfigRoute: typeof ApiPublicRemoteConfigRoute
   ApiPublicTickRoute: typeof ApiPublicTickRoute
@@ -421,6 +447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JournalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/licenses': {
+      id: '/licenses'
+      path: '/licenses'
+      fullPath: '/licenses'
+      preLoaderRoute: typeof LicensesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mailbox': {
       id: '/mailbox'
       path: '/mailbox'
@@ -491,6 +524,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBrokerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/licensing': {
+      id: '/api/public/licensing'
+      path: '/api/public/licensing'
+      fullPath: '/api/public/licensing'
+      preLoaderRoute: typeof ApiPublicLicensingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/manifest': {
       id: '/api/public/manifest'
       path: '/api/public/manifest'
@@ -527,6 +567,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuideRoute: GuideRoute,
   HistoryRoute: HistoryRoute,
   JournalRoute: JournalRoute,
+  LicensesRoute: LicensesRoute,
   MailboxRoute: MailboxRoute,
   MessagesRoute: MessagesRoute,
   Mql5Route: Mql5Route,
@@ -537,6 +578,7 @@ const rootRouteChildren: RootRouteChildren = {
   TradeRoute: TradeRoute,
   ApiPublicAppIconRoute: ApiPublicAppIconRoute,
   ApiPublicBrokerRoute: ApiPublicBrokerRoute,
+  ApiPublicLicensingRoute: ApiPublicLicensingRoute,
   ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicRemoteConfigRoute: ApiPublicRemoteConfigRoute,
   ApiPublicTickRoute: ApiPublicTickRoute,

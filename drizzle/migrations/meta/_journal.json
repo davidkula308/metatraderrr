@@ -15,6 +15,13 @@
       "when": 1795559997393,
       "tag": "0001_terminal_comment",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795592643384,
+      "tag": "0002_device_licenses_and_private_manager",
+      "breakpoints": true
     }
   ]
 }

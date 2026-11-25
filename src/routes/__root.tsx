@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -15,6 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PhoneFrame } from "@/components/mt5/Shell";
 import { TerminalRunner } from "@/components/mt5/Runner";
 import { Toaster } from "@/components/ui/sonner";
+import { LicenseGate } from "@/components/mt5/LicenseGate";
 
 function NotFoundComponent() {
   return (
@@ -124,13 +126,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useLocation({ select: location => location.pathname });
+  const managerPage = pathname === '/licenses';
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TerminalRunner />
-      <PhoneFrame>
-        <Outlet />
-      </PhoneFrame>
+      {managerPage ? <PhoneFrame><Outlet /></PhoneFrame> : <LicenseGate>
+        <TerminalRunner />
+        <PhoneFrame><Outlet /></PhoneFrame>
+      </LicenseGate>}
       <Toaster position="top-center" />
     </QueryClientProvider>
   );

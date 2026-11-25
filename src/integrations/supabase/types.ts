@@ -14,6 +14,117 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_licenses: {
+        Row: {
+          activated_at: string | null
+          apps: string[]
+          created_at: string
+          customer: string
+          device_id: string | null
+          device_key: Json | null
+          duration_days: number | null
+          expires_at: string | null
+          id: string
+          key_hash: string
+          key_label: string
+          last_seen_at: string | null
+          status: string
+        }
+        Insert: {
+          activated_at?: string | null
+          apps?: string[]
+          created_at?: string
+          customer?: string
+          device_id?: string | null
+          device_key?: Json | null
+          duration_days?: number | null
+          expires_at?: string | null
+          id?: string
+          key_hash: string
+          key_label: string
+          last_seen_at?: string | null
+          status?: string
+        }
+        Update: {
+          activated_at?: string | null
+          apps?: string[]
+          created_at?: string
+          customer?: string
+          device_id?: string | null
+          device_key?: Json | null
+          duration_days?: number | null
+          expires_at?: string | null
+          id?: string
+          key_hash?: string
+          key_label?: string
+          last_seen_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      license_manager_config: {
+        Row: {
+          credential_hash: string
+          id: number
+        }
+        Insert: {
+          credential_hash: string
+          id?: number
+        }
+        Update: {
+          credential_hash?: string
+          id?: number
+        }
+        Relationships: []
+      }
+      license_manager_sessions: {
+        Row: {
+          expires_at: string
+          token_hash: string
+        }
+        Insert: {
+          expires_at: string
+          token_hash: string
+        }
+        Update: {
+          expires_at?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
+      license_proof_nonces: {
+        Row: {
+          expires_at: string
+          nonce: string
+        }
+        Insert: {
+          expires_at: string
+          nonce: string
+        }
+        Update: {
+          expires_at?: string
+          nonce?: string
+        }
+        Relationships: []
+      }
+      license_rate_limits: {
+        Row: {
+          attempts: number
+          bucket: string
+          window_at: string
+        }
+        Insert: {
+          attempts?: number
+          bucket: string
+          window_at?: string
+        }
+        Update: {
+          attempts?: number
+          bucket?: string
+          window_at?: string
+        }
+        Relationships: []
+      }
       terminal: {
         Row: {
           id: number
@@ -61,6 +172,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      license_bind: {
+        Args: { p_app: string; p_device: string; p_hash: string; p_key: Json }
+        Returns: Json
+      }
+      license_consume_nonce: { Args: { p_nonce: string }; Returns: boolean }
+      license_rate_allow: {
+        Args: { p_bucket: string; p_limit: number }
+        Returns: boolean
+      }
       terminal_commit: {
         Args: {
           p_expected: number
