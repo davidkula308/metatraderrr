@@ -5,20 +5,23 @@ import { Button } from '@/components/ui/button';
 import { checkAccess, deviceProof, licensingRequest, LICENSE_STORAGE } from '@/lib/licensing/client';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
-  const [allowed, setAllowed] = useState(false);
+  const [allowed, setAllowedState] = useState(false);
+  const setAllowed = (v: boolean) => { setAllowedState(v); try { localStorage.setItem('mt5-license-ok', v ? '1' : '0'); } catch { /* ignore */ } };
   const [checking, setChecking] = useState(true);
   const [key, setKey] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true, running = false;
+    // A device that was licensed last time opens straight into the app; the check runs quietly.
+    try { if (localStorage.getItem('mt5-license-ok') === '1') { setAllowedState(true); } } catch { /* ignore */ }
     const check = async () => {
       if (running) return;
       running = true;
       try {
         const result = await checkAccess();
         if (live) { setAllowed(result.allowed); setError(result.allowed ? '' : result.error || ''); }
-      } catch { if (live) { setAllowed(false); setError('Unable to verify your license. Check your internet connection and try again.'); } }
+      } catch { if (live && localStorage.getItem('mt5-license-ok') !== '1') { setAllowedState(false); setError('Unable to verify your license. Check your internet connection and try again.'); } }
       finally { running = false; if (live) setChecking(false); }
     };
     void check();
@@ -28,6 +31,7 @@ export function LicenseGate({ children }: { children: ReactNode }) {
     return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, []);
   if (allowed) return children;
+  if (checking) return <main className="flex min-h-dvh items-center justify-center bg-background"><p role="status" className="text-muted-foreground">Loading…</p></main>;
   return <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-8">
     <div className="w-full max-w-sm">
       <img src="/app-icon.png" alt="MetaTrader 5" className="mb-6 h-16 w-16 rounded-lg" />

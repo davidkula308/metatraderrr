@@ -173,8 +173,13 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
     const spec = getSpec(p.symbol);
     const base = p.markPrice ?? closePrice(p.type, q);
     // Simulated trades only drift in their favour so a batch still reaches its target.
+    // Simulated trades: scale each trade's move by its own random factor (about ±15%)
+    // so a batch never closes with identical profits, while keeping the win/loss direction.
+    const step = Math.pow(10, -spec.digits);
+    const dir = p.type === "buy" ? 1 : -1;
+    const factor = 0.85 + Math.random() * 0.3;
     const cp = p.sim
-      ? Number((base + (p.type === "buy" ? 1 : -1) * (1 + Math.floor(Math.random() * 6)) * Math.pow(10, -spec.digits)).toFixed(spec.digits))
+      ? Number((p.openPrice + (base - p.openPrice) * factor + dir * (1 + Math.floor(Math.random() * 4)) * step).toFixed(spec.digits))
       : slip(base, spec.digits);
     const profit = round2(positionProfit(p, cp, prices));
     total += profit + p.swap + p.commission;
