@@ -148,6 +148,8 @@ export interface Account {
   /** Cumulative funding, independent of trade-history retention and live P/L. */
   deposit?: number;
   withdrawal?: number;
+  /** Durable receipt IDs: retrying an Exness deposit must never credit twice. */
+  brokerDeposits?: Record<string, number>;
 }
 
 export interface UiSettings {

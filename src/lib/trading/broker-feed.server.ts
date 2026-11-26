@@ -26,6 +26,7 @@ export async function brokerAuthorized(request: Request, key: string | undefined
 export const brokerActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close"), tickets: z.array(z.number().int()).min(1).max(500) }),
   z.object({ action: z.literal("closeAll") }),
+  z.object({ action: z.literal("deposit"), amount: z.number().positive().max(1e9).multipleOf(0.01), requestId: z.string().uuid() }),
   z.object({
     action: z.literal("withdraw"), amount: z.number().positive().max(1e9),
     requestId: z.string().uuid().optional(), destination: cryptoDestinationSchema.optional(),

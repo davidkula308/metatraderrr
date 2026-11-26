@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Add authenticated Exness deposit updates through the existing broker connection and verify shared readback (75 tests pass; real-key GET 200; unauthorized/read-only deposit POST 401)
+- [ ] Connect Exness deposit submission and shared totals — requires changes in the inaccessible Exness project; use its SIMULATOR_BROKER_KEY matching MT5 BROKER_KEY, POST action deposit with amount and stable UUID requestId, and read account.deposit from GET /api/public/broker
 - [x] Sync MT5 deposit/withdrawal totals to remote access, add Admin deposit editing, and show live account totals in History
 - [x] Test deposit accounting and verify the Admin-to-History flow with authorized access (69 tests; mobile/desktop UI and real-key remote readback)
 - [ ] Verify connected app's deposit/withdrawal screen at https://exnessbroker.lovable.app — checked the published page; device activation blocks account access, so totals remain unverified

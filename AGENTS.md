@@ -31,6 +31,8 @@ use the editor.
 
 ## Project rules
 
+- Exness deposits use the existing broker Bearer credential and a durable request-ID receipt in the versioned shared account; Exness reads authoritative totals instead of mirroring balance writes. Why: retries and concurrent Admin edits must not duplicate funding or create sync loops.
+
 - Funding totals live in the shared account and are backfilled once from the full balance ledger; history displays live equity without adding floating P/L to settled balance. Why: remote, broker, crypto withdrawals and history retention must reconcile without double-counting profit.
 
 - Rapid simulations use lot-proportional per-position marks and settle using the same rounded execution price as history; optional account limits stop new entries and drain existing positions individually. Why: account totals, displayed fills and broker snapshots must reconcile without batch-wide profit caps.

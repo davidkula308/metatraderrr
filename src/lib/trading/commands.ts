@@ -17,11 +17,12 @@ export type Command =
   | { t: "stop" }
   | { t: "setBalance"; value: number }
   | { t: "setDeposit"; value: number }
+  | { t: "brokerDeposit"; amount: number; requestId: string }
   | { t: "withdraw"; amount: number }
   | { t: "balanceRecord" }
   | { t: "reset"; value: number };
 
-const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "withdraw", "reset", "balanceRecord"]);
+const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "brokerDeposit", "withdraw", "reset", "balanceRecord"]);
 
 export function needsAdmin(cmd: Command): boolean {
   return ADMIN_ONLY.has(cmd.t);
@@ -82,6 +83,17 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
       return { state: balanceOperation({ ...s, remote: s.remote ? { ...s.remote, config: { ...s.remote.config, balance: cmd.value } } : null }, cmd.value - s.account.balance, now), result: {} };
     case "setDeposit":
       return { state: setAccountDeposit(s, cmd.value, now), result: {} };
+    case "brokerDeposit": {
+      const existing = s.account.brokerDeposits?.[cmd.requestId];
+      if (existing !== undefined) {
+        if (existing !== cmd.amount) throw new Error("deposit_request_conflict");
+        return { state: s, result: {} };
+      }
+      const next = balanceOperation(s, cmd.amount, now);
+      return { state: { ...next, account: { ...next.account,
+        brokerDeposits: { ...s.account.brokerDeposits, [cmd.requestId]: cmd.amount },
+      } }, result: {} };
+    }
     case "withdraw": {
       const amount = Math.min(Math.max(0, cmd.amount), s.account.balance);
       const next = balanceOperation(s, -amount, now);
