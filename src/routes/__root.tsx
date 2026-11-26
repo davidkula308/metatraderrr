@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PhoneFrame } from "@/components/mt5/Shell";
 import { TerminalRunner } from "@/components/mt5/Runner";
+import { PullToRefresh } from "@/components/mt5/PullToRefresh";
 import { Toaster } from "@/components/ui/sonner";
 import { LicenseGate } from "@/components/mt5/LicenseGate";
 
@@ -133,6 +134,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {managerPage ? <PhoneFrame><Outlet /></PhoneFrame> : <LicenseGate>
         <TerminalRunner />
+        <PullToRefresh />
         <PhoneFrame><Outlet /></PhoneFrame>
       </LicenseGate>}
       <Toaster position="top-center" />

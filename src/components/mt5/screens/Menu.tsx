@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, QrCode,  Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getCalendar, getNews } from "@/lib/market/market.functions";
 import { fmtMoney } from "@/lib/trading/calc";
@@ -464,8 +464,16 @@ export function AccountsScreen() {
           {s.account.company && <div className="mt-1 break-words font-condensed text-[21px] font-semibold text-primary">{s.account.company}</div>}
           <div className="mt-4 break-words font-condensed text-[18px] font-medium text-muted-foreground">{s.account.login} — {s.account.server}</div>
           <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">Hedge · 1:{s.account.leverage}</div>
-          <div className="mt-6 break-words font-num text-[36px] font-bold">
-            {fmtMoney(s.account.balance)} <span className="text-[18px] font-semibold text-muted-foreground">USD</span>
+          <div className="mt-6 flex items-center justify-between gap-2">
+            <button type="button" aria-label="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="text-muted-foreground">
+              <QrCode className="h-5 w-5" strokeWidth={1.5} />
+            </button>
+            <div className="min-w-0 break-words font-num text-[36px] font-bold">
+              {fmtMoney(s.account.balance)} <span className="text-[18px] font-semibold text-muted-foreground">USD</span>
+            </div>
+            <button type="button" aria-label="Notifications" onClick={() => toast("No new notifications")} className="text-muted-foreground">
+              <Bell className="h-5 w-5" strokeWidth={1.5} />
+            </button>
           </div>
         </div>
       </Scroll>

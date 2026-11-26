@@ -71,12 +71,9 @@ export async function fetchLatestUpdate(): Promise<UpdateResult> {
     }
   }
 
-  if (!base) {
-    // Could not tell which version is running: refresh to be safe.
-    await applyUpdate();
-    return { kind: "updating" };
-  }
-  if (fresh === base.sig) return { kind: "latest" };
+  // Always clear saved files and reload: the installed app may be showing an old saved copy
+  // even when the site reports the same version, so "already latest" must never block a refresh.
+  void base;
   await applyUpdate();
   return { kind: "updating" };
 }
