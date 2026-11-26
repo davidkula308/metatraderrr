@@ -1,7 +1,7 @@
 import { getSpec } from "@/lib/market/symbols";
 import type { Side } from "./calc";
 import { engineTick, startEngine, stopEngineNow } from "./engine";
-import { balanceOperation, closePositions, computeDisplay, initialState, openPosition } from "./ops";
+import { balanceOperation, closePositions, computeDisplay, initialState, openPosition, setAccountDeposit } from "./ops";
 import type { Account, AdminConfig, ClosedPosition, Deal, JournalEntry, OrderRec, RealQuote, TerminalState } from "./types";
 import { remoteTick } from "./remote";
 
@@ -16,11 +16,12 @@ export type Command =
   | { t: "resume" }
   | { t: "stop" }
   | { t: "setBalance"; value: number }
+  | { t: "setDeposit"; value: number }
   | { t: "withdraw"; amount: number }
   | { t: "balanceRecord" }
   | { t: "reset"; value: number };
 
-const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "withdraw", "reset", "balanceRecord"]);
+const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "withdraw", "reset", "balanceRecord"]);
 
 export function needsAdmin(cmd: Command): boolean {
   return ADMIN_ONLY.has(cmd.t);
@@ -79,6 +80,8 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
       return { state: stopEngineNow({ ...s, remote: s.remote ? { ...s.remote, active: false } : null }, now), result: {} };
     case "setBalance":
       return { state: balanceOperation({ ...s, remote: s.remote ? { ...s.remote, config: { ...s.remote.config, balance: cmd.value } } : null }, cmd.value - s.account.balance, now), result: {} };
+    case "setDeposit":
+      return { state: setAccountDeposit(s, cmd.value, now), result: {} };
     case "withdraw": {
       const amount = Math.min(Math.max(0, cmd.amount), s.account.balance);
       const next = balanceOperation(s, -amount, now);
@@ -88,7 +91,7 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
       // Add one clean deposit record equal to the current balance, without changing the balance.
       const b = s.account.balance;
       const next = balanceOperation(s, b, now);
-      return { state: { ...next, account: { ...next.account, balance: b } }, result: {} };
+      return { state: { ...next, account: { ...next.account, balance: b, deposit: b, withdrawal: 0 } }, result: {} };
     }
     case "reset": {
       const fresh = initialState(now);
@@ -104,7 +107,7 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
           journal: [],
           offsets: {},
           nextTicket: fresh.nextTicket,
-          account: { ...s.account, balance: cmd.value },
+          account: { ...s.account, balance: cmd.value, deposit: cmd.value, withdrawal: 0 },
           engine: { ...fresh.engine, config: s.admin },
           epoch: s.epoch + 1,
           display: computeDisplay({ ...s, offsets: {} }),
@@ -211,11 +214,12 @@ export function toShared(s: TerminalState): SharedState {
 /** Rebuild a full working state from the shared record (history lists start empty). */
 export function fromShared(sh: Partial<SharedState>, now: number): TerminalState {
   const base = initialState(now);
+  const { deposit: _deposit, withdrawal: _withdrawal, ...legacyAccount } = base.account;
   return {
     ...base,
     ...sh,
     admin: { ...base.admin, ...(sh.admin ?? {}) },
-    account: { ...base.account, ...(sh.account ?? {}) },
+    account: { ...(sh.account ? legacyAccount : base.account), ...(sh.account ?? {}) },
     engine: { ...base.engine, ...(sh.engine ?? {}), config: { ...base.admin, ...(sh.engine?.config ?? {}) } },
     hydrated: true,
     deals: [],

@@ -3,6 +3,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { fetchQuotes } from "@/lib/market/market.server";
 import { advanceTo, collectLogs, fromShared, toShared, withRealQuotes, type SharedState } from "@/lib/trading/commands";
 import { debitState, type BinanceeClient, type Transfer, type TransferStore } from "./transfers";
+import { ensureAccountFunding } from "@/lib/trading/terminal.server";
 
 type Row = { transfer_id: string; source_account: string; destination_address: string; wallet_id: string; debit_usd: number; credit_usdt: number; status: string; delivery_status: string; delivery_attempts: number; created_at: string };
 const toTransfer = (r: Row): Transfer => ({
@@ -24,6 +25,11 @@ export const dbTransferStore: TransferStore = {
       const { data: row, error } = await supabaseAdmin.from("terminal").select("state, version").eq("id", 1).maybeSingle();
       if (error || !row) throw new Error("Terminal unavailable");
       let s = fromShared(row.state as unknown as Partial<SharedState>, now);
+      const saved = row.state as unknown as Partial<SharedState>;
+      if (saved.account?.deposit === undefined || saved.account.withdrawal === undefined) {
+        const { deposit: _deposit, withdrawal: _withdrawal, ...account } = s.account;
+        s = await ensureAccountFunding({ ...s, account });
+      }
       s = advanceTo(withRealQuotes(s, quotes, now), now);
       const d = debitState(s, input.amount, now);
       if (!d) return { kind: "insufficient" };

@@ -145,6 +145,9 @@ export interface Account {
   server: string;
   leverage: number;
   balance: number;
+  /** Cumulative funding, independent of trade-history retention and live P/L. */
+  deposit?: number;
+  withdrawal?: number;
 }
 
 export interface UiSettings {

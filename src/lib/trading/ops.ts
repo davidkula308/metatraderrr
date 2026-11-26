@@ -1,6 +1,7 @@
 import { getSpec, point, SYMBOLS } from "@/lib/market/symbols";
 import { closePrice, marginFor, openPrice, positionProfit, round2, summarize, type PriceMap, type Side } from "./calc";
 import type { AdminConfig, Position, Quote, TerminalState } from "./types";
+import { accountFunding } from "./funding";
 
 export const DEFAULT_ADMIN: AdminConfig = {
   symbol: "XAUUSD",
@@ -33,7 +34,7 @@ export function initialState(now = Date.now()): TerminalState {
     real: {},
     display: {},
     offsets: {},
-    account: { name: "David Mbuvi", login: "6541308", server: "Headway-Demo", leverage: 2000, balance: 1000 },
+    account: { name: "David Mbuvi", login: "6541308", server: "Headway-Demo", leverage: 2000, balance: 1000, deposit: 1000, withdrawal: 0 },
     positions: [],
     history: [],
     deals: [
@@ -233,6 +234,8 @@ export const WITHDRAWAL_CAPTION = "Withdrawal-USDT(SOL)-CPS-APP";
 
 export function balanceOperation(s: TerminalState, amount: number, now: number, comment?: string): TerminalState {
   if (!Number.isFinite(amount) || amount === 0) return s;
+  const funding = accountFunding(s.account);
+  amount = round2(amount);
   return {
     ...s,
     deals: [
@@ -251,6 +254,19 @@ export function balanceOperation(s: TerminalState, amount: number, now: number, 
       ...s.deals,
     ],
     nextTicket: s.nextTicket + 1,
-    account: { ...s.account, balance: round2(s.account.balance + amount) },
+    account: {
+      ...s.account, balance: round2(s.account.balance + amount),
+      deposit: round2(funding.deposit + Math.max(0, amount)),
+      withdrawal: round2(funding.withdrawal + Math.max(0, -amount)),
+    },
   };
+}
+
+/** Replace the funding baseline without erasing trading P/L or treating reductions as withdrawals. */
+export function setAccountDeposit(s: TerminalState, value: number, now: number): TerminalState {
+  const funding = accountFunding(s.account);
+  const deposit = round2(value);
+  const next = balanceOperation(s, deposit - funding.deposit, now, DEPOSIT_CAPTION);
+  return { ...next, account: { ...next.account, deposit, withdrawal: funding.withdrawal },
+    remote: next.remote ? { ...next.remote, config: { ...next.remote.config, historyDeposit: deposit, balance: next.account.balance } } : null };
 }

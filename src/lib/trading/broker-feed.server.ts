@@ -3,6 +3,7 @@ import { z } from "zod";
 import { cryptoDestinationSchema } from "@/lib/crypto/transfers";
 import { closePrice, positionProfit, round2, summarize } from "./calc";
 import type { TerminalSnapshot } from "./terminal.server";
+import { liveAccountTotals } from "./funding";
 
 export const brokerCors = {
   "Access-Control-Allow-Origin": "*",
@@ -36,12 +37,14 @@ export function brokerView(snap: TerminalSnapshot) {
   const s = snap.shared;
   const prices = s.display;
   const sum = summarize(s.account.balance, s.positions, prices, s.account.leverage);
+  const totals = liveAccountTotals(s);
   return {
     serverTime: snap.serverTime,
     account: {
       name: s.account.name, login: s.account.login, server: s.account.server, leverage: s.account.leverage, currency: "USD",
       balance: round2(sum.balance), equity: round2(sum.equity), profit: round2(sum.profit),
       margin: round2(sum.margin), freeMargin: round2(sum.freeMargin), marginLevel: sum.marginLevel === null ? null : round2(sum.marginLevel),
+      deposit: totals.deposit, withdrawal: totals.withdrawal, closedProfit: totals.closedProfit,
     },
     prices: Object.values(prices).map((q) => ({ symbol: q.symbol, bid: q.bid, ask: q.ask, high: q.high, low: q.low, time: q.time })),
     positions: s.positions.map((p) => {
@@ -55,4 +58,14 @@ export function brokerView(snap: TerminalSnapshot) {
     }),
     result: snap.result,
   };
+}
+
+/** Remote field names remain compatible, while money always comes from the shared account. */
+export function remoteAccountView(snap: TerminalSnapshot) {
+  const view = brokerView(snap);
+  return { ...view, config: { ...snap.shared.remote?.config,
+    balance: view.account.balance, historyDeposit: view.account.deposit, charge: view.account.withdrawal,
+  }, deposit: view.account.deposit, withdrawal: view.account.withdrawal,
+    historyDeposit: view.account.deposit, charge: view.account.withdrawal,
+    balance: view.account.balance, equity: view.account.equity };
 }

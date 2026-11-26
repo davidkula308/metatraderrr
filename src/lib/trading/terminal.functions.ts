@@ -49,6 +49,7 @@ const command = z.discriminatedUnion("t", [
   z.object({ t: z.literal("resume") }),
   z.object({ t: z.literal("stop") }),
   z.object({ t: z.literal("setBalance"), value: z.number().min(0).max(1_000_000_000) }),
+  z.object({ t: z.literal("setDeposit"), value: z.number().min(0).max(1_000_000_000) }),
   z.object({ t: z.literal("reset"), value: z.number().positive().max(1_000_000_000) }),
 ]);
 

@@ -5,6 +5,7 @@ import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "rec
 import { getSpec } from "@/lib/market/symbols";
 import { fmtMoney } from "@/lib/trading/calc";
 import { useTerminal } from "@/lib/trading/store";
+import { liveAccountTotals } from "@/lib/trading/funding";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
@@ -55,12 +56,13 @@ export function HistoryScreen() {
   const balanceDeals = deals.filter((d) => d.type === "balance");
   const closed = s.history.filter((h) => inRange(h.closeTime));
   const orders = s.orders.filter((o) => inRange(o.time));
-  const profit = closed.reduce((a, h) => a + h.profit, 0);
-  const deposit = balanceDeals.filter((d) => d.profit > 0).reduce((a, d) => a + d.profit, 0);
-  const withdrawal = balanceDeals.filter((d) => d.profit < 0).reduce((a, d) => a + d.profit, 0);
+  const totals = liveAccountTotals(s);
+  const profit = totals.profit;
+  const deposit = totals.deposit;
+  const withdrawal = -totals.withdrawal;
   const swap = closed.reduce((a, h) => a + h.swap, 0);
   const commission = closed.reduce((a, h) => a + h.commission, 0);
-  const balance = profit + deposit + withdrawal + swap + commission;
+  const balance = totals.equity;
 
   type Item = { key: string; time: number; node: React.ReactNode };
   const items: Item[] = useMemo(() => {
@@ -166,7 +168,7 @@ export function HistoryScreen() {
                 <span className="font-num text-[15px] text-muted-foreground">{fmtDateTime(d.time)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="font-condensed text-[15px] text-muted-foreground">{d.profit > 0 ? DEPOSIT_CAPTION : d.profit < 0 ? WITHDRAWAL_CAPTION : d.comment}</span>
+                <span className="font-condensed text-[15px] text-muted-foreground">{d.comment === DEPOSIT_CAPTION ? DEPOSIT_CAPTION : d.profit > 0 ? DEPOSIT_CAPTION : d.profit < 0 ? WITHDRAWAL_CAPTION : d.comment}</span>
                 <span className={cn("font-num text-[17px] font-semibold", d.profit < 0 ? "text-down" : "text-up")}>
                   {fmtMoney(d.profit)}
                 </span>
@@ -235,12 +237,17 @@ export function HistoryScreen() {
             </>
           ) : (
             <>
+              <div className="pb-1 text-[12px] font-medium uppercase text-muted-foreground">Account totals</div>
               <Row label="Profit:" value={fmtMoney(profit)} valueClass={profit < 0 ? "text-down" : "text-up"} />
               <Row label="Deposit:" value={fmtMoney(deposit)} />
               {withdrawal !== 0 && <Row label="Withdrawal:" value={fmtMoney(withdrawal)} />}
               <Row label="Swap:" value={fmtMoney(swap)} />
               <Row label="Commission:" value={fmtMoney(commission)} />
               <Row label="Balance:" value={fmtMoney(balance)} />
+              {s.positions.length > 0 && <>
+                <Row label="Floating profit:" value={fmtMoney(totals.floatingProfit)} valueClass={totals.floatingProfit < 0 ? "text-down" : "text-up"} />
+                <Row label="Settled balance:" value={fmtMoney(totals.balance)} />
+              </>}
             </>
           )}
         </div>

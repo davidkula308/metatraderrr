@@ -16,6 +16,7 @@ import { ShieldCheck } from "lucide-react";
 import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
 import { ClearBalanceSection, ClearHistorySection } from "./ClearHistory";
+import { DepositControl } from "./DepositControl";
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -319,6 +320,7 @@ function AdminPanel() {
         <HomeScreenSection a={a} />
 
         <Section title="Account">
+          <DepositControl inputCls={inputCls} />
           <Field label="Account balance (USD)" hint="Set balance adds a deposit or withdrawal. Reset clears all trades and history.">
             <div className="grid grid-cols-[1fr_auto_auto] gap-2">
               <input type="number" inputMode="decimal" value={balance} onChange={(ev) => setBalance(ev.target.value)} className={inputCls} />

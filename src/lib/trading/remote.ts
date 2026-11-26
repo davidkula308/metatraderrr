@@ -2,7 +2,8 @@ import { getSpec, point } from "@/lib/market/symbols";
 import { dateInZone, zonedToUtc } from "@/lib/time";
 import { rateToUSD } from "./calc";
 import { applyAccountTarget, startEngine } from "./engine";
-import { balanceOperation, closePositions, log } from "./ops";
+import { balanceOperation, closePositions, log, setAccountDeposit } from "./ops";
+import { accountFunding } from "./funding";
 import { scalpStep, scalpOpen, openGap } from "./scalp";
 import type { RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
@@ -51,10 +52,17 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
   };
   s = { ...s, account, admin, engine: { ...s.engine, config: admin } };
   if (patch.historyDeposit !== undefined && patch.historyDeposit !== old.historyDeposit) {
-    s = balanceOperation(s, patch.historyDeposit - (old.historyDeposit ?? 0), now, undefined);
+    s = setAccountDeposit(s, patch.historyDeposit, now);
   }
   if (patch.balance !== undefined && patch.balance !== old.balance) s = balanceOperation(s, patch.balance - s.account.balance, now);
-  if (patch.charge !== undefined && patch.charge !== old.charge) s = balanceOperation(s, -(patch.charge - (old.charge ?? 0)), now);
+  if (patch.charge !== undefined && patch.charge !== old.charge) {
+    const funding = accountFunding(s.account);
+    const next = balanceOperation(s, funding.withdrawal - patch.charge, now);
+    s = { ...next, account: { ...next.account, deposit: funding.deposit, withdrawal: patch.charge } };
+  }
+  // Keep the submitted settings as replay guards; outbound totals are mapped from the account.
+  // Deposit adjustments must not replace the last submitted balance and reapply it next time.
+  s = { ...s, remote: s.remote ? { ...s.remote, config } : null };
   if (patch.swap !== undefined || patch.commission !== undefined) s = { ...s, positions: s.positions.map((p) => ({
     ...p, swap: patch.swap ?? p.swap, commission: patch.commission ?? p.commission,
   })) };

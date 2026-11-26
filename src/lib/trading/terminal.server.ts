@@ -18,6 +18,23 @@ import {
 import { initialState } from "./ops";
 import { applyRemoteConfig } from "./remote";
 import { publicRemote, type RemoteConfig } from "./remote-config";
+import { fundingFromDeals, liveAccountTotals } from "./funding";
+import type { Deal, TerminalState } from "./types";
+
+/** Backfill funding metadata from all balance records, never a truncated history snapshot. */
+export async function ensureAccountFunding(s: TerminalState): Promise<TerminalState> {
+  if (s.account.deposit !== undefined && s.account.withdrawal !== undefined) return s;
+  const deals: Pick<Deal, "type" | "profit">[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabaseAdmin.from("terminal_log").select("data")
+      .eq("kind", "deal").eq("data->>type", "balance").order("id").range(offset, offset + 999);
+    if (error) throw new Error("Could not load account funding");
+    deals.push(...(data ?? []).map((row) => row.data as unknown as Deal));
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  const funding = deals.length ? fundingFromDeals(deals) : { deposit: s.account.balance, withdrawal: 0 };
+  return { ...s, account: { ...s.account, ...funding } };
+}
 
 export interface TerminalSnapshot {
   shared: SharedState;
@@ -70,6 +87,9 @@ export async function runCycle(opts: { cmd?: Command; remoteConfig?: RemoteConfi
     const now = Date.now();
     const row = await load();
     let s = row ? fromShared(row.state, now) : { ...initialState(now), hydrated: true };
+    if (row && (row.state.account?.deposit === undefined || row.state.account.withdrawal === undefined)) {
+      s = await ensureAccountFunding(s);
+    }
     const startEpoch = row ? s.epoch : 0;
     s = withRealQuotes(s, quotes, now);
     s = advanceTo(s, now);
@@ -90,7 +110,11 @@ export async function runCycle(opts: { cmd?: Command; remoteConfig?: RemoteConfi
     if (!opts.cmd && !opts.remoteConfig && row) {
       const fresh = await load();
       if (fresh) {
-        shared = toShared(fromShared(fresh.state, now));
+        let state = fromShared(fresh.state, now);
+        if (fresh.state.account?.deposit === undefined || fresh.state.account.withdrawal === undefined) {
+          state = await ensureAccountFunding(state);
+        }
+        shared = toShared(state);
         break;
       }
     }
@@ -99,7 +123,11 @@ export async function runCycle(opts: { cmd?: Command; remoteConfig?: RemoteConfi
 
   const full = !opts.since || opts.epoch !== shared.epoch;
   const logs = opts.noLogs ? [] : await readLogs(full ? 0 : (opts.since ?? 0));
-  return { shared: { ...shared, remote: publicRemote(shared.remote) }, logs, full, serverTime: Date.now(), result };
+  const totals = liveAccountTotals(shared);
+  const remote = publicRemote(shared.remote);
+  return { shared: { ...shared, remote: remote ? { ...remote, config: {
+    ...remote.config, historyDeposit: totals.deposit, charge: totals.withdrawal, balance: totals.balance,
+  } } : null }, logs, full, serverTime: Date.now(), result };
 }
 
 export async function loadPositionTickets(): Promise<number[]> {

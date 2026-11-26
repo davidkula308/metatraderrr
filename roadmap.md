@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Sync MT5 deposit/withdrawal totals to remote access, add Admin deposit editing, and show live account totals in History
+- [x] Test deposit accounting and verify the Admin-to-History flow with authorized access (69 tests; mobile/desktop UI and real-key remote readback)
+- [ ] Verify Remote control's deposit/withdrawal screen — waiting on its published address and project access
 - [x] Scale rapid-trade profits by lot, stagger visible profitable closes, and apply optional targets account-wide
 - [x] Verify shared account arithmetic and trading behaviour against the supplied references (live MT5 and broker feed checked; separate Exness screen not accessed)
 - [x] Add secure remote receiver and validate all remote settings
