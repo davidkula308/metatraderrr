@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronRight, ContactRound, MoreVertical, QrCode, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, CircleAlert, ContactRound, MoreVertical, QrCode, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getCalendar, getNews } from "@/lib/market/market.functions";
 import { fmtMoney } from "@/lib/trading/calc";
@@ -470,8 +470,11 @@ export function AccountsScreen() {
           </div>
           <div className="mt-4 break-words font-condensed text-[26px] font-bold">{s.account.name}</div>
           {s.account.company && <div className="mt-1 break-words font-condensed text-[21px] font-semibold text-primary">{s.account.company}</div>}
-          <div className="mt-4 break-words font-condensed text-[18px] font-medium text-muted-foreground">{s.account.login} — {s.account.server}</div>
-          <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">Hedge · 1:{s.account.leverage}</div>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-1 break-words font-condensed text-[18px] font-medium text-muted-foreground">
+            <span>{s.account.login} — {s.account.server.endsWith("Exness-MT5Real") ? `${s.account.server}9` : s.account.server}</span>
+            <CircleAlert aria-label="Account information" className="size-4 shrink-0" strokeWidth={1.7} />
+          </div>
+          <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">83605047, Hedge</div>
           <div className="mt-6 flex items-center justify-between gap-2">
             <button type="button" aria-label="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="text-muted-foreground">
               <QrCode className="h-5 w-5" strokeWidth={1.5} />
