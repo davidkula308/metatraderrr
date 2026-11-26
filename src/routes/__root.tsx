@@ -132,9 +132,9 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <PullToRefresh />
       {managerPage ? <PhoneFrame><Outlet /></PhoneFrame> : <LicenseGate>
         <TerminalRunner />
-        <PullToRefresh />
         <PhoneFrame><Outlet /></PhoneFrame>
       </LicenseGate>}
       <Toaster position="top-center" />
