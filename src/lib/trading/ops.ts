@@ -1,5 +1,5 @@
 import { getSpec, point, SYMBOLS } from "@/lib/market/symbols";
-import { closePrice, openPrice, positionProfit, round2, type PriceMap, type Side } from "./calc";
+import { closePrice, marginFor, openPrice, positionProfit, round2, summarize, type PriceMap, type Side } from "./calc";
 import type { AdminConfig, Position, Quote, TerminalState } from "./types";
 
 export const DEFAULT_ADMIN: AdminConfig = {
@@ -121,6 +121,11 @@ export function openPosition(
   if (!q || volume <= 0) return { state: s, ticket: null };
   const spec = getSpec(symbol);
   const price = slip(openPrice(side, q), spec.digits);
+  const summary = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
+  const required = marginFor(spec, volume, price, s.account.leverage, s.display);
+  if (!Number.isFinite(required) || required > summary.freeMargin || summary.balance <= 0) {
+    return { state: log(s, "Order rejected: insufficient free margin", "Trades", now), ticket: null };
+  }
   const order = s.nextTicket;
   const deal = s.nextTicket + 1;
   const pos: Position = {
@@ -184,7 +189,7 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
       : p.sim
       ? Number((p.openPrice + (base - p.openPrice) * factor + dir * (1 + Math.floor(Math.random() * 4)) * step).toFixed(spec.digits))
       : slip(base, spec.digits);
-    const profit = round2(positionProfit(p, cp, prices));
+    const profit = round2(positionProfit({ ...p, markPrice: cp }, cp, prices));
     total += profit + p.swap + p.commission;
     const closeSide: Side = p.type === "buy" ? "sell" : "buy";
     orders.unshift({ ticket, time: now, doneTime: now, symbol: p.symbol, type: closeSide, volume: p.volume, price: cp });
@@ -218,6 +223,7 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
     history,
     nextTicket: ticket,
     account: { ...s.account, balance: round2(s.account.balance + total) },
+    engine: { ...s.engine, totalProfit: round2(s.engine.totalProfit + total) },
   };
   return { state: st, profit: total };
 }

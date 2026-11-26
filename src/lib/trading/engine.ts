@@ -1,11 +1,11 @@
 import { getSpec, point } from "@/lib/market/symbols";
 import { unitMs, zonedToUtc } from "@/lib/time";
-import { closePrice, positionProfit, rateToUSD } from "./calc";
+import { closePrice, positionProfit, summarize } from "./calc";
 import { closePositions, computeDisplay, log } from "./ops";
 import { openGap, scalpOpen, scalpStep } from "./scalp";
 import type { AdminConfig, Batch, TerminalState } from "./types";
 
-/** Close target in USD for a batch. */
+/** Optional accumulated account target, not a batch or position target. */
 export function batchTarget(cfg: AdminConfig, balance: number): number {
   const v = Math.max(0, cfg.targetValue);
   const t = cfg.targetType === "percent" ? (balance * v) / 100 : v;
@@ -37,10 +37,27 @@ export function startEngine(s: TerminalState, now: number): TerminalState {
       batch: null,
       batchesDone: 0,
       totalProfit: 0,
+      startEquity: summarize(s.account.balance, s.positions, s.display, s.account.leverage).equity,
       config: cfg,
     },
   };
   return log(st, `Simulation scheduled: ${cfg.trades} x ${cfg.lot} ${cfg.symbol}`, "Admin", now);
+}
+
+/** Stop opening when realized run profit plus all current account floating P/L hits the limit. */
+export function accountTargetReached(s: TerminalState): boolean {
+  const cfg = s.engine.config;
+  if (!cfg.useTarget) return false;
+  const floating = summarize(s.account.balance, s.positions, s.display, s.account.leverage).profit;
+  const accumulated = s.engine.totalProfit + floating;
+  const target = batchTarget(cfg, s.engine.startEquity ?? s.account.balance);
+  return cfg.closeOn === "loss" ? accumulated <= -target : accumulated >= target;
+}
+
+export function applyAccountTarget(s: TerminalState): TerminalState {
+  if (!accountTargetReached(s)) return s;
+  return { ...s, engine: { ...s.engine, status: "stopping",
+    batch: s.engine.batch ? { ...s.engine.batch, toOpen: 0 } : null } };
 }
 
 /** Batch floating P/L in the favourable direction (positive = towards target). */
@@ -100,12 +117,10 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     return log(s, "Simulation started", "Admin", now);
   }
 
-  // Running or stopping: trades open milliseconds apart and close individually in under a second.
+  // Each trade briefly dips, stays visibly profitable, then settles independently.
   const stepped = scalpStep(s, now, rnd);
   s = stepped.state;
-  if (stepped.profit !== 0) {
-    s = { ...s, engine: { ...s.engine, totalProfit: Math.round((s.engine.totalProfit + stepped.profit) * 100) / 100 } };
-  }
+  s = applyAccountTarget(s);
   const b = s.engine.batch;
   if (!b) {
     const expired = s.engine.endAt !== null && now >= s.engine.endAt;
@@ -133,12 +148,12 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     };
     s = { ...s, engine: { ...s.engine, batch } };
   }
-  let nb = s.engine.batch!;
+  let nb = s.engine.batch;
+  if (!nb) return s;
   let at = nb.nextOpenAt ?? now;
   while (nb.toOpen > 0 && at <= now) {
     const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : nb.side;
-    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, cfg.closeOn !== "loss", {},
-      cfg.useTarget ? nb.target / Math.max(1, cfg.trades) : undefined);
+    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, cfg.closeOn !== "loss");
     s = res.state;
     nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };
     at += openGap(rnd);

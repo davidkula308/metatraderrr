@@ -5,20 +5,20 @@ import type { Side } from "./calc";
 import type { Position, TerminalState } from "./types";
 
 /** Simulated trades stay open briefly, but long enough to appear on a live screen. */
-export const MAX_LIFE_MS = 850;
-export const MIN_LIFE_MS = 180;
+export const MAX_LIFE_MS = 4200;
+export const MIN_LIFE_MS = 2400;
+export const LOSS_PHASE_MS = 250;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Close profit for one simulated trade: always 0.xx, scaled by lot size, different for every trade. */
+/** Simulation convention: $0.60–$1.60 per 0.01 lot, without a dollar cap. */
 export function scalpTarget(lot: number, rnd: () => number = Math.random): number {
-  const base = Math.min(0.6, Math.max(0.05, lot * 10));
-  return Math.min(0.99, Math.max(0.01, round2(base * (0.6 + rnd() * 0.8))));
+  return round2((0.6 + rnd()) * lot / 0.01);
 }
 
-/** Gap between two opens in the same batch: 15–80 ms, never all at once. */
+/** Small stagger lets early trades close while later ones are still opening. */
 export function openGap(rnd: () => number = Math.random): number {
-  return 15 + Math.floor(rnd() * 66);
+  return 180 + Math.floor(rnd() * 271);
 }
 
 function priceFor(s: TerminalState, p: Position, profit: number, digits?: number): number {
@@ -32,16 +32,20 @@ function priceFor(s: TerminalState, p: Position, profit: number, digits?: number
 /** Open one rapid simulated trade at its own price with its own close deadline. */
 export function scalpOpen(
   s: TerminalState, symbol: string, side: Side, lot: number, at: number,
-  rnd: () => number = Math.random, win = true, extra: Partial<Position> = {}, fixedTarget?: number,
+  rnd: () => number = Math.random, win = true, extra: Partial<Position> = {},
 ): { state: TerminalState; ticket: number | null } {
   const res = openPosition(s, symbol, side, lot, at, true);
   if (res.ticket === null) return res;
   const spec = getSpec(symbol);
   const jitter = (Math.floor(rnd() * 31) - 15) * point(spec);
-  const target = fixedTarget !== undefined ? Math.max(0.01, round2(fixedTarget * (0.85 + rnd() * 0.3))) : scalpTarget(lot, rnd);
-  const state = { ...res.state, positions: res.state.positions.map((p) => {
+  const target = scalpTarget(lot, rnd);
+  const entryPrice = Number(((res.state.positions.find((p) => p.ticket === res.ticket)?.openPrice ?? 0) + jitter).toFixed(spec.digits));
+  const state = { ...res.state,
+    orders: res.state.orders.map((o) => o.ticket === res.ticket ? { ...o, price: entryPrice } : o),
+    deals: res.state.deals.map((d) => d.order === res.ticket && d.entry === "in" ? { ...d, price: entryPrice } : d),
+    positions: res.state.positions.map((p) => {
     if (p.ticket !== res.ticket) return p;
-    const openPrice = Number((p.openPrice + jitter).toFixed(spec.digits));
+    const openPrice = entryPrice;
     return { ...p, ...extra, openPrice, markPrice: openPrice,
       closeAt: at + MIN_LIFE_MS + Math.floor(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)),
       targetProfit: win ? target : -target };
@@ -71,11 +75,14 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
   s = { ...s, positions: s.positions.map((p) => {
     if (!p.sim || p.closeAt === undefined || p.targetProfit === undefined) return p;
     const life = Math.max(1, p.closeAt - p.openTime);
-    const progress = Math.min(1, Math.max(0, (now - p.openTime) / life));
+    const age = Math.max(0, now - p.openTime);
+    const progress = Math.min(1, Math.max(0, (age - LOSS_PHASE_MS) / (life - LOSS_PHASE_MS)));
     // Brief dip right after opening, then into profit well before closing.
     const t = Math.abs(p.targetProfit);
-    const base = p.targetProfit > 0 ? (progress < 0.25 ? -t * 0.3 * (0.5 + progress * 2) : t * Math.min(1, (progress - 0.25) / 0.6)) : -t * progress;
-    const pnl = base + (rnd() - 0.5) * t * 0.2;
+    const base = p.targetProfit > 0
+      ? (age < LOSS_PHASE_MS ? -t * 0.12 : t * (0.15 + 0.85 * progress))
+      : -t * Math.max(0.15, progress);
+    const pnl = base * (0.95 + rnd() * 0.1);
     return { ...p, markPrice: priceFor(s, p, pnl) };
   }) };
   return { state: s, profit: round2(profit) };

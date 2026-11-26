@@ -1,7 +1,7 @@
 import { getSpec, point } from "@/lib/market/symbols";
 import { dateInZone, zonedToUtc } from "@/lib/time";
 import { rateToUSD } from "./calc";
-import { startEngine } from "./engine";
+import { applyAccountTarget, startEngine } from "./engine";
 import { balanceOperation, closePositions, log } from "./ops";
 import { scalpStep, scalpOpen, openGap } from "./scalp";
 import type { RemoteConfig } from "./remote-config";
@@ -90,7 +90,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
   if (!["running", "stopping"].includes(s.engine.status)) return s;
   const stepped = scalpStep(s, now);
   s = stepped.state;
-  if (stepped.profit !== 0) s = { ...s, engine: { ...s.engine, totalProfit: Math.round((s.engine.totalProfit + stepped.profit) * 100) / 100 } };
+  s = applyAccountTarget(s);
   const live = s.positions.some((p) => p.remoteSequence !== undefined);
   const batch = s.engine.batch;
   if (batch && batch.toOpen > 0) {

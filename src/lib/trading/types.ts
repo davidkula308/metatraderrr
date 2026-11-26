@@ -88,7 +88,7 @@ export interface AdminConfig {
   direction: "random" | "buy" | "sell";
   closeOn: "profit" | "loss";
   targetType: "amount" | "percent";
-  /** When false (default) the profit / %-equity target is ignored and trades close at their own 0.xx. */
+  /** Optional account-wide accumulated profit/loss limit; never a per-trade target. */
   useTarget?: boolean;
   targetValue: number;
   maxFloating: number;
@@ -133,6 +133,8 @@ export interface EngineState {
   batch: Batch | null;
   batchesDone: number;
   totalProfit: number;
+  /** Equity when this run started, used as the fixed percentage-target baseline. */
+  startEquity?: number;
   config: AdminConfig;
 }
 

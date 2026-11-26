@@ -222,13 +222,7 @@ function AdminPanel() {
 
   let timerLabel = "";
   if (e.status === "scheduled" && e.startAt) timerLabel = `Starts in ${fmtCountdown(e.startAt - now)}`;
-  else if (live && batch)
-    timerLabel =
-      batch.phase === "opening"
-        ? "Opening trades…"
-        : batch.phase === "first"
-          ? `${e.config.closeOn === "profit" ? "Loss" : "Profit"} phase · ${fmtCountdown(batch.firstEndsAt - now)} left`
-          : `Moving to close at ${e.config.closeOn === "profit" ? "+" : "-"}${batch.target.toFixed(2)} USD`;
+  else if (live && batch) timerLabel = batch.toOpen > 0 ? "Opening trades…" : "Managing open trades…";
   else if (live && e.nextBatchAt) timerLabel = `Next batch in ${fmtCountdown(e.nextBatchAt - now)}`;
 
   const startPreview = computeStartAt(a, now);
@@ -310,7 +304,7 @@ function AdminPanel() {
             </button>
           </div>
           <div className="mt-2 text-[12px] text-muted-foreground">
-            Pause lets the open batch close on its target, then stops. Stop closes simulated trades right away.
+            Pause finishes open trades individually. Stop closes simulated trades immediately.
           </div>
         </div>
 
@@ -445,13 +439,12 @@ function AdminPanel() {
           </Field>
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
             <div>
-              <div className="text-[14px] font-medium">Use profit / % equity target</div>
-              <div className="text-[12px] text-muted-foreground">{a.useTarget ? "Trades close at the target below." : "Off: trades close fast, each at its own small profit."}</div>
+              <div className="text-[14px] font-medium">Account profit / % equity limit</div>
             </div>
             <Switch checked={!!a.useTarget} onCheckedChange={(v) => patchAdmin({ useTarget: v })} />
           </div>
           {a.useTarget && (<>
-          <Field label="Close when the batch reaches">
+          <Field label="Account target type">
             <Segmented
               value={a.targetType}
               onChange={(v) => patchAdmin({ targetType: v })}
@@ -463,20 +456,11 @@ function AdminPanel() {
           </Field>
           <Field
             label={a.targetType === "amount" ? `${a.closeOn === "profit" ? "Profit" : "Loss"} target (USD)` : `${a.closeOn === "profit" ? "Profit" : "Loss"} target (% of equity)`}
-            hint={`Each batch closes all at once at about ${batchTarget(a, s.account.balance).toFixed(2)} USD.`}
+            hint={`Account limit: ${batchTarget(a, s.engine.startEquity ?? s.account.balance).toFixed(2)} USD`}
           >
             <NumInput value={a.targetValue} step={0.1} onChange={(v) => patchAdmin({ targetValue: v })} />
           </Field>
           </>)}
-          <Field
-            label={`Stay in ${a.closeOn === "profit" ? "loss" : "profit"} for`}
-            hint={`Trades swing ${a.closeOn === "profit" ? "negative" : "positive"} for this long before turning.`}
-          >
-            <DurationInput value={a.firstPhase} onChange={(d) => patchAdmin({ firstPhase: d })} />
-          </Field>
-          <Field label={`Deepest floating ${a.closeOn === "profit" ? "loss" : "profit"} (USD)`}>
-            <NumInput value={a.maxFloating} step={0.5} onChange={(v) => patchAdmin({ maxFloating: v })} />
-          </Field>
           <div className="flex items-center justify-between rounded-lg border border-dashed border-border px-3 py-2">
             <div>
               <div className="text-[14px] font-medium">Use TP and SL</div>

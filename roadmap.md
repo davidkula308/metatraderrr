@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Scale rapid-trade profits by lot, stagger visible profitable closes, and apply optional targets account-wide
+- [x] Verify shared account arithmetic and trading behaviour against the supplied references (live MT5 and broker feed checked; separate Exness screen not accessed)
 - [x] Add secure remote receiver and validate all remote settings
 - [x] Apply remote trading, account, appearance and latest-change-wins rules
 - [x] Test remote commands (real shared key, live UI, profitable closure and history)
