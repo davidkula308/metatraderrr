@@ -159,12 +159,12 @@ export function microMove(symbol: string, now: number, range: number, price: num
   return w * amp;
 }
 
-/** Run the simulation from the last step up to `now`, in steps of about a second. */
+/** Advance in small steps so rapid trades open and close at their own scheduled times. */
 export function advanceTo(input: TerminalState, now: number, rnd: () => number = Math.random): TerminalState {
   const last = input.lastTick || now;
   const gap = now - last;
   if (gap <= 0) return input;
-  const steps = Math.min(600, Math.max(1, Math.ceil(gap / 200)));
+  const steps = Math.min(600, Math.max(1, Math.ceil(gap / 50)));
   const dt = gap / steps;
   let s = input;
   for (let i = 1; i <= steps; i++) {

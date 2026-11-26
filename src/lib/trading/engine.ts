@@ -100,7 +100,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     return log(s, "Simulation started", "Admin", now);
   }
 
-  // running or stopping: trades open a few hundred ms apart and each closes on its own within 3 s.
+  // Running or stopping: trades open milliseconds apart and close individually in under a second.
   const stepped = scalpStep(s, now, rnd);
   s = stepped.state;
   if (stepped.profit !== 0) {

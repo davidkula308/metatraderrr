@@ -4,9 +4,9 @@ import { closePositions, openPosition } from "./ops";
 import type { Side } from "./calc";
 import type { Position, TerminalState } from "./types";
 
-/** Longest a simulated trade may stay open. */
-export const MAX_LIFE_MS = 1400;
-export const MIN_LIFE_MS = 350;
+/** Simulated trades stay open briefly, but long enough to appear on a live screen. */
+export const MAX_LIFE_MS = 850;
+export const MIN_LIFE_MS = 180;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -16,9 +16,9 @@ export function scalpTarget(lot: number, rnd: () => number = Math.random): numbe
   return Math.min(0.99, Math.max(0.01, round2(base * (0.6 + rnd() * 0.8))));
 }
 
-/** Gap between two opens in the same batch (milliseconds). */
+/** Gap between two opens in the same batch: 15–80 ms, never all at once. */
 export function openGap(rnd: () => number = Math.random): number {
-  return 30 + Math.floor(rnd() * 170);
+  return 15 + Math.floor(rnd() * 66);
 }
 
 function priceFor(s: TerminalState, p: Position, profit: number, digits?: number): number {
@@ -29,7 +29,7 @@ function priceFor(s: TerminalState, p: Position, profit: number, digits?: number
   return digits === undefined ? price : Number(price.toFixed(digits));
 }
 
-/** Open one fast simulated trade at its own price that will close within three seconds. */
+/** Open one rapid simulated trade at its own price with its own close deadline. */
 export function scalpOpen(
   s: TerminalState, symbol: string, side: Side, lot: number, at: number,
   rnd: () => number = Math.random, win = true, extra: Partial<Position> = {}, fixedTarget?: number,
