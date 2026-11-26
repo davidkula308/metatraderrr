@@ -156,7 +156,7 @@ export function BottomNav() {
             )}
           >
             <Icon className={cn("h-6 w-6", !active && "text-icon")} />
-            {isTrade ? (
+            {isTrade && hasPos ? (
               <span
                 className={cn(
                   "font-num rounded-full px-3 py-0.5 text-[13px]",
@@ -165,10 +165,10 @@ export function BottomNav() {
                   hasPos && sum.profit >= 0 && "bg-pill-profit text-up",
                 )}
               >
-                {hasPos ? sum.profit.toFixed(2) : s.account.balance.toFixed(2)}
+                {sum.profit.toFixed(2)}
               </span>
             ) : (
-              <span>{t.label}</span>
+              <span>{isTrade ? "Trade" : t.label}</span>
             )}
           </Link>
         );

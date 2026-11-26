@@ -34,6 +34,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
   const q = s.display[p.symbol];
   const spec = getSpec(p.symbol);
   const cur = p.markPrice ?? (q ? closePrice(p.type, q) : p.openPrice);
+  const shown = q ? closePrice(p.type, q) : cur;
   const profit = q ? positionProfit(p, cur, s.display) + p.swap + p.commission : 0;
   const start = () => {
     longFired.current = false;
@@ -68,7 +69,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
             </span>
           </div>
           <div className="font-num text-[18px] leading-tight text-muted-foreground">
-            {fmtMoney(p.openPrice, spec.digits)} → {fmtMoney(cur, spec.digits)}
+            {fmtMoney(p.openPrice, spec.digits)} → {fmtMoney(shown, spec.digits)}
           </div>
         </div>
         <div className={cn("font-num shrink-0 text-[21px] font-semibold", profit < 0 ? "text-down" : "text-up")}>
