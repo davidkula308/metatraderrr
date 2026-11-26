@@ -244,10 +244,6 @@ export function HistoryScreen() {
               <Row label="Swap:" value={fmtMoney(swap)} />
               <Row label="Commission:" value={fmtMoney(commission)} />
               <Row label="Balance:" value={fmtMoney(balance)} />
-              {s.positions.length > 0 && <>
-                <Row label="Floating profit:" value={fmtMoney(totals.floatingProfit)} valueClass={totals.floatingProfit < 0 ? "text-down" : "text-up"} />
-                <Row label="Settled balance:" value={fmtMoney(totals.balance)} />
-              </>}
             </>
           )}
         </div>

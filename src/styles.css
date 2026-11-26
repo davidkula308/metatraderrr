@@ -117,6 +117,21 @@
 
 .remote-logo { background: var(--remote-logo-bg); color: var(--remote-logo-fg); }
 
+.accounts-screen {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.16 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --section: oklch(0.96 0.004 255);
+  --primary: oklch(0.56 0.18 255);
+  --muted-foreground: oklch(0.51 0.008 255);
+  --icon: oklch(0.28 0.005 255);
+  --border: oklch(0.91 0.004 255);
+  --account-shadow: 0 2px 10px oklch(0.2 0.01 255 / 9%);
+}
+
+.account-summary { box-shadow: var(--account-shadow); }
+
 .dark {
   --background: oklch(0.17 0 0);
   --foreground: oklch(0.94 0 0);

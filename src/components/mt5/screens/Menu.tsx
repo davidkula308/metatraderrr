@@ -440,7 +440,8 @@ export function AboutScreen() {
 export function AccountsScreen() {
   const s = useTerminal();
   return (
-    <Page nav={false}>
+    <div className="accounts-screen flex min-h-0 flex-1 flex-col bg-background text-foreground">
+    <Page>
       <TopBar
         back
         title="Accounts"
@@ -450,27 +451,25 @@ export function AccountsScreen() {
           </IconBtn>
         }
       />
-      <Scroll className="p-4">
-        <div className="relative overflow-hidden rounded-2xl bg-section px-4 pb-5 pt-6 text-center">
-          <div className="pointer-events-none absolute -right-9 top-3 w-32 rotate-45 bg-up py-0.5 text-center font-condensed text-[12px] text-background">
-            Real
-          </div>
-          <div className="mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-full">
+      <Scroll className="border-t border-border bg-section px-3 py-3">
+        <div className="account-summary rounded-lg bg-card px-4 pb-5 pt-5 text-center text-card-foreground">
+          <div className="mx-auto grid h-14 w-14 place-items-center overflow-hidden rounded-full">
             {s.remote?.config.logoImage ? (
               <img src={s.remote.config.logoImage} alt="Broker logo" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
             ) : s.remote?.config.logoText !== undefined ? (
               <div className="remote-logo grid h-full w-full place-items-center px-1 text-xs font-semibold break-all">{s.remote.config.logoText}</div>
-            ) : <Mt5Logo size={80} />}
+            ) : <Mt5Logo size={56} />}
           </div>
-          <div className="mt-4 text-[22px] font-semibold">{s.account.name}</div>
-          {s.account.company && <div className="mt-1 text-[16px] font-medium text-primary">{s.account.company}</div>}
-          <div className="mt-2 text-[15px] text-muted-foreground">{s.account.login} — {s.account.server}</div>
-          <div className="text-[15px] text-muted-foreground">Hedge · 1:{s.account.leverage}</div>
-          <div className="mt-4 font-num text-[30px] font-semibold">
-            {fmtMoney(s.account.balance)} <span className="text-[16px] font-normal">USD</span>
+          <div className="mt-4 break-words font-condensed text-[26px] font-bold">{s.account.name}</div>
+          {s.account.company && <div className="mt-1 break-words font-condensed text-[21px] font-semibold text-primary">{s.account.company}</div>}
+          <div className="mt-4 break-words font-condensed text-[18px] font-medium text-muted-foreground">{s.account.login} — {s.account.server}</div>
+          <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">Hedge · 1:{s.account.leverage}</div>
+          <div className="mt-6 break-words font-num text-[36px] font-bold">
+            {fmtMoney(s.account.balance)} <span className="text-[18px] font-semibold text-muted-foreground">USD</span>
           </div>
         </div>
       </Scroll>
     </Page>
+    </div>
   );
 }

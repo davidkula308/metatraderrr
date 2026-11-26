@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Match the light Accounts reference without the diagonal Real badge and remove History's settled balance/floating profit rows (build OK; 17 deposit tests pass).
+- [ ] Verify updated Accounts and History visually with an activated device — local browser is blocked by device licensing.
 - [x] Add authenticated Exness deposit updates through the existing broker connection and verify shared readback (75 tests pass; real-key GET 200; unauthorized/read-only deposit POST 401)
 - [ ] Connect Exness deposit submission and shared totals — requires changes in the inaccessible Exness project; use its SIMULATOR_BROKER_KEY matching MT5 BROKER_KEY, POST action deposit with amount and stable UUID requestId, and read account.deposit from GET /api/public/broker
 - [x] Sync MT5 deposit/withdrawal totals to remote access, add Admin deposit editing, and show live account totals in History
