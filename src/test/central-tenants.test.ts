@@ -33,8 +33,9 @@ const B = '20000000-0000-4000-8000-000000000002';
 const TA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const TOKEN_A = 'a'.repeat(64), TOKEN_B = 'b'.repeat(64);
-const identityA = { licenseId: TA, subjectId: 'customer-a', installationId: 'device-a' };
-const reply = (id = identityA) => ({ ok: true, allowed: true, app: 'mt5', tenantId: id.licenseId, ...id });
+const identityA = { licenseId: TA, subjectId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', installationId: 'DEV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' };
+const reply = (tenantId = TA) => ({ ok: true, reason: null, expiresAt: null, tenantId });
+const tenantFor = (subject: string) => subject === 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' ? TB : TA;
 const fetchMock = vi.fn();
 const request = (tenant: string, token = TOKEN_A, key = 'test-read-key') => new Request('https://mt5.test/api/public/broker', {
   headers: { Authorization: `Bearer ${key}`, 'X-Ecosystem-Tenant': tenant, 'X-Account-Token': token },
@@ -47,16 +48,16 @@ beforeEach(async () => {
   vi.stubEnv('BROKER_KEY', 'test-write-key');
   vi.stubEnv('BINANCEE_URL', 'https://binance.test');
   vi.stubEnv('BINANCEE_LINK_KEY', 'test-link-key');
-  state.bindings = [{ account_id: A, tenant_id: TA, central_license_id: TA, subject_id: 'customer-a', installation_id: 'device-a', local_device_id: 'device-a' },
-    { account_id: B, tenant_id: TB, central_license_id: TB, subject_id: 'customer-b', installation_id: 'device-b', local_device_id: 'device-b' }];
+  state.bindings = [{ account_id: A, tenant_id: TA, central_license_id: TA, subject_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', installation_id: 'DEV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', local_device_id: 'device-a' },
+    { account_id: B, tenant_id: TB, central_license_id: TB, subject_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', installation_id: 'DEV-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', local_device_id: 'device-b' }];
   state.connections = [{ account_id: A, token_hash: await sha(TOKEN_A), license_version: 1, proof_app: 'broker', scope: 'broker-read' },
     { account_id: B, token_hash: await sha(TOKEN_B), license_version: 1, proof_app: 'broker', scope: 'broker-write' }];
   state.licenses = [{ id: A, status: 'active', apps: ['simulator', 'broker'], expires_at: null, device_id: 'device-a', account_access_version: 1 },
     { id: B, status: 'active', apps: ['simulator', 'broker'], expires_at: null, device_id: 'device-b', account_access_version: 1 }];
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
-    const body = JSON.parse(String(init.body)) as typeof identityA;
-    return Response.json(reply(body));
+    const body = JSON.parse(String(init.body)) as { subject: string };
+    return Response.json(reply(tenantFor(body.subject)));
   });
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -67,7 +68,7 @@ describe('central customer licensing and authenticated broker access', () => {
     const call = fetchMock.mock.calls[0];
     expect(call?.[0]).toBe(CENTRAL_ACCESS_URL);
     const init = call?.[1] as RequestInit;
-    expect(JSON.parse(String(init.body))).toMatchObject({ app: 'mt5', licenseId: TA, subjectId: 'customer-a', installationId: 'device-a' });
+    expect(JSON.parse(String(init.body))).toEqual({ action: 'check', app: 'mt5', subject: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', deviceId: 'DEV-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' });
   });
   it('two customers resolve different central UUIDs with their own scoped tokens', async () => {
     expect(await authorizeConnectedAccount(request(TA), 'broker-read')).toBe(A);
@@ -84,7 +85,7 @@ describe('central customer licensing and authenticated broker access', () => {
   it('keeps Binance and MT5 browser installation identities separate after reviewed linking', async () => {
     const binding = state.bindings[0];
     if (!binding) throw new Error('Missing test binding');
-    binding['installation_id'] = 'central-binance-installation';
+    binding['installation_id'] = 'DEV-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
     expect(await authorizeConnectedAccount(request(TA), 'broker-read')).toBe(A);
   });
   it('a newly activated MT5 device cannot inherit the old reviewed installation link', async () => {
@@ -109,19 +110,26 @@ describe('central customer licensing and authenticated broker access', () => {
     expect(state.bindings).toEqual([]);
   });
   it('central licensing denial blocks a previously valid local connection', async () => {
-    fetchMock.mockResolvedValue(Response.json({ ok: false, allowed: false }));
+    fetchMock.mockResolvedValue(Response.json({ ok: false, reason: 'revoked', expiresAt: null }));
     await expect(authorizeConnectedAccount(request(TA), 'broker-read')).rejects.toThrow('central_license_denied');
   });
   it('rejects a central license UUID that differs from the tenant UUID', () => {
-    expect(() => verifiedCentralReply({ ...reply(), tenantId: TB }, identityA)).toThrow('central_identity_mismatch');
+    expect(() => verifiedCentralReply(reply(TB), identityA)).toThrow('central_identity_mismatch');
   });
-  it('requires a matching customer identity and installation, not just allowed:true', () => {
-    expect(() => verifiedCentralReply({ ...reply(), subjectId: 'customer-b' }, identityA)).toThrow();
-    expect(() => verifiedCentralReply({ ...reply(), installationId: 'device-b' }, identityA)).toThrow();
-    expect(() => verifiedCentralReply({ ok: true, allowed: true }, identityA)).toThrow();
+  it('rejects malformed or failure replies even with ok fields present', () => {
+    expect(() => verifiedCentralReply({ ok: true }, identityA)).toThrow();
+    expect(() => verifiedCentralReply({ ok: false, reason: 'expired', expiresAt: null }, identityA)).toThrow();
+  });
+  it('treats 400 and 401 from the authority as denied', async () => {
+    for (const status of [400, 401]) {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status }));
+      await expect(resolveTenant(identityA)).rejects.toThrow('central_license_denied');
+    }
   });
   it('reports a relay outage separately from invalid broker credentials', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    await expect(resolveTenant(identityA)).rejects.toThrow('central_license_denied');
+    fetchMock.mockRejectedValue(new TypeError('network'));
     await expect(resolveTenant(identityA)).rejects.toBeInstanceOf(TenantAuthorityUnavailable);
     expect(accountAuthorizationFailure(new TenantAuthorityUnavailable())).toMatchObject({ status: 503, body: { error: 'central_licensing_unavailable' } });
   });

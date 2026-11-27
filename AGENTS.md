@@ -58,3 +58,4 @@ use the editor.
 
 - Keep central installation identity and the bound MT5 device identity separate in tenant mappings; one-time linking codes require a matching recipient tenant and restricted service scopes. Why: separate browser origins cannot share device private keys.
 - Quarantine unmapped legacy crypto records and require tenant-tagged Binance address resolution before the existing atomic debit; receipts and verification carry the persisted central tenant. Why: preserve old records and prevent misdirected credits without re-debiting retries.
+- Central checks call Binance licenses/access with action check/activate, app mt5, verified subject UUID and DEV-<32 hex> deviceId; only ok:true with tenantId equal to the reviewed mapping authorizes, and 400/401/503 are denials. Why: that is Binance's published contract and the tenant is the customer ID.

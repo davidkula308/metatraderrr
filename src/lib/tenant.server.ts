@@ -4,39 +4,41 @@ import { OWNER_ACCOUNT_ID } from './trading/account-scope';
 
 export const CENTRAL_ACCESS_URL = 'https://binanceappp.lovable.app/api/public/licenses/access';
 export class TenantAuthorityUnavailable extends Error {}
-const identity = z.object({ subjectId: z.string().min(1).max(200), licenseId: z.uuid(), installationId: z.string().min(1).max(200) });
-const accessReply = z.object({ ok: z.literal(true), allowed: z.literal(true), app: z.literal('mt5'),
-  licenseId: z.uuid(), tenantId: z.uuid(), subjectId: z.string(), installationId: z.string() });
+const identity = z.object({ subjectId: z.uuid(), licenseId: z.uuid(), installationId: z.string().regex(/^DEV-[0-9A-F]{32}$/) });
+const accessReply = z.object({ ok: z.literal(true), reason: z.null().optional(), expiresAt: z.string().nullable().optional(), tenantId: z.uuid() });
 export type CentralIdentity = z.infer<typeof identity>;
+export type CentralAction = 'check' | 'activate';
 
-/** A success flag alone is not evidence of which customer or installation was licensed. */
+/** Binance's contract returns only the tenant; it must equal the reviewed central license UUID. */
 export function verifiedCentralReply(raw: unknown, expected: CentralIdentity) {
   const result = accessReply.safeParse(raw);
   if (!result.success) throw new AccountAccessError('central_license_denied');
-  const value = result.data;
-  if (value.tenantId !== value.licenseId || value.licenseId !== expected.licenseId
-    || value.subjectId !== expected.subjectId || value.installationId !== expected.installationId) {
-    throw new AccountAccessError('central_identity_mismatch');
-  }
-  return value;
+  if (result.data.tenantId !== expected.licenseId) throw new AccountAccessError('central_identity_mismatch');
+  return { tenantId: result.data.tenantId, licenseId: result.data.tenantId, subjectId: expected.subjectId,
+    installationId: expected.installationId, expiresAt: result.data.expiresAt ?? null };
 }
 
-/** Identity is supplied only by a verified local device binding / reviewed mapping, never a browser tenant ID. */
-export async function resolveTenant(input: CentralIdentity) {
-  const expected = identity.parse(input);
+/** Server-side call to Binance's license authority. 400/401/503 and any ok:false are denials. */
+export async function centralAccess(body: { action: CentralAction; subject: string; deviceId: string; key?: string }) {
   const key = process.env['LICENSE_MT5_RELAY_KEY'];
   if (!key) throw new TenantAuthorityUnavailable('Central licensing is not configured');
   let res: Response;
   try {
     res = await fetch(CENTRAL_ACCESS_URL, { method: 'POST', redirect: 'manual',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ app: 'mt5', ...expected, deviceId: expected.installationId }),
+      body: JSON.stringify({ action: body.action, app: 'mt5', subject: body.subject, deviceId: body.deviceId,
+        ...(body.action === 'activate' ? { key: body.key } : {}) }),
       signal: AbortSignal.timeout(8000) });
   } catch { throw new TenantAuthorityUnavailable('Central licensing unavailable'); }
-  if (res.status >= 500 || res.status === 429 || res.status === 401 || res.status >= 300 && res.status < 400)
-    throw new TenantAuthorityUnavailable('Central licensing connection requires verification');
-  if (!res.ok) throw new AccountAccessError('central_license_denied');
-  return verifiedCentralReply(await res.json().catch(() => null), expected);
+  if (res.status === 400 || res.status === 401 || res.status === 503 || !res.ok) throw new AccountAccessError('central_license_denied');
+  return res.json().catch(() => null) as Promise<unknown>;
+}
+
+/** Identity is supplied only by a verified local device binding / reviewed mapping, never a browser tenant ID. */
+export async function resolveTenant(input: CentralIdentity) {
+  const expected = identity.parse(input);
+  const raw = await centralAccess({ action: 'check', subject: expected.subjectId, deviceId: expected.installationId });
+  return verifiedCentralReply(raw, expected);
 }
 
 export async function tenantBinding(accountId: string) {
