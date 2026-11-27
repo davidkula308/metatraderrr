@@ -3,18 +3,18 @@ import type { Json } from "@/integrations/supabase/types";
 import { fetchQuotes } from "@/lib/market/market.server";
 import { advanceTo, collectLogs, fromShared, toShared, withRealQuotes, type SharedState } from "@/lib/trading/commands";
 import { debitState, type BinanceeClient, type Transfer, type TransferStore } from "./transfers";
-import { ensureAccountFunding } from "@/lib/trading/terminal.server";
+import { loadAccount, ensureAccountFunding } from "@/lib/trading/terminal.server";
 
-type Row = { transfer_id: string; source_account: string; destination_address: string; wallet_id: string; debit_usd: number; credit_usdt: number; status: string; delivery_status: string; delivery_attempts: number; created_at: string };
+type Row = { account_id: string; transfer_id: string; source_account: string; destination_address: string; wallet_id: string; debit_usd: number; credit_usdt: number; status: string; delivery_status: string; delivery_attempts: number; created_at: string };
 const toTransfer = (r: Row): Transfer => ({
-  transferId: r.transfer_id, sourceAccount: r.source_account, address: r.destination_address, walletId: r.wallet_id,
+  accountId: r.account_id, transferId: r.transfer_id, sourceAccount: r.source_account, address: r.destination_address, walletId: r.wallet_id,
   debitUsd: Number(r.debit_usd), creditUsdt: Number(r.credit_usdt), status: r.status as Transfer["status"],
   delivery: r.delivery_status as Transfer["delivery"], attempts: r.delivery_attempts, createdAt: new Date(r.created_at).toISOString(),
 });
 
-export const dbTransferStore: TransferStore = {
+export function accountTransferStore(accountId: string): TransferStore { return {
   async find(id) {
-    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("transfer_id", id).maybeSingle();
+    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("transfer_id", id).eq("account_id", accountId).maybeSingle();
     if (error) throw new Error(error.message);
     return data ? toTransfer(data as Row) : null;
   },
@@ -22,22 +22,24 @@ export const dbTransferStore: TransferStore = {
     const quotes = await fetchQuotes();
     for (let attempt = 0; attempt < 5; attempt++) {
       const now = Date.now();
-      const { data: row, error } = await supabaseAdmin.from("terminal").select("state, version").eq("id", 1).maybeSingle();
-      if (error || !row) throw new Error("Terminal unavailable");
+      const row = await loadAccount(accountId);
+      if (!row) throw new Error("Terminal unavailable");
       let s = fromShared(row.state as unknown as Partial<SharedState>, now);
       const saved = row.state as unknown as Partial<SharedState>;
       if (saved.account?.deposit === undefined || saved.account.withdrawal === undefined) {
         const { deposit: _deposit, withdrawal: _withdrawal, ...account } = s.account;
-        s = await ensureAccountFunding({ ...s, account });
+        s = await ensureAccountFunding({ ...s, account }, accountId);
       }
       s = advanceTo(withRealQuotes(s, quotes, now), now);
       const d = debitState(s, input.amount, now);
       if (!d) return { kind: "insufficient" };
       const transfer = { transfer_id: input.transferId, source_account: String(s.account.login), destination_address: input.address, wallet_id: input.walletId, debit_usd: input.amount, credit_usdt: input.amount, created_at: input.createdAt };
-      const { data: res, error: e2 } = await supabaseAdmin.rpc("crypto_transfer_debit", {
+      const { data: res, error: e2 } = await supabaseAdmin.rpc("account_crypto_debit", {
+        p_account: accountId,
         p_expected: row.version, p_state: toShared(d.state) as unknown as Json, p_logs: collectLogs(d.state) as unknown as Json, p_transfer: transfer as unknown as Json,
       });
       if (e2) throw new Error(e2.message);
+      if (res === "foreign_request") throw new Error("transfer_request_conflict");
       if (res === "ok" || res === "exists") {
         const t = await this.find(input.transferId);
         if (!t) throw new Error("Transfer missing after commit");
@@ -50,15 +52,15 @@ export const dbTransferStore: TransferStore = {
     const { error } = await supabaseAdmin.from("crypto_transfers").update({
       delivery_status: p.delivery, delivery_attempts: p.attempts, last_error: p.lastError, delivered_at: p.deliveredAt,
       ...(p.nextAttemptAt ? { next_attempt_at: p.nextAttemptAt } : {}),
-    }).eq("transfer_id", id).eq("delivery_status", "pending");
+    }).eq("transfer_id", id).eq("account_id", accountId).eq("delivery_status", "pending");
     if (error) throw new Error(error.message);
   },
   async duePending(nowIso) {
-    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("delivery_status", "pending").lte("next_attempt_at", nowIso).order("next_attempt_at").limit(25);
+    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", accountId).eq("delivery_status", "pending").lte("next_attempt_at", nowIso).order("next_attempt_at").limit(25);
     if (error) throw new Error(error.message);
     return (data ?? []).map((r) => toTransfer(r as Row));
   },
-};
+}; }
 
 export function binanceeClient(): BinanceeClient {
   const base = (process.env["BINANCEE_URL"] ?? "").replace(/\/+$/, "");

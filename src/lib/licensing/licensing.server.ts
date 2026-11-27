@@ -3,6 +3,7 @@ import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { encode, hex, proofMessage, sha, signatureBytes } from './crypto';
 import { expiryFor, licenseError, LICENSE_APPS } from './rules';
+import { OWNER_ACCOUNT_ID } from '@/lib/trading/account-scope';
 
 const credential = z.string().min(8).max(128);
 const publicKey = z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string().regex(/^[A-Za-z0-9_-]{43}$/), y: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
@@ -73,21 +74,22 @@ async function validProof(raw: unknown) {
   if (nonce.error || !nonce.data) throw new Error('Device verification expired. Try again.');
   return proof;
 }
-async function verifyLicense(raw: unknown, requiredApp?: string) {
+export async function verifyLicense(raw: unknown, requiredApp?: string) {
   const proof = await validProof(raw);
   if (requiredApp && proof.app !== requiredApp) throw new Error('License does not include this app');
-  const { data, error } = await db.from('app_licenses').select('status,apps,expires_at,device_id').eq('id', proof.id).maybeSingle();
+  const { data, error } = await db.from('app_licenses').select('status,apps,expires_at,device_id,account_access_version').eq('id', proof.id).maybeSingle();
   if (error) throw new Error('License service unavailable');
   if (!data) throw new Error('Activate a license to continue');
   const denied = licenseError(data, proof.deviceId, proof.app, Date.now());
   if (denied) throw new Error(denied);
-  return { allowed: true, expiresAt: data.expires_at, deviceId: data.device_id };
+  if (!data.device_id) throw new Error('Device verification failed');
+  return { allowed: true, expiresAt: data.expires_at, deviceId: data.device_id, accountId: proof.id, licenseVersion: data.account_access_version, proofApp: proof.app };
 }
 export async function authorizeTerminal(request: Request) {
-  if (await isManager(request)) return;
+  if (await isManager(request)) return OWNER_ACCOUNT_ID;
   const header = request.headers.get('x-app-license');
   if (!header || header.length > 3000) throw new Error('Activate a license to continue');
-  await verifyLicense(JSON.parse(header), 'simulator');
+  return (await verifyLicense(JSON.parse(header), 'simulator')).accountId;
 }
 export async function handleLicensing(request: Request): Promise<Response> {
   const headers = new Headers({ 'Cache-Control': 'no-store' });
@@ -109,7 +111,7 @@ export async function handleLicensing(request: Request): Promise<Response> {
       return respond({ ok: true });
     }
     if (data.action === 'check') {
-      if (await isManager(request)) return respond({ allowed: true, manager: true });
+      if (await isManager(request)) return respond({ allowed: true, manager: true, accountId: OWNER_ACCOUNT_ID });
       if (!data.proof) return respond({ allowed: false });
       try { return respond(await verifyLicense(data.proof)); }
       catch (error) { return respond({ allowed: false, error: error instanceof Error ? error.message : 'License unavailable' }); }
@@ -122,7 +124,7 @@ export async function handleLicensing(request: Request): Promise<Response> {
       if (bound.error) throw new Error('License service unavailable');
       const result = bound.data as { id?: string; error?: string };
       if (result.error) return respond({ error: result.error }, 403);
-      return respond(result);
+      return respond({ ...result, accountId: result.id });
     }
     if (!await isManager(request)) return respond({ error: 'Manager sign-in required' }, 401);
     if (data.action === 'logout') {
@@ -134,7 +136,7 @@ export async function handleLicensing(request: Request): Promise<Response> {
     if (data.action === 'list') {
       const list = await db.from('app_licenses').select('id,key_label,customer,apps,status,duration_days,expires_at,device_id,activated_at,last_seen_at,created_at').order('created_at', { ascending: false }).limit(1000);
       if (list.error) throw new Error('License service unavailable');
-      return respond({ licenses: list.data });
+      return respond({ licenses: list.data?.map(row => ({ ...row, accountId: row.id })) });
     }
     if (data.action === 'generate') {
       const key = `MT5-${hex(crypto.getRandomValues(new Uint8Array(16)).buffer).toUpperCase().match(/.{1,8}/g)?.join('-')}`;

@@ -8,7 +8,7 @@ import { liveAccountTotals } from "./funding";
 export const brokerCors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Account-Id, X-App-License, X-Account-Token",
   "Cache-Control": "no-store",
 };
 
@@ -40,6 +40,7 @@ export function brokerView(snap: TerminalSnapshot) {
   const sum = summarize(s.account.balance, s.positions, prices, s.account.leverage);
   const totals = liveAccountTotals(s);
   return {
+    accountId: snap.accountId,
     serverTime: snap.serverTime,
     account: {
       name: s.account.name, login: s.account.login, server: s.account.server, leverage: s.account.leverage, currency: "USD",

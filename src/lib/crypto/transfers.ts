@@ -11,6 +11,7 @@ export const cryptoDestinationSchema = z.object({
 });
 
 export interface Transfer {
+  accountId?: string;
   transferId: string;
   sourceAccount: string;
   address: string;
@@ -73,6 +74,7 @@ export function verificationView(t: Transfer) {
 
 export function receiptBody(t: Transfer) {
   return {
+    ...(t.accountId ? { accountId: t.accountId } : {}),
     type: "crypto_transfer.receipt", transferId: t.transferId, sourceApp: "mt5-simulator", sourceAccount: t.sourceAccount,
     destination: { address: t.address, walletId: t.walletId }, asset: "USDT", network: "TRC20",
     debitUsd: t.debitUsd, creditUsdt: t.creditUsdt, status: "debited", createdAt: t.createdAt,
