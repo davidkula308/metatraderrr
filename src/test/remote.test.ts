@@ -11,14 +11,8 @@ vi.stubGlobal("crypto", webcrypto);
 const key = "fixture-only-not-a-deployment-key";
 const now = Date.UTC(2026, 10, 24, 13, 0);
 const gold = () => withRealQuotes({ ...initialState(now), deals: [] }, [{ symbol: "XAUUSD", price: 3620, prevClose: 3620, high: 3630, low: 3610 }], now);
-const scopeId = "tenant:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const request = (body: unknown, authorization?: string, tenantScope = scopeId) => new Request("https://example.test/api/public/remote-config", {
-  method: "POST", headers: {
-    "Content-Type": "application/json",
-    "X-Controller-Scope": tenantScope,
-    "X-Controller-Token": "A".repeat(64),
-    ...(authorization ? { Authorization: authorization } : {}),
-  }, body: JSON.stringify(typeof body === "object" && body !== null ? { ...(body as object), scopeId: tenantScope, isolationVersion: 1 } : { scopeId: tenantScope, isolationVersion: 1 }),
+const request = (body: unknown, authorization?: string) => new Request("https://example.test/api/public/remote-config", {
+  method: "POST", headers: { "Content-Type": "application/json", ...(authorization ? { Authorization: authorization } : {}) }, body: JSON.stringify(body),
 });
 
 describe("remote receiver security", () => {
@@ -36,7 +30,7 @@ describe("remote receiver security", () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const response = await handleRemoteRequest(request({ tradesPerWave: 6, unknown: "ignored" }, `Bearer ${key}`), key, save);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, isolationVersion: 1, scopeId });
+    expect(await response.json()).toEqual({ ok: true });
     expect(save).toHaveBeenCalledWith({ tradesPerWave: 6 });
   });
   it("validates settings without applying invalid requests", async () => {

@@ -1,2 +1,0 @@
-REVOKE ALL ON public.tenant_bindings,public.trading_accounts,public.account_logs,public.crypto_transfers,public.app_licenses,public.account_connections,public.account_pairings FROM anon,authenticated;
-GRANT ALL ON public.tenant_bindings,public.trading_accounts,public.account_logs,public.crypto_transfers,public.app_licenses,public.account_connections,public.account_pairings TO service_role;
