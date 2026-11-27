@@ -4,9 +4,11 @@ import { fetchQuotes } from "@/lib/market/market.server";
 import { advanceTo, collectLogs, fromShared, toShared, withRealQuotes, type SharedState } from "@/lib/trading/commands";
 import { debitState, type BinanceeClient, type Transfer, type TransferStore } from "./transfers";
 import { loadAccount, ensureAccountFunding } from "@/lib/trading/terminal.server";
+import { tenantBinding } from '@/lib/tenant.server';
 
-type Row = { account_id: string; transfer_id: string; source_account: string; destination_address: string; wallet_id: string; debit_usd: number; credit_usdt: number; status: string; delivery_status: string; delivery_attempts: number; created_at: string };
+type Row = { tenant_id: string | null; account_id: string; transfer_id: string; source_account: string; destination_address: string; wallet_id: string; debit_usd: number; credit_usdt: number; status: string; delivery_status: string; delivery_attempts: number; created_at: string };
 const toTransfer = (r: Row): Transfer => ({
+  ...(r.tenant_id ? { tenantId: r.tenant_id } : {}),
   accountId: r.account_id, transferId: r.transfer_id, sourceAccount: r.source_account, address: r.destination_address, walletId: r.wallet_id,
   debitUsd: Number(r.debit_usd), creditUsdt: Number(r.credit_usdt), status: r.status as Transfer["status"],
   delivery: r.delivery_status as Transfer["delivery"], attempts: r.delivery_attempts, createdAt: new Date(r.created_at).toISOString(),
@@ -14,11 +16,13 @@ const toTransfer = (r: Row): Transfer => ({
 
 export function accountTransferStore(accountId: string): TransferStore { return {
   async find(id) {
-    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("transfer_id", id).eq("account_id", accountId).maybeSingle();
+    const binding = await tenantBinding(accountId);
+    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("transfer_id", id).eq("account_id", accountId).eq('tenant_id', binding.tenant_id).maybeSingle();
     if (error) throw new Error(error.message);
     return data ? toTransfer(data as Row) : null;
   },
   async debit(input) {
+    await tenantBinding(accountId);
     const quotes = await fetchQuotes();
     for (let attempt = 0; attempt < 5; attempt++) {
       const now = Date.now();
@@ -56,32 +60,36 @@ export function accountTransferStore(accountId: string): TransferStore { return 
     if (error) throw new Error(error.message);
   },
   async duePending(nowIso) {
-    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", accountId).eq("delivery_status", "pending").lte("next_attempt_at", nowIso).order("next_attempt_at").limit(25);
+    const binding = await tenantBinding(accountId);
+    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", accountId).eq('tenant_id', binding.tenant_id).eq("delivery_status", "pending").lte("next_attempt_at", nowIso).order("next_attempt_at").limit(25);
     if (error) throw new Error(error.message);
     return (data ?? []).map((r) => toTransfer(r as Row));
   },
 }; }
 
-export function binanceeClient(): BinanceeClient {
+export function binanceeClient(accountId?: string): BinanceeClient {
   const base = (process.env["BINANCEE_URL"] ?? "").replace(/\/+$/, "");
   const key = process.env["BINANCEE_LINK_KEY"];
   if (!base || !key) throw new Error("Binancee link is not configured");
-  const post = (path: string, body: unknown) => fetch(`${base}${path}`, {
-    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+  const post = (path: string, body: unknown, tenantId: string) => fetch(`${base}${path}`, {
+    method: "POST", redirect: 'manual', headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", 'X-Ecosystem-Tenant': tenantId }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
   });
   return {
     async resolve(address) {
       try {
-        const r = await post("/api/public/binancee/resolve-address", { address, network: "TRC20", asset: "USDT" });
+        if (!accountId) return { kind: 'unavailable' };
+        const binding = await tenantBinding(accountId);
+        const r = await post("/api/public/binancee/resolve-address", { address, network: "TRC20", asset: "USDT", tenantId: binding.tenant_id }, binding.tenant_id);
         if (r.status === 404 || r.status === 422) return { kind: "rejected" };
-        const j = (await r.json().catch(() => null)) as { ok?: boolean; walletId?: unknown } | null;
-        if (r.status === 200 && j?.ok === true && typeof j.walletId === "string" && j.walletId) return { kind: "ok", walletId: j.walletId };
+        const j = (await r.json().catch(() => null)) as { ok?: boolean; walletId?: unknown; tenantId?: unknown } | null;
+        if (r.status === 200 && j?.ok === true && j.tenantId === binding.tenant_id && typeof j.walletId === "string" && j.walletId) return { kind: "ok", walletId: j.walletId };
         return r.status >= 400 && r.status < 500 ? { kind: "rejected" } : { kind: "unavailable" };
       } catch { return { kind: "unavailable" }; }
     },
     async sendReceipt(body) {
       try {
-        const r = await post("/api/public/binancee/receipt", body);
+        if (!body || typeof body !== 'object' || !('tenantId' in body) || typeof body.tenantId !== 'string') return { status: 0, error: 'tenant_mapping_required' };
+        const r = await post("/api/public/binancee/receipt", body, body.tenantId);
         return { status: r.status, body: await r.json().catch(() => null) };
       } catch (e) { return { status: 0, error: e instanceof Error ? e.message : "network error" }; }
     },

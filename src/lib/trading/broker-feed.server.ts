@@ -8,17 +8,19 @@ import { liveAccountTotals } from "./funding";
 export const brokerCors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Account-Id, X-App-License, X-Account-Token",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Account-Id, X-App-License, X-Account-Token, X-Ecosystem-Tenant",
   "Cache-Control": "no-store",
 };
 
 export async function brokerAuthorized(request: Request, key: string | undefined): Promise<boolean> {
   const header = request.headers.get("Authorization");
   if (!key || !header) return false;
+  const token = /^Bearer\s+(\S+)\s*$/i.exec(header)?.[1];
+  if (!token) return false;
   const enc = new TextEncoder();
   const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", enc.encode(header)),
-    crypto.subtle.digest("SHA-256", enc.encode(`Bearer ${key}`)),
+    crypto.subtle.digest("SHA-256", enc.encode(token)),
+    crypto.subtle.digest("SHA-256", enc.encode(key.trim())),
   ]);
   return timingSafeEqual(new Uint8Array(a), new Uint8Array(b));
 }
@@ -41,6 +43,7 @@ export function brokerView(snap: TerminalSnapshot) {
   const totals = liveAccountTotals(s);
   return {
     accountId: snap.accountId,
+    tenantId: snap.tenantId,
     serverTime: snap.serverTime,
     account: {
       name: s.account.name, login: s.account.login, server: s.account.server, leverage: s.account.leverage, currency: "USD",

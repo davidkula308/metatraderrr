@@ -13,11 +13,15 @@ export const Route = createFileRoute("/api/public/tick")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { deliverDue } = await import("@/lib/crypto/transfers");
         const { accountTransferStore, binanceeClient } = await import("@/lib/crypto/transfers.server");
+        const { authorizeAccountTenant } = await import('@/lib/tenant.server');
         let processed = 0, failed = 0;
         const advance = async (accountId: string) => {
+          if (accountId !== OWNER_ACCOUNT_ID) {
+            try { await authorizeAccountTenant(accountId); } catch { failed++; return; }
+          }
           try { await runCycle({ accountId, noLogs: true }); processed++; }
           catch { failed++; }
-          try { await deliverDue(accountTransferStore(accountId), binanceeClient(), Date.now()); }
+          try { await deliverDue(accountTransferStore(accountId), binanceeClient(accountId), Date.now()); }
           catch { /* pending outbox stays scoped and is retried next tick */ }
         };
         await advance(OWNER_ACCOUNT_ID);

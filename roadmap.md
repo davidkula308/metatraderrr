@@ -1,4 +1,16 @@
-# Roadmap
+# Current request: central customer isolation
+- [x] Preserve legacy accounts and require explicit owner-reviewed tenant mapping
+- [x] Require tenant authorization for connected broker/remote/transfer calls; no global service-key fallback
+- [x] Add tenant-tagged transfers, matching destination resolution and existing atomic debit/outbox delivery
+- [x] Bind one-time linked registration handoff to the recipient tenant
+- [x] Save LICENSE_MT5_RELAY_KEY securely and document the strict central adapter
+- [x] Test two customers, read key/write refusal, tenant mismatch and handoff replay; database/browser access protection checked
+- [ ] Confirm Binance licenses/access contract and live identity validation — waiting on response format/project access
+- [ ] Complete initial Binance-issued registration handoff and live two-customer flow — waiting on central registration contract and reviewed customer identities
+- [ ] Verify Binance's actual read-key agreement, destination resolver and receipt delivery — external project inaccessible
+- [ ] Publish after live verification — not published
+
+# Previous tasks
 - [ ] Add one-time private app-link codes in MT5 without changing trading or funding behaviour
 - [ ] Verify private linking, expiration, replay rejection and license-reset rejection
 - [ ] Provide ordered copy-paste setup prompts for Exness, Remote/High Frequency Bot and Binancee

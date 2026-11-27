@@ -19,7 +19,9 @@ export const Route = createFileRoute('/api/public/account-connection')({
         const { authorizeConnectionProof } = await import('@/lib/trading/account-access.server');
         const verified = await authorizeConnectionProof(request, scope);
         const { issueConnectionToken } = await import('@/lib/trading/account-token.server');
-        return Response.json({ ok: true, ...await issueConnectionToken(verified.accountId, scope, verified.proofApp, verified) }, { headers });
+        const { tenantBinding } = await import('@/lib/tenant.server');
+        const binding = await tenantBinding(verified.accountId);
+        return Response.json({ ok: true, tenantId: binding.tenant_id, ...await issueConnectionToken(verified.accountId, scope, verified.proofApp, verified) }, { headers });
       } catch { return Response.json({ ok: false, error: 'Account authorization required' }, { status: 401, headers }); }
     },
   } },

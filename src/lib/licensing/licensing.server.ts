@@ -4,6 +4,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { encode, hex, proofMessage, sha, signatureBytes } from './crypto';
 import { expiryFor, licenseError, LICENSE_APPS } from './rules';
 import { OWNER_ACCOUNT_ID } from '@/lib/trading/account-scope';
+import { authorizeAccountTenant, resolveTenant, TenantAuthorityUnavailable } from '@/lib/tenant.server';
 
 const credential = z.string().min(8).max(128);
 const publicKey = z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string().regex(/^[A-Za-z0-9_-]{43}$/), y: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
@@ -18,6 +19,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(3) }),
   z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(3).optional() }),
   z.object({ action: z.literal('identifier'), current: credential, replacement: credential }),
+  z.object({ action: z.literal('mapTenant'), accountId: z.uuid(), licenseId: z.uuid(), subjectId: z.string().min(1).max(200), installationId: z.string().min(1).max(200), reviewed: z.literal(true) }),
 ]);
 const SESSION_COOKIE = 'mt5_license_manager';
 const cookieValue = (request: Request) => request.headers.get('cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
@@ -89,7 +91,9 @@ export async function authorizeTerminal(request: Request) {
   if (await isManager(request)) return OWNER_ACCOUNT_ID;
   const header = request.headers.get('x-app-license');
   if (!header || header.length > 3000) throw new Error('Activate a license to continue');
-  return (await verifyLicense(JSON.parse(header), 'simulator')).accountId;
+  const verified = await verifyLicense(JSON.parse(header), 'simulator');
+  await authorizeAccountTenant(verified.accountId, undefined, verified.deviceId);
+  return verified.accountId;
 }
 export async function handleLicensing(request: Request): Promise<Response> {
   const headers = new Headers({ 'Cache-Control': 'no-store' });
@@ -113,7 +117,11 @@ export async function handleLicensing(request: Request): Promise<Response> {
     if (data.action === 'check') {
       if (await isManager(request)) return respond({ allowed: true, manager: true, accountId: OWNER_ACCOUNT_ID });
       if (!data.proof) return respond({ allowed: false });
-      try { return respond(await verifyLicense(data.proof)); }
+      try {
+        const verified = await verifyLicense(data.proof);
+        const tenantId = await authorizeAccountTenant(verified.accountId, undefined, verified.deviceId);
+        return respond({ ...verified, tenantId });
+      }
       catch (error) { return respond({ allowed: false, error: error instanceof Error ? error.message : 'License unavailable' }); }
     }
     if (data.action === 'activate') {
@@ -127,6 +135,16 @@ export async function handleLicensing(request: Request): Promise<Response> {
       return respond({ ...result, accountId: result.id });
     }
     if (!await isManager(request)) return respond({ error: 'Manager sign-in required' }, 401);
+    if (data.action === 'mapTenant') {
+      if (data.accountId !== OWNER_ACCOUNT_ID) {
+        const { data: local } = await db.from('app_licenses').select('device_id').eq('id', data.accountId).single();
+        if (!local?.device_id) return respond({ error: 'Activate this customer’s MT5 installation before reviewing ownership' }, 403);
+      }
+      const central = await resolveTenant({ licenseId: data.licenseId, subjectId: data.subjectId, installationId: data.installationId });
+      const { data: mapped, error } = await db.rpc('tenant_review_mapping', { p_account: data.accountId, p_tenant: central.licenseId, p_subject: central.subjectId, p_installation: central.installationId });
+      if (error || !mapped) return respond({ error: 'Mapping already exists or conflicts. No records were moved.' }, 409);
+      return respond({ ok: true, tenantId: central.licenseId, accountId: data.accountId });
+    }
     if (data.action === 'logout') {
       const token = cookieValue(request);
       if (token) await db.from('license_manager_sessions').delete().eq('token_hash', await sha(token));
@@ -169,6 +187,7 @@ export async function handleLicensing(request: Request): Promise<Response> {
     if (updated.error || !updated.data) throw new Error('License changed elsewhere. Refresh and try again.');
     return respond({ ok: true });
   } catch (error) {
+    if (error instanceof TenantAuthorityUnavailable) return respond({ error: 'Binance licensing connection unavailable. No data has been changed.' }, 503);
     if (error instanceof z.ZodError || error instanceof SyntaxError) return respond({ error: 'Invalid license request' }, 400);
     return respond({ error: error instanceof Error ? error.message : 'License service unavailable' }, 403);
   }

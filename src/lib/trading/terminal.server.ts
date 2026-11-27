@@ -21,6 +21,7 @@ import { applyRemoteConfig } from "./remote";
 import { publicRemote, type RemoteConfig } from "./remote-config";
 import { fundingFromDeals, liveAccountTotals } from "./funding";
 import type { Deal, TerminalState } from "./types";
+import { tenantBinding } from '@/lib/tenant.server';
 
 /** Backfill funding metadata from all balance records, never a truncated history snapshot. */
 export async function ensureAccountFunding(s: TerminalState, accountId: string): Promise<TerminalState> {
@@ -41,6 +42,7 @@ export async function ensureAccountFunding(s: TerminalState, accountId: string):
 
 export interface TerminalSnapshot {
   accountId?: string;
+  tenantId?: string;
   shared: SharedState;
   logs: LogEntry[];
   /** True when `logs` is the complete recent history (first load or after a reset). */
@@ -89,6 +91,11 @@ async function readLogs(accountId: string, since: number): Promise<LogEntry[]> {
  */
 export async function runCycle(opts: { accountId: string; cmd?: Command; remoteConfig?: RemoteConfig; since?: number; epoch?: number; noLogs?: boolean }): Promise<TerminalSnapshot> {
   const { accountId } = opts;
+  const binding = accountId === OWNER_ACCOUNT_ID
+    ? await tenantBinding(accountId).catch((error: unknown) => {
+      if (error instanceof Error && error.message === 'owner_reviewed_mapping_required') return null;
+      throw error;
+    }) : await tenantBinding(accountId);
   const quotes = await fetchQuotes();
   let result: CommandResult | null = null;
   let shared: SharedState | null = null;
@@ -135,7 +142,7 @@ export async function runCycle(opts: { accountId: string; cmd?: Command; remoteC
   const logs = opts.noLogs ? [] : await readLogs(accountId, full ? 0 : (opts.since ?? 0));
   const totals = liveAccountTotals(shared);
   const remote = publicRemote(shared.remote);
-  return { accountId, shared: { ...shared, remote: remote ? { ...remote, config: {
+  return { accountId, ...(binding ? { tenantId: binding.tenant_id } : {}), shared: { ...shared, remote: remote ? { ...remote, config: {
     ...remote.config, historyDeposit: totals.deposit, charge: totals.withdrawal, balance: totals.balance,
   } } : null }, logs, full, serverTime: Date.now(), result };
 }

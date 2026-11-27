@@ -186,6 +186,7 @@ export type Database = {
           next_attempt_at: string
           source_account: string
           status: string
+          tenant_id: string | null
           transfer_id: string
           wallet_id: string
         }
@@ -204,6 +205,7 @@ export type Database = {
           next_attempt_at?: string
           source_account: string
           status?: string
+          tenant_id?: string | null
           transfer_id: string
           wallet_id: string
         }
@@ -222,6 +224,7 @@ export type Database = {
           next_attempt_at?: string
           source_account?: string
           status?: string
+          tenant_id?: string | null
           transfer_id?: string
           wallet_id?: string
         }
@@ -287,6 +290,39 @@ export type Database = {
           attempts?: number
           bucket?: string
           window_at?: string
+        }
+        Relationships: []
+      }
+      tenant_bindings: {
+        Row: {
+          account_id: string
+          central_license_id: string
+          installation_id: string
+          local_device_id: string | null
+          review_source: string
+          reviewed_at: string
+          subject_id: string
+          tenant_id: string
+        }
+        Insert: {
+          account_id: string
+          central_license_id: string
+          installation_id: string
+          local_device_id?: string | null
+          review_source: string
+          reviewed_at?: string
+          subject_id: string
+          tenant_id: string
+        }
+        Update: {
+          account_id?: string
+          central_license_id?: string
+          installation_id?: string
+          local_device_id?: string | null
+          review_source?: string
+          reviewed_at?: string
+          subject_id?: string
+          tenant_id?: string
         }
         Relationships: []
       }
@@ -413,6 +449,15 @@ export type Database = {
       license_consume_nonce: { Args: { p_nonce: string }; Returns: boolean }
       license_rate_allow: {
         Args: { p_bucket: string; p_limit: number }
+        Returns: boolean
+      }
+      tenant_review_mapping: {
+        Args: {
+          p_account: string
+          p_installation: string
+          p_subject: string
+          p_tenant: string
+        }
         Returns: boolean
       }
       terminal_clear_balance_records: { Args: never; Returns: number }

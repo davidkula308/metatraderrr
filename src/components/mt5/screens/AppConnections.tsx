@@ -32,6 +32,7 @@ export function AppConnections() {
     </label>
     <Button onClick={generate} disabled={busy} className="h-11 w-full">{busy ? <LoaderCircle className="animate-spin" /> : <Link2 />}Generate private link code</Button>
     {link && <div className="space-y-2" aria-live="polite">
+      <div className="break-all text-xs text-muted-foreground">Customer: {link.tenantId}</div>
       <div className="flex items-center gap-2">
         <input aria-label="Private app link code" readOnly value={link.code} className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 font-mono text-sm text-foreground" />
         <Button variant="outline" size="icon" aria-label="Copy private link code" title="Copy private link code" onClick={async () => { try { await navigator.clipboard.writeText(link.code); toast.success('Link code copied'); } catch { toast.error('Select and copy the link code'); } }}><Copy /></Button>

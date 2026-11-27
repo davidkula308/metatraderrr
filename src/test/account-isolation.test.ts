@@ -11,6 +11,12 @@ const A = '10000000-0000-4000-8000-000000000001';
 const B = '20000000-0000-4000-8000-000000000002';
 const proofVerifier = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/licensing/licensing.server', () => ({ verifyLicense: proofVerifier }));
+// These tests exercise storage/commands; central relay identity and denial paths are tested in central-tenants.test.ts.
+vi.mock('@/lib/tenant.server', () => ({
+  TenantAuthorityUnavailable: class extends Error {},
+  tenantBinding: async (accountId: string) => ({ account_id: accountId, tenant_id: accountId }),
+  authorizeAccountTenant: async (accountId: string, selected?: string | null) => selected === undefined ? accountId : requireAccountMatch(selected, accountId),
+}));
 vi.mock('@/lib/market/market.server', () => ({ fetchQuotes: async () => [{ symbol: 'XAUUSD', price: 3000, prevClose: 3000, high: 3010, low: 2990 }] }));
 vi.mock('@/integrations/supabase/client.server', () => {
   class Query {
@@ -60,7 +66,7 @@ beforeEach(() => {
 });
 
 const request = (accountId?: string, proof?: object, key = 'test-broker-credential') => new Request('https://example.test/api/public/broker', {
-  headers: { Authorization: `Bearer ${key}`, ...(accountId ? { 'X-Account-Id': accountId } : {}), ...(proof ? { 'X-App-License': JSON.stringify(proof) } : {}) },
+  headers: { Authorization: `Bearer ${key}`, ...(accountId ? { 'X-Account-Id': accountId, 'X-Ecosystem-Tenant': accountId } : {}), ...(proof ? { 'X-App-License': JSON.stringify(proof) } : {}) },
 });
 
 describe('account access rules', () => {
@@ -68,11 +74,11 @@ describe('account access rules', () => {
     await expect(authorizeConnectedAccount(request(A, undefined, 'wrong'), 'broker-read')).rejects.toThrow('unauthorized');
   });
   it('missing account selection never falls back to owner data', async () => {
-    await expect(authorizeConnectedAccount(request(), 'broker-read')).rejects.toThrow('account_id_required');
+    await expect(authorizeConnectedAccount(request(), 'broker-read')).rejects.toThrow('ecosystem_tenant_required');
   });
-  it('the existing service credential can access only the explicit owner account without a license proof', async () => {
-    expect(await authorizeConnectedAccount(request(OWNER_ACCOUNT_ID), 'broker-read')).toBe(OWNER_ACCOUNT_ID);
-    await expect(authorizeConnectedAccount(request(A), 'broker-read')).rejects.toThrow('account_access_denied');
+  it('service credentials cannot access even the owner without a scoped proof or token', async () => {
+    await expect(authorizeConnectedAccount(request(OWNER_ACCOUNT_ID), 'broker-read')).rejects.toThrow('account_token_required');
+    await expect(authorizeConnectedAccount(request(A), 'broker-read')).rejects.toThrow('account_token_required');
   });
   it('a licensed request cannot select another license account or the owner', async () => {
     proofVerifier.mockResolvedValue({ accountId: A });
@@ -85,7 +91,8 @@ describe('account access rules', () => {
     await expect(authorizeConnectedAccount(request(A, { id: A }), 'broker-read')).rejects.toThrow('invalid_device_proof');
   });
   it('the Binancee read-only credential cannot close, deposit or withdraw', async () => {
-    expect(await authorizeConnectedAccount(request(OWNER_ACCOUNT_ID, undefined, 'test-read-credential'), 'broker-read')).toBe(OWNER_ACCOUNT_ID);
+    proofVerifier.mockResolvedValue({ accountId: A });
+    expect(await authorizeConnectedAccount(request(A, { id: A }, 'test-read-credential'), 'broker-read')).toBe(A);
     await expect(authorizeConnectedAccount(request(OWNER_ACCOUNT_ID, undefined, 'test-read-credential'), 'broker-write')).rejects.toThrow('unauthorized');
   });
   it('account matching rejects malformed IDs', () => expect(() => requireAccountMatch('1', A)).toThrow('account_id_required'));

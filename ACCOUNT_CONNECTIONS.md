@@ -1,38 +1,81 @@
-# Account-specific app connections
+# Central customer connections
 
-Publish MT5 before switching connected apps to this contract. MT5 is still the financial source of truth, but each centrally registered license now owns a separate account. New licensed accounts start with zero funding; the existing owner’s state, positions and history are preserved.
+## Deployment status
 
-## Customer requests
+MT5 changes are implemented in preview, not published. All legacy data remains in its original storage. There are currently no owner-reviewed tenant mappings, so customer financial access fails closed. Manager sign-in still accesses the preserved owner account.
 
-The account ID is the `accountId` returned by a successful central license activation or check at `POST https://metatraderrr.lovable.app/api/public/licensing`. It is the central license UUID, not the displayed account login. An ID alone is not authentication.
+**External dependency:** Binance's accessible project/source and actual `licenses/access` request/response contract were not available. The published endpoint returned `400 invalid_request` to a request containing only `app: mt5`. The adapter below is intentionally strict and must be aligned with Binance's confirmed contract before enabling customers. Do not loosen identity checks just to obtain a 200 response.
 
-To exchange a scoped connection token, each Exness/Binancee/Remote server proxy sends `POST /api/public/account-connection` with body `{ "scope": "broker-write" }` (or `broker-read`, `remote`, `crypto-read`) and these headers:
+`LICENSE_MT5_RELAY_KEY` has been saved securely in MT5. Binance must have the same shared credential.
 
-- `Authorization: Bearer <the existing service credential>` — keep this on the server, never in browser code.
-- `X-Account-Id: <accountId from central activation/check>`.
-- `X-App-License: <JSON fresh signed proof from that license’s registered installation identity>`.
+## Central access adapter (pending external contract verification)
 
-The response returns `accountId`, `scope` and `token` once to the server proxy. Store the token securely on that connected app’s server, never show it or put it in browser code. Subsequent requests send the existing service Bearer key, `X-Account-Id` and `X-Account-Token: <stored token>`; no phone needs to remain open. A write token can also read that same broker account, but a read token cannot write. Requesting a new token for the same account/scope replaces the old one. Device resets, expiry, suspension, revocation and license permission changes invalidate tokens. Re-link using a fresh device proof afterward.
+MT5 sends from its server:
 
-Alternatively, forward a fresh `X-App-License` proof on each request instead of a token.
+```http
+POST https://binanceappp.lovable.app/api/public/licenses/access
+Authorization: Bearer <LICENSE_MT5_RELAY_KEY>
+Content-Type: application/json
+```
 
-The proof uses the existing central licensing format: app, license id, deviceId, publicKey, time, unique nonce and signature. Use a new signed proof for every request and retry: proofs expire after 60 seconds and nonces are single-use. Use the same central registered installation identity across app proxies, not independently generated browser keys on each origin. A customer's proof cannot select another license’s account or the owner. Remote requests require the licensed remote app. Suspended/revoked/expired/unbound licenses are refused.
+```json
+{"app":"mt5","licenseId":"<central UUID>","subjectId":"<central customer ID>","installationId":"<central registered installation>","deviceId":"<central registered installation>"}
+```
 
-- Exness GET/POST `/api/public/broker`: Exness `SIMULATOR_BROKER_KEY` still matches MT5 `BROKER_KEY`.
-- Binancee GET `/api/public/broker`: `BINANCEE_SIMULATOR_READ_KEY` remains read-only; it cannot deposit, trade or withdraw.
-- Remote GET/POST `/api/public/remote-config`: keep `REMOTE_CONTROL_KEY`.
-- Binancee GET `/api/public/crypto-transfers/{transferId}`: keep `BINANCEE_LINK_KEY`; verification is restricted to the authorized account.
+The adapter currently requires `ok:true`, `allowed:true`, `app:"mt5"`, and matching `licenseId`, `tenantId`, `subjectId`, `installationId`; `licenseId` and `tenantId` must be the same UUID. All identity fields come from a manager-reviewed mapping and registered MT5 proof, not a browser-selected tenant. If Binance has a different signed/validated response, adapt the parser to its verified contract rather than accepting arbitrary customer claims.
 
-Outbox crypto receipts include `accountId`. Binancee must select the stored `crypto-read` connection for that account when verifying a receipt; never use one customer’s token for another.
+## Preserve and review legacy ownership
 
-Both broker and remote responses include `accountId`. Read funding/balance/equity from that account's returned fields. Never resend fetched totals as fresh deposits. Deposit request IDs remain idempotent within each account; crypto IDs are globally unique and a collision with a different account is rejected without returning that account’s receipt.
+License management → Review legacy customer ownership takes the existing MT5 account ID, Binance central license UUID, central customer ID and central installation ID. The manager must explicitly confirm ownership. The server revalidates the central license before storing a unique mapping. Existing money, positions, logs and settings remain under the original internal account ID; their tenant ownership is the reviewed mapping. Legacy transfers are tagged only when that account is reviewed. No automatic email/name matching, reassignment, deletion or global customer fallback occurs.
 
-## Existing owner
+The local MT5 device must already be activated. It is bound separately from the central Binance installation. Device resets require renewed reviewed linking; old tokens do not inherit a new device's access.
 
-The reserved owner account ID is `00000000-0000-4000-8000-000000000001` (public identifier, not a secret). License-manager sign-in accesses this preserved account. Existing dedicated service credentials may select only this owner ID without a device proof; they cannot select customer accounts unless accompanied by a matching licensed device proof. Missing account headers are rejected instead of defaulting to the owner. Do not distribute these service credentials to customers.
+## Authenticated connected app requests
 
-## All-device sign-out
+Send all customer API calls from the connected app server, selecting the connection from that app's verified customer session:
 
-The requested reset clears all device license bindings and invalidates manager sessions; it does not delete licenses, owner funds or customer account data. Devices must enter their existing license key to activate again. The manager must sign in again. Cached financial data is cleared on denied access, and the app checks access before displaying the account.
+- `Authorization: Bearer <existing service key>`
+- `X-Ecosystem-Tenant: <central license UUID>`
+- `X-Account-Token: <private scoped token>`
+- Optional `X-Account-Id: <internal MT5 account ID>`; if sent, it must match the authorized mapping.
 
-No connected-project code was modified here. Update each connected app's server proxy to exchange scoped tokens and forward the headers above before enabling customer account integration.
+The tenant header is never sufficient authorization. A valid local scope token, current license/device binding and central licensing approval are also required. A fresh signed `X-App-License` proof can replace the token for an appropriately permitted app.
+
+Broker responses include `tenantId` at top level. Crypto withdrawal, verification and receipt records include the persisted `tenantId`. Account balances, deposits and equity are authoritative; fetched totals must not be posted back as new deposits.
+
+## One-time registration handoff
+
+For an activated and reviewed MT5 customer, generate a private app code in Admin → Private app connections. Codes expire after five minutes, are consumed atomically once, are destination-specific and do not export any private device key.
+
+The destination app authenticates its customer and derives their central UUID **server-side** before redemption:
+
+```http
+POST https://metatraderrr.lovable.app/api/public/account-pairing
+Authorization: Bearer <destination service key>
+X-Ecosystem-Tenant: <verified destination customer's central UUID>
+Content-Type: application/json
+```
+
+```json
+{"target":"exness|remote|binancee","code":"<private one-time code>"}
+```
+
+Binancee additionally sends `X-Binancee-Link-Key`. A mismatched destination customer is refused before issuing tokens. The response returns `tenantId`, internal `accountId` and private scoped connections to the destination server only. Store per authenticated customer, encrypted and never in browser state or global settings.
+
+- Exness: `broker-write`, using Exness `SIMULATOR_BROKER_KEY` matching MT5 `BROKER_KEY`.
+- Remote/HFB: `remote`, using `REMOTE_CONTROL_KEY`.
+- Binancee: `broker-read` and `crypto-read`, using `BINANCEE_SIMULATOR_READ_KEY` plus `BINANCEE_LINK_KEY` for handoff.
+
+This completes linked registration for an already reviewed customer; initial Binance-issued registration/activation handoff remains blocked on Binance's actual server contract/project access.
+
+## Binance read access and transfers
+
+GET `/api/public/broker` accepts the dedicated read Bearer key with the customer's token and tenant header; it never grants writes. Standard case-insensitive Bearer syntax is supported. Invalid service/token credentials return 401, missing/mismatched tenant authorization returns 403, and unavailable central verification returns 503. A shared read key alone intentionally cannot read a global account.
+
+MT5 resolves USDT/TRC20 destinations at Binance before debit, sending the source `tenantId` in body and `X-Ecosystem-Tenant`. The resolver must return the same `tenantId` with its `walletId`. Missing/mismatched destination tenant yields no debit. Preserve the atomic debit and receipt outbox; retries never debit again. Verification requires `crypto-read` token plus `BINANCEE_LINK_KEY` and matching tenant header.
+
+## Verification and remaining steps
+
+Automated tests cover two customer accounts, central identity mismatch, read-key authorization/write refusal, independent funding/trades/settings, tenant-tagged transfers, destination mismatch and one-time handoff replay. Browser checks confirm unauthorized broker refusal and manager sign-in protection without runtime errors.
+
+Live two-customer Binance licensing, activated end-to-end registration, external read-key agreement, destination resolution and receipt delivery remain **unverified**: no external app project was accessible, no reviewed customer identity was provided, and the central access contract is missing. Do not publish or enable sales until those checks pass. No secret values were printed, rotated or exported.

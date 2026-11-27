@@ -12,6 +12,7 @@ export const cryptoDestinationSchema = z.object({
 
 export interface Transfer {
   accountId?: string;
+  tenantId?: string;
   transferId: string;
   sourceAccount: string;
   address: string;
@@ -60,6 +61,7 @@ export function debitState(s: TerminalState, amount: number, now: number): { sta
 
 export function publicTransfer(t: Transfer) {
   return {
+    ...(t.tenantId ? { tenantId: t.tenantId } : {}),
     transferId: t.transferId, status: t.status, delivery: t.delivery, debitUsd: t.debitUsd, creditUsdt: t.creditUsdt,
     asset: "USDT", network: "TRC20", destination: { address: t.address, walletId: t.walletId }, createdAt: t.createdAt,
   };
@@ -67,6 +69,7 @@ export function publicTransfer(t: Transfer) {
 
 export function verificationView(t: Transfer) {
   return {
+    ...(t.tenantId ? { tenantId: t.tenantId } : {}),
     transferId: t.transferId, status: t.status, sourceAccount: t.sourceAccount, asset: "USDT", network: "TRC20",
     debitUsd: t.debitUsd, creditUsdt: t.creditUsdt, destination: { address: t.address, walletId: t.walletId }, createdAt: t.createdAt,
   };
@@ -75,6 +78,7 @@ export function verificationView(t: Transfer) {
 export function receiptBody(t: Transfer) {
   return {
     ...(t.accountId ? { accountId: t.accountId } : {}),
+    ...(t.tenantId ? { tenantId: t.tenantId } : {}),
     type: "crypto_transfer.receipt", transferId: t.transferId, sourceApp: "mt5-simulator", sourceAccount: t.sourceAccount,
     destination: { address: t.address, walletId: t.walletId }, asset: "USDT", network: "TRC20",
     debitUsd: t.debitUsd, creditUsdt: t.creditUsdt, status: "debited", createdAt: t.createdAt,

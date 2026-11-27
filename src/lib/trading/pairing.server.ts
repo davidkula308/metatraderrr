@@ -5,6 +5,8 @@ import { verifyLicense } from '@/lib/licensing/licensing.server';
 import { issueConnectionToken } from './account-token.server';
 import { brokerAuthorized } from './broker-feed.server';
 import { AccountAccessError } from './account-scope';
+import { authorizeAccountTenant } from '@/lib/tenant.server';
+import { requireAccountMatch } from './account-scope';
 import { PAIRING_LIFETIME_MS, PAIRING_TARGETS, pairingApp, pairingScopes, requirePairingLicense, type PairingTarget } from './pairing-rules';
 
 const claimed = z.object({ accountId: z.uuid(), licenseVersion: z.number().int(), deviceId: z.string() });
@@ -12,6 +14,7 @@ export const redeemPairingInput = z.object({ target: z.enum(PAIRING_TARGETS), co
 
 export async function createPairing(rawProof: unknown, target: PairingTarget) {
   const verified = await verifyLicense(rawProof, 'simulator');
+  const tenantId = await authorizeAccountTenant(verified.accountId, undefined, verified.deviceId);
   const { data: license, error } = await db.from('app_licenses')
     .select('status,apps,expires_at,device_id,account_access_version').eq('id', verified.accountId).single();
   if (error || !license) throw new AccountAccessError('invalid_pairing_license');
@@ -23,7 +26,7 @@ export async function createPairing(rawProof: unknown, target: PairingTarget) {
   if (cleared.error) throw new Error('Could not create app link');
   const saved = await db.from('account_pairings').insert({ code_hash: await sha(code), account_id: verified.accountId, target, license_version: verified.licenseVersion, expires_at: expiresAt });
   if (saved.error) throw new Error('Could not create app link');
-  return { accountId: verified.accountId, target, code, expiresAt };
+  return { accountId: verified.accountId, tenantId, target, code, expiresAt };
 }
 
 export async function redeemPairing(request: Request, data: z.infer<typeof redeemPairingInput>) {
@@ -40,10 +43,12 @@ export async function redeemPairing(request: Request, data: z.infer<typeof redee
   const parsed = claimed.safeParse(value);
   if (error || !parsed.success) throw new AccountAccessError('invalid_or_expired_link_code');
   const account = parsed.data;
+  const tenantId = await authorizeAccountTenant(account.accountId, undefined, account.deviceId);
+  requireAccountMatch(request.headers.get('x-ecosystem-tenant'), tenantId);
   const connections = [];
   for (const scope of pairingScopes(data.target)) {
     const issued = await issueConnectionToken(account.accountId, scope, pairingApp(data.target), account);
     connections.push({ scope: issued.scope, token: issued.token });
   }
-  return { ok: true, accountId: account.accountId, target: data.target, connections };
+  return { ok: true, accountId: account.accountId, tenantId, target: data.target, connections };
 }

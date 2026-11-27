@@ -8,10 +8,10 @@ export const Route = createFileRoute("/api/public/broker")({
     },
     GET: async ({ request }) => {
       const { brokerCors, brokerView } = await import("@/lib/trading/broker-feed.server");
-      const { authorizeConnectedAccount } = await import("@/lib/trading/account-access.server");
+      const { authorizeConnectedAccount, accountAuthorizationFailure } = await import("@/lib/trading/account-access.server");
       let accountId: string;
       try { accountId = await authorizeConnectedAccount(request, "broker-read"); }
-      catch { return Response.json({ ok: false, error: "Account authorization required" }, { status: 401, headers: brokerCors }); }
+      catch (error) { const failure = accountAuthorizationFailure(error); return Response.json(failure.body, { status: failure.status, headers: brokerCors }); }
       try {
         const { runCycle } = await import("@/lib/trading/terminal.server");
         return Response.json({ ok: true, ...brokerView(await runCycle({ accountId, noLogs: true })) }, { headers: brokerCors });
@@ -21,10 +21,10 @@ export const Route = createFileRoute("/api/public/broker")({
     },
     POST: async ({ request }) => {
       const { brokerCors, brokerView, brokerActionSchema } = await import("@/lib/trading/broker-feed.server");
-      const { authorizeConnectedAccount } = await import("@/lib/trading/account-access.server");
+      const { authorizeConnectedAccount, accountAuthorizationFailure } = await import("@/lib/trading/account-access.server");
       let accountId: string;
       try { accountId = await authorizeConnectedAccount(request, "broker-write"); }
-      catch { return Response.json({ ok: false, error: "Account authorization required" }, { status: 401, headers: brokerCors }); }
+      catch (error) { const failure = accountAuthorizationFailure(error); return Response.json(failure.body, { status: failure.status, headers: brokerCors }); }
       let body: unknown;
       try { body = JSON.parse((await request.text()).slice(0, 20_000)); } catch { return Response.json({ ok: false }, { status: 400, headers: brokerCors }); }
       const parsed = brokerActionSchema.safeParse(body);
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/public/broker")({
           if (!a.requestId || !a.destination) return Response.json({ ok: false, error: "requestId and destination are required" }, { status: 400, headers: brokerCors });
           const { withdrawCrypto } = await import("@/lib/crypto/transfers");
           const { accountTransferStore, binanceeClient } = await import("@/lib/crypto/transfers.server");
-          const r = await withdrawCrypto({ amount: a.amount, requestId: a.requestId, destination: a.destination }, accountTransferStore(accountId), binanceeClient(), Date.now());
+          const r = await withdrawCrypto({ amount: a.amount, requestId: a.requestId, destination: a.destination }, accountTransferStore(accountId), binanceeClient(accountId), Date.now());
           return Response.json(r.body, { status: r.status, headers: brokerCors });
         }
         const cmd = a.action === "deposit" ? { t: "brokerDeposit" as const, amount: a.amount, requestId: a.requestId }
