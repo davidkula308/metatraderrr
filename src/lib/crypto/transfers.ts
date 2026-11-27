@@ -12,6 +12,7 @@ export const cryptoDestinationSchema = z.object({
 
 export interface Transfer {
   accountId?: string;
+  customerId?: string;
   transferId: string;
   sourceAccount: string;
   address: string;
@@ -27,6 +28,8 @@ export interface Transfer {
 export type DebitOutcome = { kind: "ok"; transfer: Transfer } | { kind: "exists"; transfer: Transfer } | { kind: "insufficient" };
 
 export interface TransferStore {
+  /** Customer that owns every transfer this store can see. */
+  customerId?: string;
   find(id: string): Promise<Transfer | null>;
   /** Atomically records the transfer (delivery pending) and debits the account. */
   debit(input: { transferId: string; amount: number; address: string; walletId: string; createdAt: string }): Promise<DebitOutcome>;
@@ -38,7 +41,7 @@ export type ResolveResult = { kind: "ok"; walletId: string } | { kind: "rejected
 export type SendResult = { status: number; body: unknown } | { status: 0; error: string };
 
 export interface BinanceeClient {
-  resolve(address: string): Promise<ResolveResult>;
+  resolve(address: string, customerId?: string): Promise<ResolveResult>;
   sendReceipt(body: unknown): Promise<SendResult>;
 }
 
@@ -75,6 +78,7 @@ export function verificationView(t: Transfer) {
 export function receiptBody(t: Transfer) {
   return {
     ...(t.accountId ? { accountId: t.accountId } : {}),
+    ...(t.customerId ? { customerId: t.customerId } : {}),
     type: "crypto_transfer.receipt", transferId: t.transferId, sourceApp: "mt5-simulator", sourceAccount: t.sourceAccount,
     destination: { address: t.address, walletId: t.walletId }, asset: "USDT", network: "TRC20",
     debitUsd: t.debitUsd, creditUsdt: t.creditUsdt, status: "debited", createdAt: t.createdAt,
@@ -119,7 +123,7 @@ export async function withdrawCrypto(
   if (existing) return { status: 200, body: { ok: true, transfer: publicTransfer(existing) } };
   if (input.destination.asset !== "USDT" || input.destination.network !== "TRC20") return { status: 422, body: { ok: false, error: "unsupported_asset_or_network" } };
   const amount = round2(input.amount);
-  const resolved = await client.resolve(input.destination.address);
+  const resolved = await client.resolve(input.destination.address, store.customerId);
   if (resolved.kind === "rejected") return { status: 422, body: { ok: false, error: "unknown_address" } };
   if (resolved.kind === "unavailable") return { status: 503, body: { ok: false, error: "binancee_unavailable" } };
   const r = await store.debit({ transferId: input.requestId, amount, address: input.destination.address, walletId: resolved.walletId, createdAt: new Date(now).toISOString() });

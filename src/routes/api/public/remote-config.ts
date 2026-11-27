@@ -7,11 +7,11 @@ export const Route = createFileRoute("/api/public/remote-config")({
       return new Response(null, { status: 204, headers: remoteCors });
     },
     GET: async ({ request }) => {
-      const { authorizeConnectedAccount } = await import("@/lib/trading/account-access.server");
+      const { authorizeCustomerRequest, customerFailure, peekJsonBody } = await import("@/lib/trading/customer.server");
       const { remoteCors } = await import("@/lib/trading/remote-receiver.server");
       let accountId: string;
-      try { accountId = await authorizeConnectedAccount(request, "remote"); }
-      catch { return Response.json({ ok: false, error: "Account authorization required" }, { status: 401, headers: remoteCors }); }
+      try { ({ accountId } = await authorizeCustomerRequest(request, "remote", await peekJsonBody(request))); }
+      catch (error) { return customerFailure(error, remoteCors); }
       const { handleRemoteRequest } = await import("@/lib/trading/remote-receiver.server");
       return handleRemoteRequest(request, process.env["REMOTE_CONTROL_KEY"], async () => undefined, async () => {
         const { runCycle } = await import("@/lib/trading/terminal.server");
@@ -21,11 +21,11 @@ export const Route = createFileRoute("/api/public/remote-config")({
       });
     },
     POST: async ({ request }) => {
-      const { authorizeConnectedAccount } = await import("@/lib/trading/account-access.server");
+      const { authorizeCustomerRequest, customerFailure, peekJsonBody } = await import("@/lib/trading/customer.server");
       const { remoteCors } = await import("@/lib/trading/remote-receiver.server");
       let accountId: string;
-      try { accountId = await authorizeConnectedAccount(request, "remote"); }
-      catch { return Response.json({ ok: false, error: "Account authorization required" }, { status: 401, headers: remoteCors }); }
+      try { ({ accountId } = await authorizeCustomerRequest(request, "remote", await peekJsonBody(request))); }
+      catch (error) { return customerFailure(error, remoteCors); }
       const { handleRemoteRequest } = await import("@/lib/trading/remote-receiver.server");
       return handleRemoteRequest(request, process.env["REMOTE_CONTROL_KEY"], async (remoteConfig) => {
         const { runCycle } = await import("@/lib/trading/terminal.server");

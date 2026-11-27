@@ -5,7 +5,10 @@ export const attachLicense = createMiddleware({ type: 'function' }).client(async
   return next({ headers: await licenseHeaders() });
 });
 export const requireLicense = createMiddleware({ type: 'function' }).server(async ({ next }) => {
-  const { authorizeTerminal } = await import('./licensing.server');
-  const accountId = await authorizeTerminal(getRequest());
-  return next({ context: { accountId } });
+  const { authorizeTerminal, isManager } = await import('./licensing.server');
+  const { terminalCustomerAccount } = await import('@/lib/trading/customer.server');
+  const request = getRequest();
+  await authorizeTerminal(request);
+  const { accountId, customerId } = await terminalCustomerAccount(request, await isManager(request));
+  return next({ context: { accountId, customerId } });
 });

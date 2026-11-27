@@ -4,6 +4,7 @@ import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { clearAccountSession } from '@/lib/trading/store';
 import { checkAccess, deviceProof, licensingRequest, LICENSE_STORAGE } from '@/lib/licensing/client';
+import { CustomerIdGate } from './CustomerIdGate';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
   const [allowed, setAllowedState] = useState(false);
@@ -30,7 +31,7 @@ export function LicenseGate({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', visible);
     return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, []);
-  if (allowed) return children;
+  if (allowed) return <CustomerIdGate>{children}</CustomerIdGate>;
   if (checking) return <main className="flex min-h-dvh items-center justify-center bg-background"><p role="status" className="text-muted-foreground">Loading…</p></main>;
   return <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-8">
     <div className="w-full max-w-sm">
