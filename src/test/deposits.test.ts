@@ -96,19 +96,23 @@ describe("remote account readback", () => {
     const url = "https://example.test/api/public/remote-config";
     expect((await handleRemoteRequest(new Request(url), key, vi.fn(), read)).status).toBe(401);
     expect(read).not.toHaveBeenCalled();
-    const response = await handleRemoteRequest(new Request(url, { headers: { Authorization: `Bearer ${key}` } }), key, vi.fn(), read);
-    expect(await response.json()).toEqual({ ok: true, account: { deposit: 3000, withdrawal: 100 } });
+    const scope = "tenant:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const response = await handleRemoteRequest(new Request(url, { headers: { Authorization: `Bearer ${key}`, "X-Controller-Scope": scope, "X-Controller-Token": "A".repeat(64) } }), key, vi.fn(), read);
+    expect(await response.json()).toEqual({ ok: true, isolationVersion: 1, scopeId: scope, account: { deposit: 3000, withdrawal: 100 } });
   });
 
   it("POST returns saved totals and an empty poll does not change settings", async () => {
     const save = vi.fn().mockResolvedValue({ deposit: 3000, withdrawal: 100 });
     const read = vi.fn().mockResolvedValue({ deposit: 3000, withdrawal: 100 });
+    const scope = "tenant:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const req = (body: object) => new Request("https://example.test/api/public/remote-config", {
-      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Controller-Scope": scope, "X-Controller-Token": "A".repeat(64) },
+      body: JSON.stringify({ ...body, scopeId: scope, isolationVersion: 1 }),
     });
-    expect(await (await handleRemoteRequest(req({ lot: 0.01 }), key, save, read)).json()).toEqual({ ok: true, deposit: 3000, withdrawal: 100 });
+    expect(await (await handleRemoteRequest(req({ lot: 0.01 }), key, save, read)).json()).toEqual({ ok: true, isolationVersion: 1, scopeId: scope, deposit: 3000, withdrawal: 100 });
     save.mockClear();
-    expect(await (await handleRemoteRequest(req({}), key, save, read)).json()).toEqual({ ok: true, deposit: 3000, withdrawal: 100 });
+    expect(await (await handleRemoteRequest(req({}), key, save, read)).json()).toEqual({ ok: true, isolationVersion: 1, scopeId: scope, deposit: 3000, withdrawal: 100 });
     expect(save).not.toHaveBeenCalled();
   });
 });
