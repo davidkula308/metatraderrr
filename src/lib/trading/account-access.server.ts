@@ -22,7 +22,7 @@ export async function authorizeConnectionProof(request: Request, access: Access)
   if (!raw || raw.length > 3000) throw new AccountAccessError('invalid_device_proof');
   try {
     const { verifyLicense } = await import('@/lib/licensing/licensing.server');
-    const verified = await verifyLicense(JSON.parse(raw), access === 'remote' ? 'remote' : undefined);
+    const verified = await verifyLicense(JSON.parse(raw), access === 'remote' ? 'remote' : 'broker');
     requireAccountMatch(selected, verified.accountId);
     return verified;
   } catch (error) {

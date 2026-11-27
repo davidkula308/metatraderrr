@@ -81,6 +81,44 @@ export type Database = {
           },
         ]
       }
+      account_pairings: {
+        Row: {
+          account_id: string
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          license_version: number
+          target: string
+        }
+        Insert: {
+          account_id: string
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          license_version: number
+          target: string
+        }
+        Update: {
+          account_id?: string
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          license_version?: number
+          target?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_pairings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "app_licenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_licenses: {
         Row: {
           account_access_version: number
@@ -344,6 +382,10 @@ export type Database = {
           p_transfer: Json
         }
         Returns: string
+      }
+      account_pairing_claim: {
+        Args: { p_hash: string; p_target: string }
+        Returns: Json
       }
       account_terminal_commit: {
         Args: {

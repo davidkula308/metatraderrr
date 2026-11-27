@@ -1,4 +1,8 @@
 # Roadmap
+- [ ] Add one-time private app-link codes in MT5 without changing trading or funding behaviour
+- [ ] Verify private linking, expiration, replay rejection and license-reset rejection
+- [ ] Provide ordered copy-paste setup prompts for Exness, Remote/High Frequency Bot and Binancee
+- [ ] Inspect the other app projects — workspace listing returned no other accessible projects
 - [x] Sign out all devices and manager sessions; old proofs denied and fresh activation shown; owner data preserved
 - [x] Isolate license/device accounts, histories, settings, funding, broker, remote, crypto and background updates; preserve owner data
 - [x] Verify two activated accounts end-to-end: distinct funding, MT5 order, broker close, independent History, account tokens and denied cross-account access (101 tests pass)

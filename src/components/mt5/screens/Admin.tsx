@@ -17,6 +17,7 @@ import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
 import { ClearBalanceSection, ClearHistorySection } from "./ClearHistory";
 import { DepositControl } from "./DepositControl";
+import { AppConnections } from "./AppConnections";
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -246,6 +247,7 @@ function AdminPanel() {
           <Button asChild variant="outline" className="h-11 w-full justify-start"><Link to="/licenses"><ShieldCheck />License management</Link></Button>
         </div>
         {/* Status */}
+        <Section title="Private app connections"><AppConnections /></Section>
         <div className="m-4 rounded-2xl bg-section p-4">
           <div className="flex items-center justify-between">
             <span className="text-[13px] uppercase tracking-wide text-muted-foreground">Status</span>

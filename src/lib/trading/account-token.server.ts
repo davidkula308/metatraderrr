@@ -21,8 +21,10 @@ export async function verifyConnectionToken(selected: string | null, token: stri
 
 /** Called only after a fresh device proof and the service key have authorized this exact account/scope. */
 export async function issueConnectionToken(accountId: string, scope: ConnectionScope, proofApp: string, expected: { licenseVersion: number; deviceId: string }) {
-  const { data: license, error } = await supabaseAdmin.from('app_licenses').select('account_access_version,device_id,status').eq('id', accountId).eq('account_access_version', expected.licenseVersion).eq('device_id', expected.deviceId).single();
-  if (error || !license || !license.device_id || license.status !== 'active') throw new AccountAccessError('invalid_license');
+  const requiredApp = scope === 'remote' ? 'remote' : 'broker';
+  const { data: license, error } = await supabaseAdmin.from('app_licenses').select('account_access_version,device_id,status,apps,expires_at').eq('id', accountId).eq('account_access_version', expected.licenseVersion).eq('device_id', expected.deviceId).single();
+  if (error || !license || !license.device_id || proofApp !== requiredApp
+    || licenseError(license, expected.deviceId, requiredApp, Date.now())) throw new AccountAccessError('invalid_license');
   const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
   const { error: saveError } = await supabaseAdmin.from('account_connections').upsert({
     account_id: accountId, scope, token_hash: await sha(token), license_version: license.account_access_version,

@@ -54,3 +54,4 @@ use the editor.
 - Public install metadata uses only default branding; account-specific names/icons are applied locally from authenticated snapshots. Why: an owner or customer changing appearance must not change another account’s app.
 
 - Customer service tokens are exchanged using a fresh device proof, stored as hashes and bound to account, scope and license access version; background receipts identify their account. Why: offline server-to-server updates remain account-isolated and device/permission resets permanently invalidate older tokens.
+- Cross-origin customer linking uses short-lived single-use codes generated from a verified MT5 installation and redeemed by the intended app server into scoped tokens; never export a device private key or accept a customer-selected account ID as authority. Why: separate web origins cannot share a non-extractable installation key.
