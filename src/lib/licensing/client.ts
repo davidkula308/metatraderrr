@@ -1,4 +1,5 @@
 import { proofMessage, sha, signature64 } from './crypto';
+import { CUSTOMER_STORAGE } from '@/lib/trading/customer';
 export const LICENSE_STORAGE = 'mt5:license:v1';
 interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string }
 let identityPromise: Promise<Identity> | null = null;
@@ -39,10 +40,12 @@ export async function deviceProof(id = 'activate') {
 }
 export async function licenseHeaders(): Promise<Record<string, string>> {
   if (typeof window === 'undefined') return {};
+  const customer = localStorage.getItem(CUSTOMER_STORAGE);
+  const customerHeader: Record<string, string> = customer ? { 'x-customer-id': customer } : {};
   const id = localStorage.getItem(LICENSE_STORAGE);
-  if (!id) return {};
+  if (!id) return customerHeader;
   const proof = await deviceProof(id);
-  return { 'x-app-license': JSON.stringify(proof) };
+  return { ...customerHeader, 'x-app-license': JSON.stringify(proof) };
 }
 export async function licensingRequest<T>(data: unknown): Promise<T> {
   const response = await fetch('/api/public/licensing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });

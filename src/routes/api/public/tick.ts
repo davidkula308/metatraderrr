@@ -14,18 +14,19 @@ export const Route = createFileRoute("/api/public/tick")({
         const { deliverDue } = await import("@/lib/crypto/transfers");
         const { accountTransferStore, binanceeClient } = await import("@/lib/crypto/transfers.server");
         let processed = 0, failed = 0;
-        const advance = async (accountId: string) => {
+        const { OWNER_CUSTOMER_ID } = await import("@/lib/trading/customer");
+        const advance = async (accountId: string, customerId?: string | null) => {
           try { await runCycle({ accountId, noLogs: true }); processed++; }
           catch { failed++; }
-          try { await deliverDue(accountTransferStore(accountId), binanceeClient(), Date.now()); }
+          try { await deliverDue(accountTransferStore(accountId, customerId ?? undefined), binanceeClient(), Date.now()); }
           catch { /* pending outbox stays scoped and is retried next tick */ }
         };
-        await advance(OWNER_ACCOUNT_ID);
+        await advance(OWNER_ACCOUNT_ID, OWNER_CUSTOMER_ID);
         for (let offset = 0; ; offset += 1000) {
-          const { data, error } = await supabaseAdmin.from("trading_accounts").select("id").order("id").range(offset, offset + 999);
+          const { data, error } = await supabaseAdmin.from("trading_accounts").select("id, customerId:state->account->>customerId").order("id").range(offset, offset + 999);
           if (error) return Response.json({ ok: false }, { status: 503 });
           const rows = data ?? [];
-          for (let i = 0; i < rows.length; i += 4) await Promise.all(rows.slice(i, i + 4).map(row => advance(row.id)));
+          for (let i = 0; i < rows.length; i += 4) await Promise.all(rows.slice(i, i + 4).map(row => advance(row.id, row.customerId)));
           if (rows.length < 1000) break;
         }
         return Response.json({ ok: failed === 0, processed, failed });

@@ -150,6 +150,8 @@ export interface Account {
   withdrawal?: number;
   /** Durable receipt IDs: retrying an Exness deposit must never credit twice. */
   brokerDeposits?: Record<string, number>;
+  /** The Customer ID that owns this account. */
+  customerId?: string;
 }
 
 export interface UiSettings {

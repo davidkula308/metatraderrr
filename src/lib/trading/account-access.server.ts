@@ -5,7 +5,7 @@ import { verifyConnectionToken, type ConnectionScope } from './account-token.ser
 type Access = ConnectionScope;
 
 /** Service secrets grant only the owner's integration. Customer access additionally proves their license/device. */
-async function verifyService(request: Request, access: Access) {
+export async function verifyService(request: Request, access: Access) {
   const keys = access === 'remote' ? [process.env['REMOTE_CONTROL_KEY']]
     : access === 'crypto-read' ? [process.env['BINANCEE_LINK_KEY']]
     : access === 'broker-write' ? [process.env['BROKER_KEY']]

@@ -6,17 +6,18 @@ import { debitState, type BinanceeClient, type Transfer, type TransferStore } fr
 import { loadAccount, ensureAccountFunding } from "@/lib/trading/terminal.server";
 
 type Row = { account_id: string; transfer_id: string; source_account: string; destination_address: string; wallet_id: string; debit_usd: number; credit_usdt: number; status: string; delivery_status: string; delivery_attempts: number; created_at: string };
-const toTransfer = (r: Row): Transfer => ({
-  accountId: r.account_id, transferId: r.transfer_id, sourceAccount: r.source_account, address: r.destination_address, walletId: r.wallet_id,
+const toTransfer = (r: Row, customerId?: string): Transfer => ({
+  accountId: r.account_id, ...(customerId ? { customerId } : {}), transferId: r.transfer_id, sourceAccount: r.source_account, address: r.destination_address, walletId: r.wallet_id,
   debitUsd: Number(r.debit_usd), creditUsdt: Number(r.credit_usdt), status: r.status as Transfer["status"],
   delivery: r.delivery_status as Transfer["delivery"], attempts: r.delivery_attempts, createdAt: new Date(r.created_at).toISOString(),
 });
 
-export function accountTransferStore(accountId: string): TransferStore { return {
+export function accountTransferStore(accountId: string, customerId?: string): TransferStore { return {
+  ...(customerId ? { customerId } : {}),
   async find(id) {
     const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("transfer_id", id).eq("account_id", accountId).maybeSingle();
     if (error) throw new Error(error.message);
-    return data ? toTransfer(data as Row) : null;
+    return data ? toTransfer(data as Row, customerId) : null;
   },
   async debit(input) {
     const quotes = await fetchQuotes();
@@ -58,7 +59,7 @@ export function accountTransferStore(accountId: string): TransferStore { return 
   async duePending(nowIso) {
     const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", accountId).eq("delivery_status", "pending").lte("next_attempt_at", nowIso).order("next_attempt_at").limit(25);
     if (error) throw new Error(error.message);
-    return (data ?? []).map((r) => toTransfer(r as Row));
+    return (data ?? []).map((r) => toTransfer(r as Row, customerId));
   },
 }; }
 
@@ -70,9 +71,9 @@ export function binanceeClient(): BinanceeClient {
     method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
   });
   return {
-    async resolve(address) {
+    async resolve(address, customerId) {
       try {
-        const r = await post("/api/public/binancee/resolve-address", { address, network: "TRC20", asset: "USDT" });
+        const r = await post("/api/public/binancee/resolve-address", { address, network: "TRC20", asset: "USDT", ...(customerId ? { customerId } : {}) });
         if (r.status === 404 || r.status === 422) return { kind: "rejected" };
         const j = (await r.json().catch(() => null)) as { ok?: boolean; walletId?: unknown } | null;
         if (r.status === 200 && j?.ok === true && typeof j.walletId === "string" && j.walletId) return { kind: "ok", walletId: j.walletId };
