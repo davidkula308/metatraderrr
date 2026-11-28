@@ -1,10 +1,13 @@
 # Roadmap
+- [x] Remove HFT start/quote delays; preserve submitted lot and timing; open two trades every three seconds, hold each for twenty seconds by default, and add Admin profit-range controls.
+- [x] Verify HFT receiver-to-MT5 execution and shared history (authenticated start acknowledged first trade in 170ms; real wave opened 2/4/6 positions and six gold trades appeared in History; temporary test leverage restored).
+- [ ] Verify submission from the separate HFT app itself — HFT project is not accessible in this workspace; it must send lot, holdSec and groupIntervalSec to the existing authenticated receiver.
 - [x] Match iPhone Trade toolbar and grey card icon; add screenshot-style Balance popup with confirmed Exness links, leaving Android unchanged (5 interface tests pass; authorized mobile and compact desktop popup, Cancel, broker navigation and Android Accounts checked; no runtime errors).
 - [x] Match the dark Trade reference, typography and toolbar shapes without changing trading (5 theme/interface tests pass; authorized mobile, desktop and iPhone checks; sorting, account and new-order controls verified).
 - [x] Put the Trade card icon first, equalize all three toolbar icons at 28px, and strengthen app typography (authorized Android/iOS mobile and wide-screen visual checks; three interface tests pass).
 - [x] Add Trade card icon and device-saved Android/iPhone interface matching the supplied screenshots (authorized mobile/desktop navigation and reload persistence checked).
 - [x] Accelerate shared simulated execution and profit updates, preserving lot scaling and individual closes (78 tests pass; simulated lifetime 1.6–2.8s, stagger 100–250ms, polling 150ms).
-- [ ] Confirm a new rapid batch through the live Trade/History screens — authorized screen checks succeeded, but the live execution attempt returned no completed trades; do not treat execution as verified.
+- [x] Confirm a new batch through live Trade/History screens — verified six HFT trades with the updated twenty-second hold; account margin checks remain enforced.
 - [x] Match the light Accounts reference without the diagonal Real badge and remove History's settled balance/floating profit rows (build OK; 17 deposit tests pass).
 - [ ] Verify updated Accounts and History visually with an activated device — local browser is blocked by device licensing.
 - [x] Add authenticated Exness deposit updates through the existing broker connection and verify shared readback (75 tests pass; real-key GET 200; unauthorized/read-only deposit POST 401)

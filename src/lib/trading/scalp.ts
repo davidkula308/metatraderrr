@@ -5,20 +5,20 @@ import type { Side } from "./calc";
 import type { Position, TerminalState } from "./types";
 
 /** Simulated trades stay open briefly, but long enough to appear on a live screen. */
-export const MAX_LIFE_MS = 2800;
-export const MIN_LIFE_MS = 1600;
+export const MAX_LIFE_MS = 20000;
+export const MIN_LIFE_MS = 20000;
 export const LOSS_PHASE_MS = 150;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Simulation convention: $0.60–$1.60 per 0.01 lot, without a dollar cap. */
-export function scalpTarget(lot: number, rnd: () => number = Math.random): number {
-  return round2((0.6 + rnd()) * lot / 0.01);
+export function scalpTarget(lot: number, rnd: () => number = Math.random, min = 0.6, max = 1.6): number {
+  return round2((min + Math.max(0, Math.min(1, rnd())) * (max - min)) * lot / 0.01);
 }
 
 /** Small stagger lets early trades close while later ones are still opening. */
-export function openGap(rnd: () => number = Math.random): number {
-  return 100 + Math.floor(rnd() * 151);
+export function openGap(_rnd: () => number = Math.random, opened = 1, intervalSeconds = 3): number {
+  return opened % 2 === 1 ? 100 : Math.max(200, intervalSeconds * 1000) - 100;
 }
 
 function priceFor(s: TerminalState, p: Position, profit: number, digits?: number): number {
@@ -38,7 +38,8 @@ export function scalpOpen(
   if (res.ticket === null) return res;
   const spec = getSpec(symbol);
   const jitter = (Math.floor(rnd() * 31) - 15) * point(spec);
-  const target = scalpTarget(lot, rnd);
+  const cfg = s.engine.config;
+  const target = scalpTarget(lot, rnd, cfg.profitMin ?? 0.6, cfg.profitMax ?? 1.6);
   const entryPrice = Number(((res.state.positions.find((p) => p.ticket === res.ticket)?.openPrice ?? 0) + jitter).toFixed(spec.digits));
   const state = { ...res.state,
     orders: res.state.orders.map((o) => o.ticket === res.ticket ? { ...o, price: entryPrice } : o),
@@ -47,7 +48,7 @@ export function scalpOpen(
     if (p.ticket !== res.ticket) return p;
     const openPrice = entryPrice;
     return { ...p, ...extra, openPrice, markPrice: openPrice,
-      closeAt: at + MIN_LIFE_MS + Math.floor(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)),
+      closeAt: at + (cfg.holdSeconds ?? 20) * 1000,
       targetProfit: win ? target : -target };
   }) };
   return { state, ticket: res.ticket };
@@ -60,7 +61,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
   s = { ...s, positions: s.positions.map((p) => {
     if (!p.sim) return p;
     if (p.closeAt === undefined || p.targetProfit === undefined) {
-      return { ...p, closeAt: now + MIN_LIFE_MS + Math.floor(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)), targetProfit: scalpTarget(p.volume, rnd), openTime: Math.min(p.openTime, now) };
+      return { ...p, closeAt: now + (s.engine.config.holdSeconds ?? 20) * 1000, targetProfit: scalpTarget(p.volume, rnd, s.engine.config.profitMin ?? 0.6, s.engine.config.profitMax ?? 1.6), openTime: Math.min(p.openTime, now) };
     }
     return p;
   }) };

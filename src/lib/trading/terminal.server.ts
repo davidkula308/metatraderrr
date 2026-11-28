@@ -79,7 +79,8 @@ async function readLogs(since: number): Promise<LogEntry[]> {
  * save it, and return what the phone needs to show.
  */
 export async function runCycle(opts: { cmd?: Command; remoteConfig?: RemoteConfig; since?: number; epoch?: number; noLogs?: boolean }): Promise<TerminalSnapshot> {
-  const quotes = await fetchQuotes();
+  // Commands use the durable latest quotes; external price services must not delay HFT starts.
+  const quotes = opts.cmd || opts.remoteConfig ? null : await fetchQuotes();
   let result: CommandResult | null = null;
   let shared: SharedState | null = null;
 
@@ -91,7 +92,8 @@ export async function runCycle(opts: { cmd?: Command; remoteConfig?: RemoteConfi
       s = await ensureAccountFunding(s);
     }
     const startEpoch = row ? s.epoch : 0;
-    s = withRealQuotes(s, quotes, now);
+    if (quotes) s = withRealQuotes(s, quotes, now);
+    else if (Object.keys(s.display).length === 0) s = withRealQuotes(s, await fetchQuotes(), now);
     s = advanceTo(s, now);
     if (opts.remoteConfig) s = applyRemoteConfig(s, opts.remoteConfig, now);
     if (opts.cmd) {

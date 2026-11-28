@@ -25,8 +25,8 @@ function checkRules(s: TerminalState) {
   const batch = s.history.slice(0, 6);
   expect(batch.length).toBe(6);
   for (const h of batch) {
-    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(1600);
-    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(2800);
+    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(20000);
+    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(20000);
     expect(h.profit).toBeGreaterThanOrEqual(0.6);
     expect(h.profit).toBeLessThanOrEqual(1.6);
   }
@@ -35,8 +35,7 @@ function checkRules(s: TerminalState) {
     const current = byOpen[i];
     const previous = byOpen[i - 1];
     if (!current || !previous) throw new Error("Missing trade");
-    expect(current.openTime - previous.openTime).toBeGreaterThanOrEqual(100);
-    expect(current.openTime - previous.openTime).toBeLessThanOrEqual(250);
+    expect(current.openTime - previous.openTime).toBe(i % 2 === 1 ? 100 : 2900);
   }
   expect(new Set(batch.map((h) => h.openTime)).size).toBe(6);
   expect(new Set(batch.map((h) => h.closeTime)).size).toBeGreaterThan(1);
@@ -48,13 +47,13 @@ describe("fast simulated trades", () => {
   it("admin bot: six staggered trades close after a few profitable seconds", () => {
     const base = gold();
     const s0 = startEngine({ ...base, admin: { ...base.admin, symbol: "XAUUSD", trades: 6, lot: 0.01, mode: "once", closeOn: "profit", startMode: "now" }, lastTick: now }, now);
-    const { s, overlap } = run(s0, 8000);
+    const { s, overlap } = run(s0, 30000);
     checkRules(s);
     expect(overlap).toBe(true);
   });
   it("remote control: same rules", () => {
     const s0 = { ...applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 6, symbol: "XAUUSD", lot: 0.01, continuity: "single", outcome: "win" }, now), lastTick: now };
-    const { s, overlap } = run(s0, 8000);
+    const { s, overlap } = run(s0, 30000);
     checkRules(s);
     expect(overlap).toBe(true);
   });
@@ -64,7 +63,7 @@ describe("fast simulated trades", () => {
       expect(scalpTarget(lot, () => 1)).toBe(high);
       const base = gold();
       const opened = scalpOpen(base, "XAUUSD", "buy", lot, now, () => 0.5);
-      const closed = scalpStep(opened.state, now + 4200, () => 0.5).state;
+      const closed = scalpStep(opened.state, now + 20000, () => 0.5).state;
       const trade = closed.history[0];
       if (!trade) throw new Error("Trade did not settle");
       expect(trade.profit).toBeGreaterThanOrEqual(low);

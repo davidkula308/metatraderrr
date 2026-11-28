@@ -36,6 +36,7 @@ use the editor.
 - Funding totals live in the shared account and are backfilled once from the full balance ledger; history displays live equity without adding floating P/L to settled balance. Why: remote, broker, crypto withdrawals and history retention must reconcile without double-counting profit.
 
 - Rapid simulations use lot-proportional per-position marks and settle using the same rounded execution price as history; optional account limits stop new entries and drain existing positions individually. Why: account totals, displayed fills and broker snapshots must reconcile without batch-wide profit caps.
+- Bot execution snapshots submitted lot, hold duration, paired-opening cadence and profit range in the shared engine config; the start request opens its first position before acknowledgement. Why: HFT timing must not be silently replaced by hardcoded scalp lifetimes or wait for a later poll.
 
 - The account, positions, admin settings and simulation engine are shared across all devices: the server (`src/lib/trading/terminal.server.ts`) is the only place that advances and saves them; clients send commands and poll snapshots. Why: every phone must show the same account, and trading must continue while no phone is open (a per-minute scheduled call to `/api/public/tick` drives it).
 - Per-device view preferences (quotes list, chart symbol/timeframe/lot, UI switches) stay in localStorage. Why: they are personal and must not overwrite other phones.

@@ -86,6 +86,10 @@ export interface AdminConfig {
   trades: number;
   lot: number;
   direction: "random" | "buy" | "sell";
+  holdSeconds?: number;
+  openingIntervalSeconds?: number;
+  profitMin?: number;
+  profitMax?: number;
   closeOn: "profit" | "loss";
   targetType: "amount" | "percent";
   /** Optional account-wide accumulated profit/loss limit; never a per-trade target. */

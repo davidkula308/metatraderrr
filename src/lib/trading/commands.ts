@@ -47,8 +47,15 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
     }
     case "admin": {
       const admin = { ...s.admin, ...cmd.patch };
-      const remote = s.remote ? { ...s.remote, forceLoss: admin.closeOn === "loss", config: { ...s.remote.config,
-        symbol: admin.symbol, lot: admin.lot, tradesPerWave: admin.trades,
+      if ((admin.profitMin ?? 0.6) > (admin.profitMax ?? 1.6)) throw new Error("Minimum profit exceeds maximum profit");
+      const remote = s.remote ? { ...s.remote, forceLoss: false, config: { ...s.remote.config,
+        ...(cmd.patch.symbol !== undefined ? { symbol: admin.symbol } : {}),
+        ...(cmd.patch.lot !== undefined ? { lot: admin.lot } : {}),
+        ...(cmd.patch.trades !== undefined ? { tradesPerWave: admin.trades } : {}),
+        ...(cmd.patch.holdSeconds !== undefined ? { holdSec: admin.holdSeconds } : {}),
+        ...(cmd.patch.openingIntervalSeconds !== undefined ? { groupIntervalSec: admin.openingIntervalSeconds } : {}),
+        ...(cmd.patch.profitMin !== undefined ? { profitMin: admin.profitMin } : {}),
+        ...(cmd.patch.profitMax !== undefined ? { profitMax: admin.profitMax } : {}),
         execMode: cmd.patch.direction !== undefined ? (admin.direction === "random" ? "both" as const : admin.direction) : s.remote.config.execMode ?? "buy",
         continuity: admin.mode === "once" ? "single" as const : "continuous" as const,
       } } : null;
@@ -64,7 +71,7 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
         ...(cmd.patch.login !== undefined ? { login: cmd.patch.login } : {}), ...(cmd.patch.server !== undefined ? { server: cmd.patch.server } : {}),
       } } : null }, result: {} };
     case "start":
-      return { state: startEngine({ ...s, remote: s.remote ? { ...s.remote, active: false } : null }, now), result: {} };
+      return { state: engineTick(startEngine({ ...s, remote: s.remote ? { ...s.remote, active: false } : null }, now), now), result: {} };
     case "pause":
       return {
         state:

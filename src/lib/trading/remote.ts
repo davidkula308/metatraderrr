@@ -28,8 +28,17 @@ export function closeAllInProfit(s: TerminalState, now: number): TerminalState {
 /** Map remote settings to the same saved account/admin record as the local controls. */
 export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now: number): TerminalState {
   const old = input.remote?.config ?? {};
-  if (patch.version !== undefined && old.version !== undefined && patch.version <= old.version) return input;
+  if (patch.version !== undefined && old.version !== undefined && patch.version <= old.version) {
+    // Running/stopping is a command, not a settings revision. HFT may reuse its saved version on Start.
+    if (patch.botRunning !== undefined && patch.botRunning !== old.botRunning) {
+      return applyRemoteConfig(input, { botRunning: patch.botRunning }, now);
+    }
+    return input;
+  }
   const config = { ...old, ...patch };
+  if ((config.profitMin ?? input.admin.profitMin ?? 0.6) > (config.profitMax ?? input.admin.profitMax ?? 1.6)) {
+    throw new Error("Minimum profit exceeds maximum profit");
+  }
   let s: TerminalState = { ...input, remote: {
     config, active: input.remote?.active ?? false, receivedAt: now,
     lastNonce: input.remote?.lastNonce ?? 0, tradeSequence: input.remote?.tradeSequence ?? 0, forceLoss: false,
@@ -45,7 +54,10 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
     ...(patch.lot !== undefined ? { lot: patch.lot } : {}),
     ...(patch.tradesPerWave !== undefined ? { trades: patch.tradesPerWave } : {}),
     ...(patch.execMode !== undefined ? { direction: patch.execMode === "buy" || patch.execMode === "sell" ? patch.execMode : "random" as const } : {}),
-    ...(patch.holdSec !== undefined ? { firstPhase: { value: patch.holdSec, unit: "seconds" as const } } : {}),
+    ...(patch.holdSec !== undefined ? { holdSeconds: patch.holdSec } : {}),
+    ...(patch.groupIntervalSec !== undefined ? { openingIntervalSeconds: patch.groupIntervalSec } : {}),
+    ...(patch.profitMin !== undefined ? { profitMin: patch.profitMin } : {}),
+    ...(patch.profitMax !== undefined ? { profitMax: patch.profitMax } : {}),
     ...(patch.cooldownSec !== undefined ? { batchDelay: { value: patch.cooldownSec, unit: "seconds" as const } } : {}),
     ...(patch.continuity !== undefined ? { mode: patch.continuity === "single" ? "once" as const : "auto" as const } : {}),
     ...(patch.outcome !== undefined ? { closeOn: "profit" as const } : {}),
@@ -74,15 +86,15 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
     s = { ...s, engine: { ...s.engine, status: "idle", batch: null, nextBatchAt: null }, remote: s.remote ? { ...s.remote, active: false } : null };
   } else if (patch.botRunning === true && (input.remote?.active !== true || ["idle", "finished", "stopping"].includes(input.engine.status))) {
     let startAt = now;
-    if (config.startTime) {
+    if (patch.startTime) {
       const tz = s.admin.startTz;
-      startAt = zonedToUtc(dateInZone(now, tz), config.startTime, tz);
-      if (startAt < now) startAt = zonedToUtc(dateInZone(now + 86_400_000, tz), config.startTime, tz);
+      startAt = zonedToUtc(dateInZone(now, tz), patch.startTime, tz);
+      if (startAt < now) startAt = zonedToUtc(dateInZone(now + 86_400_000, tz), patch.startTime, tz);
     }
     s = startEngine({ ...s, admin: { ...admin, startMode: "now" } }, now);
     s = { ...s, engine: { ...s.engine, startAt }, remote: s.remote ? { ...s.remote, active: true } : null };
   }
-  return log(s, "Remote settings saved", "Remote", now);
+  return remoteTick(log(s, "Remote settings saved", "Remote", now), now);
 }
 
 /** Independent marks let a mixed buy/sell wave have the requested per-trade outcomes. */
@@ -99,38 +111,38 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
   const stepped = scalpStep(s, now);
   s = stepped.state;
   s = applyAccountTarget(s);
-  const live = s.positions.some((p) => p.remoteSequence !== undefined);
-  const batch = s.engine.batch;
-  if (batch && batch.toOpen > 0) {
+  const execution = s.engine.config;
+  let batch = s.engine.batch;
+  if (!batch) {
+    if (s.positions.some((p) => p.remoteSequence !== undefined)) return s;
+    if (s.engine.status === "stopping" || (execution.mode === "once" && s.engine.batchesDone >= 1)) {
+      return { ...s, engine: { ...s.engine, status: "finished", nextBatchAt: null }, remote: { ...remote, active: false } };
+    }
+    if (now < (s.engine.nextBatchAt ?? now) || !s.display[execution.symbol]) return s;
+    batch = {
+      id: s.engine.batchesDone + 1, symbol: execution.symbol, side: "buy", toOpen: Math.max(1, Math.min(100, Math.round(execution.trades))),
+      tickets: [], openedAt: now, firstEndsAt: now, phase: "opening", F: 0, target: 0, depth: 0, nextOpenAt: now,
+    };
+  }
+  if (batch.toOpen > 0) {
     let sequence = s.remote?.tradeSequence ?? 0;
     let at = batch.nextOpenAt ?? now;
     let left = batch.toOpen;
     const tickets = [...batch.tickets];
     while (left > 0 && at <= now) {
       const mode = cfg.execMode ?? "buy";
-      const side = mode === "sell" ? "sell" : mode === "buy" ? "buy" : mode === "candle" ? ((s.display[s.admin.symbol]?.dir ?? 1) < 0 ? "sell" : "buy") : sequence % 2 === 0 ? "buy" : "sell";
-      const win = !remote.forceLoss && (cfg.outcome !== "winlose" || sequence % 5 !== 4);
-      const res = scalpOpen(s, s.admin.symbol, side, s.admin.lot, at, Math.random, win, {
+      const side = mode === "sell" ? "sell" : mode === "buy" ? "buy" : mode === "candle" ? ((s.display[execution.symbol]?.dir ?? 1) < 0 ? "sell" : "buy") : sequence % 2 === 0 ? "buy" : "sell";
+      const res = scalpOpen(s, execution.symbol, side, execution.lot, at, Math.random, true, {
         remoteSequence: sequence, swap: cfg.swap ?? 0, commission: cfg.commission ?? 0,
       });
       s = res.state;
       if (res.ticket !== null) { sequence++; tickets.push(res.ticket); }
       left--;
-      at += openGap();
+      at += openGap(Math.random, Math.max(1, Math.min(100, Math.round(execution.trades))) - left, execution.openingIntervalSeconds ?? 3);
     }
     return { ...s, engine: { ...s.engine, batch: { ...batch, toOpen: left, tickets, nextOpenAt: at } }, remote: s.remote ? { ...s.remote, tradeSequence: sequence } : s.remote };
   }
-  if (live) return s;
-  if (batch) {
-    return { ...s, engine: { ...s.engine, batch: null, batchesDone: s.engine.batchesDone + 1,
-      nextBatchAt: now + s.admin.batchDelay.value * (s.admin.batchDelay.unit === "hours" ? 3600 : s.admin.batchDelay.unit === "minutes" ? 60 : 1) * 1000 } };
-  }
-  if (s.engine.status === "stopping" || (s.admin.mode === "once" && s.engine.batchesDone >= 1)) {
-    return { ...s, engine: { ...s.engine, status: "finished", nextBatchAt: null }, remote: { ...remote, active: false } };
-  }
-  if (now < (s.engine.nextBatchAt ?? now) || !s.display[s.admin.symbol]) return s;
-  return { ...s, engine: { ...s.engine, batch: {
-    id: s.engine.batchesDone + 1, symbol: s.admin.symbol, side: "buy", toOpen: Math.max(1, Math.min(100, Math.round(s.admin.trades))),
-    tickets: [], openedAt: now, firstEndsAt: now, phase: "opening", F: 0, target: 0, depth: 0, nextOpenAt: now,
-  } } };
+  if (s.positions.some((p) => batch.tickets.includes(p.ticket))) return s;
+  return { ...s, engine: { ...s.engine, batch: null, batchesDone: s.engine.batchesDone + 1,
+    nextBatchAt: now + execution.batchDelay.value * (execution.batchDelay.unit === "hours" ? 3600 : execution.batchDelay.unit === "minutes" ? 60 : 1) * 1000 } };
 }

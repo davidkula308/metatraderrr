@@ -437,6 +437,20 @@ function AdminPanel() {
         </Section>
 
         <Section title="Close rules">
+          <Field label="Trade hold time (seconds)">
+            <NumInput value={a.holdSeconds ?? 20} min={0} onChange={(v) => patchAdmin({ holdSeconds: v })} />
+          </Field>
+          <Field label="Interval between pairs of trades (seconds)">
+            <NumInput value={a.openingIntervalSeconds ?? 3} step={0.1} min={0.2} onChange={(v) => patchAdmin({ openingIntervalSeconds: v })} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Minimum profit / 0.01 lot (USD)">
+              <NumInput value={a.profitMin ?? 0.6} step={0.01} min={0.01} onChange={(v) => patchAdmin({ profitMin: v, profitMax: Math.max(v, a.profitMax ?? 1.6) })} />
+            </Field>
+            <Field label="Maximum profit / 0.01 lot (USD)">
+              <NumInput value={a.profitMax ?? 1.6} step={0.01} min={a.profitMin ?? 0.6} onChange={(v) => patchAdmin({ profitMax: v })} />
+            </Field>
+          </div>
           <Field label="Close on">
             <Segmented
               value={a.closeOn}

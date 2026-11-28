@@ -114,7 +114,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     if (e.startAt !== null && now < e.startAt) return s;
     const endAt = cfg.runFor === "duration" ? now + unitMs(cfg.runDuration.value, cfg.runDuration.unit) : null;
     s = { ...s, engine: { ...e, status: "running", endAt, nextBatchAt: now } };
-    return log(s, "Simulation started", "Admin", now);
+    s = log(s, "Simulation started", "Admin", now);
   }
 
   // Each trade briefly dips, stays visibly profitable, then settles independently.
@@ -153,10 +153,10 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   let at = nb.nextOpenAt ?? now;
   while (nb.toOpen > 0 && at <= now) {
     const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : nb.side;
-    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, cfg.closeOn !== "loss");
+    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, true);
     s = res.state;
     nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };
-    at += openGap(rnd);
+    at += openGap(rnd, Math.max(1, Math.min(100, Math.round(cfg.trades))) - nb.toOpen, cfg.openingIntervalSeconds ?? 3);
   }
   nb = { ...nb, nextOpenAt: at };
   s = { ...s, engine: { ...s.engine, batch: nb } };
