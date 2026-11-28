@@ -1,4 +1,4 @@
-export const LICENSE_APPS = ['simulator', 'remote', 'broker', 'binance'] as const;
+export const LICENSE_APPS = ['simulator', 'remote', 'broker'] as const;
 export type LicenseApp = typeof LICENSE_APPS[number];
 export function expiryFor(days: number | null, activated: boolean, now: number): string | null {
   return days === null || !activated ? null : new Date(now + days * 86_400_000).toISOString();

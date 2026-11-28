@@ -165,12 +165,12 @@ export function microMove(symbol: string, now: number, range: number, price: num
   let seed = 0;
   for (const c of symbol) seed = (seed * 31 + c.charCodeAt(0)) % 1000;
   const r = range > 0 ? range : price * 0.004;
-  const amp = Math.max(r * 0.008, Math.pow(10, -digits) * 4);
+  const amp = Math.max(r * 0.004, Math.pow(10, -digits) * 4);
   const t = now / 1000;
   const w =
-    Math.sin(t * 3.4 + seed) * 0.45 +
-    Math.sin(t * 1.26 + seed * 1.3) * 0.35 +
-    Math.sin(t * 7.8 + seed * 0.7) * 0.2;
+    Math.sin(t * 1.7 + seed) * 0.45 +
+    Math.sin(t * 0.63 + seed * 1.3) * 0.35 +
+    Math.sin(t * 3.9 + seed * 0.7) * 0.2;
   return w * amp;
 }
 

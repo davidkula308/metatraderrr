@@ -5,9 +5,9 @@ import type { Side } from "./calc";
 import type { Position, TerminalState } from "./types";
 
 /** Simulated trades stay open briefly, but long enough to appear on a live screen. */
-export const MAX_LIFE_MS = 3000;
-export const MIN_LIFE_MS = 2000;
-export const LOSS_PHASE_MS = 120;
+export const MAX_LIFE_MS = 4200;
+export const MIN_LIFE_MS = 2400;
+export const LOSS_PHASE_MS = 250;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -18,7 +18,7 @@ export function scalpTarget(lot: number, rnd: () => number = Math.random): numbe
 
 /** Small stagger lets early trades close while later ones are still opening. */
 export function openGap(rnd: () => number = Math.random): number {
-  return 100 + Math.floor(rnd() * 181);
+  return 180 + Math.floor(rnd() * 271);
 }
 
 function priceFor(s: TerminalState, p: Position, profit: number, digits?: number): number {

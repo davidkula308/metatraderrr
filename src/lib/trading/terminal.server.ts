@@ -16,21 +16,17 @@ import {
   type SharedState,
 } from "./commands";
 import { initialState } from "./ops";
-import { OWNER_ACCOUNT_ID, freshAccountState } from "./account-scope";
 import { applyRemoteConfig } from "./remote";
 import { publicRemote, type RemoteConfig } from "./remote-config";
 import { fundingFromDeals, liveAccountTotals } from "./funding";
 import type { Deal, TerminalState } from "./types";
-import { tenantBinding } from '@/lib/tenant.server';
 
 /** Backfill funding metadata from all balance records, never a truncated history snapshot. */
-export async function ensureAccountFunding(s: TerminalState, accountId: string): Promise<TerminalState> {
+export async function ensureAccountFunding(s: TerminalState): Promise<TerminalState> {
   if (s.account.deposit !== undefined && s.account.withdrawal !== undefined) return s;
   const deals: Pick<Deal, "type" | "profit">[] = [];
   for (let offset = 0; ; offset += 1000) {
-    let query = accountId === OWNER_ACCOUNT_ID ? supabaseAdmin.from("terminal_log").select("data")
-      : supabaseAdmin.from("account_logs").select("data").eq("account_id", accountId);
-    const { data, error } = await query
+    const { data, error } = await supabaseAdmin.from("terminal_log").select("data")
       .eq("kind", "deal").eq("data->>type", "balance").order("id").range(offset, offset + 999);
     if (error) throw new Error("Could not load account funding");
     deals.push(...(data ?? []).map((row) => row.data as unknown as Deal));
@@ -41,9 +37,6 @@ export async function ensureAccountFunding(s: TerminalState, accountId: string):
 }
 
 export interface TerminalSnapshot {
-  customerId?: string;
-  accountId?: string;
-  tenantId?: string;
   shared: SharedState;
   logs: LogEntry[];
   /** True when `logs` is the complete recent history (first load or after a reset). */
@@ -52,19 +45,15 @@ export interface TerminalSnapshot {
   result: CommandResult | null;
 }
 
-export async function loadAccount(accountId: string): Promise<{ state: Partial<SharedState>; version: number } | null> {
-  const query = accountId === OWNER_ACCOUNT_ID
-    ? supabaseAdmin.from("terminal").select("state, version").eq("id", 1)
-    : supabaseAdmin.from("trading_accounts").select("state, version").eq("id", accountId);
-  const { data, error } = await query.maybeSingle();
+async function load(): Promise<{ state: Partial<SharedState>; version: number } | null> {
+  const { data, error } = await supabaseAdmin.from("terminal").select("state, version").eq("id", 1).maybeSingle();
   if (error) throw new Error(`Could not load terminal: ${error.message}`);
   if (!data) return null;
   return { state: data.state as unknown as Partial<SharedState>, version: data.version };
 }
 
-async function commit(accountId: string, expected: number, shared: SharedState, logs: unknown[], reset: boolean): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.rpc("account_terminal_commit", {
-    p_account: accountId,
+async function commit(expected: number, shared: SharedState, logs: unknown[], reset: boolean): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc("terminal_commit", {
     p_expected: expected,
     p_state: shared as unknown as Json,
     p_logs: logs as unknown as Json,
@@ -74,11 +63,10 @@ async function commit(accountId: string, expected: number, shared: SharedState, 
   return typeof data === "number" && data > 0;
 }
 
-async function readLogs(accountId: string, since: number): Promise<LogEntry[]> {
-  const query = accountId === OWNER_ACCOUNT_ID
-    ? supabaseAdmin.from("terminal_log").select("id, kind, data")
-    : supabaseAdmin.from("account_logs").select("id, kind, data").eq("account_id", accountId);
-  const { data, error } = await query
+async function readLogs(since: number): Promise<LogEntry[]> {
+  const { data, error } = await supabaseAdmin
+    .from("terminal_log")
+    .select("id, kind, data")
     .gt("id", since)
     .order("id", { ascending: false })
     .limit(since > 0 ? 1000 : 4000);
@@ -90,23 +78,17 @@ async function readLogs(accountId: string, since: number): Promise<LogEntry[]> {
  * Bring the shared terminal up to date (live prices + simulation), optionally run one command,
  * save it, and return what the phone needs to show.
  */
-export async function runCycle(opts: { accountId: string; cmd?: Command; remoteConfig?: RemoteConfig; since?: number; epoch?: number; noLogs?: boolean }): Promise<TerminalSnapshot> {
-  const { accountId } = opts;
-  const binding = accountId === OWNER_ACCOUNT_ID
-    ? await tenantBinding(accountId).catch((error: unknown) => {
-      if (error instanceof Error && error.message === 'owner_reviewed_mapping_required') return null;
-      throw error;
-    }) : await tenantBinding(accountId);
+export async function runCycle(opts: { cmd?: Command; remoteConfig?: RemoteConfig; since?: number; epoch?: number; noLogs?: boolean }): Promise<TerminalSnapshot> {
   const quotes = await fetchQuotes();
   let result: CommandResult | null = null;
   let shared: SharedState | null = null;
 
   for (let attempt = 0; attempt < 5; attempt++) {
     const now = Date.now();
-    const row = await loadAccount(accountId);
-    let s = row ? fromShared(row.state, now) : (accountId === OWNER_ACCOUNT_ID ? { ...initialState(now), hydrated: true } : freshAccountState(accountId, now));
+    const row = await load();
+    let s = row ? fromShared(row.state, now) : { ...initialState(now), hydrated: true };
     if (row && (row.state.account?.deposit === undefined || row.state.account.withdrawal === undefined)) {
-      s = await ensureAccountFunding(s, accountId);
+      s = await ensureAccountFunding(s);
     }
     const startEpoch = row ? s.epoch : 0;
     s = withRealQuotes(s, quotes, now);
@@ -119,18 +101,18 @@ export async function runCycle(opts: { accountId: string; cmd?: Command; remoteC
     }
     const logs = collectLogs(s);
     const next = toShared(s);
-    const ok = await commit(accountId, row?.version ?? 0, next, logs, s.epoch !== startEpoch && startEpoch !== 0);
+    const ok = await commit(row?.version ?? 0, next, logs, s.epoch !== startEpoch && startEpoch !== 0);
     if (ok) {
       shared = next;
       break;
     }
     // Another phone saved first. A plain refresh can just show that; a command must retry.
     if (!opts.cmd && !opts.remoteConfig && row) {
-      const fresh = await loadAccount(accountId);
+      const fresh = await load();
       if (fresh) {
         let state = fromShared(fresh.state, now);
         if (fresh.state.account?.deposit === undefined || fresh.state.account.withdrawal === undefined) {
-          state = await ensureAccountFunding(state, accountId);
+          state = await ensureAccountFunding(state);
         }
         shared = toShared(state);
         break;
@@ -140,15 +122,15 @@ export async function runCycle(opts: { accountId: string; cmd?: Command; remoteC
   if (!shared) throw new Error("The terminal is busy, try again");
 
   const full = !opts.since || opts.epoch !== shared.epoch;
-  const logs = opts.noLogs ? [] : await readLogs(accountId, full ? 0 : (opts.since ?? 0));
+  const logs = opts.noLogs ? [] : await readLogs(full ? 0 : (opts.since ?? 0));
   const totals = liveAccountTotals(shared);
   const remote = publicRemote(shared.remote);
-  return { accountId, customerId: await (await import('@/lib/licensing/customer.server')).customerForAccount(accountId), ...(binding ? { tenantId: binding.tenant_id } : {}), shared: { ...shared, remote: remote ? { ...remote, config: {
+  return { shared: { ...shared, remote: remote ? { ...remote, config: {
     ...remote.config, historyDeposit: totals.deposit, charge: totals.withdrawal, balance: totals.balance,
   } } : null }, logs, full, serverTime: Date.now(), result };
 }
 
-export async function loadPositionTickets(accountId: string): Promise<number[]> {
-  const row = await loadAccount(accountId);
+export async function loadPositionTickets(): Promise<number[]> {
+  const row = await load();
   return (row?.state.positions ?? []).map((p) => p.ticket);
 }

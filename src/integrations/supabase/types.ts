@@ -14,114 +14,8 @@ export type Database = {
   }
   public: {
     Tables: {
-      account_connections: {
-        Row: {
-          account_id: string
-          created_at: string
-          license_version: number
-          proof_app: string
-          scope: string
-          token_hash: string
-        }
-        Insert: {
-          account_id: string
-          created_at?: string
-          license_version: number
-          proof_app: string
-          scope: string
-          token_hash: string
-        }
-        Update: {
-          account_id?: string
-          created_at?: string
-          license_version?: number
-          proof_app?: string
-          scope?: string
-          token_hash?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "account_connections_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "app_licenses"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      account_logs: {
-        Row: {
-          account_id: string
-          created_at: string
-          data: Json
-          id: number
-          kind: string
-        }
-        Insert: {
-          account_id: string
-          created_at?: string
-          data: Json
-          id?: number
-          kind: string
-        }
-        Update: {
-          account_id?: string
-          created_at?: string
-          data?: Json
-          id?: number
-          kind?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "account_logs_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "trading_accounts"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      account_pairings: {
-        Row: {
-          account_id: string
-          code_hash: string
-          consumed_at: string | null
-          created_at: string
-          expires_at: string
-          license_version: number
-          target: string
-        }
-        Insert: {
-          account_id: string
-          code_hash: string
-          consumed_at?: string | null
-          created_at?: string
-          expires_at: string
-          license_version: number
-          target: string
-        }
-        Update: {
-          account_id?: string
-          code_hash?: string
-          consumed_at?: string | null
-          created_at?: string
-          expires_at?: string
-          license_version?: number
-          target?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "account_pairings_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "app_licenses"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       app_licenses: {
         Row: {
-          account_access_version: number
           activated_at: string | null
           apps: string[]
           created_at: string
@@ -137,7 +31,6 @@ export type Database = {
           status: string
         }
         Insert: {
-          account_access_version?: number
           activated_at?: string | null
           apps?: string[]
           created_at?: string
@@ -153,7 +46,6 @@ export type Database = {
           status?: string
         }
         Update: {
-          account_access_version?: number
           activated_at?: string | null
           apps?: string[]
           created_at?: string
@@ -172,7 +64,6 @@ export type Database = {
       }
       crypto_transfers: {
         Row: {
-          account_id: string
           asset: string
           created_at: string
           credit_usdt: number
@@ -186,12 +77,10 @@ export type Database = {
           next_attempt_at: string
           source_account: string
           status: string
-          tenant_id: string | null
           transfer_id: string
           wallet_id: string
         }
         Insert: {
-          account_id?: string
           asset?: string
           created_at?: string
           credit_usdt: number
@@ -205,12 +94,10 @@ export type Database = {
           next_attempt_at?: string
           source_account: string
           status?: string
-          tenant_id?: string | null
           transfer_id: string
           wallet_id: string
         }
         Update: {
-          account_id?: string
           asset?: string
           created_at?: string
           credit_usdt?: number
@@ -224,56 +111,8 @@ export type Database = {
           next_attempt_at?: string
           source_account?: string
           status?: string
-          tenant_id?: string | null
           transfer_id?: string
           wallet_id?: string
-        }
-        Relationships: []
-      }
-      customer_app_devices: {
-        Row: {
-          account_id: string
-          activated_at: string
-          app: string
-          device_id: string
-          device_key: Json
-        }
-        Insert: {
-          account_id: string
-          activated_at?: string
-          app: string
-          device_id: string
-          device_key: Json
-        }
-        Update: {
-          account_id?: string
-          activated_at?: string
-          app?: string
-          device_id?: string
-          device_key?: Json
-        }
-        Relationships: [
-          {
-            foreignKeyName: "customer_app_devices_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "app_licenses"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      customer_labels: {
-        Row: {
-          account_id: string
-          customer_id: string
-        }
-        Insert: {
-          account_id: string
-          customer_id: string
-        }
-        Update: {
-          account_id?: string
-          customer_id?: string
         }
         Relationships: []
       }
@@ -340,39 +179,6 @@ export type Database = {
         }
         Relationships: []
       }
-      tenant_bindings: {
-        Row: {
-          account_id: string
-          central_license_id: string
-          installation_id: string
-          local_device_id: string | null
-          review_source: string
-          reviewed_at: string
-          subject_id: string
-          tenant_id: string
-        }
-        Insert: {
-          account_id: string
-          central_license_id: string
-          installation_id: string
-          local_device_id?: string | null
-          review_source: string
-          reviewed_at?: string
-          subject_id: string
-          tenant_id: string
-        }
-        Update: {
-          account_id?: string
-          central_license_id?: string
-          installation_id?: string
-          local_device_id?: string | null
-          review_source?: string
-          reviewed_at?: string
-          subject_id?: string
-          tenant_id?: string
-        }
-        Relationships: []
-      }
       terminal: {
         Row: {
           id: number
@@ -415,71 +221,11 @@ export type Database = {
         }
         Relationships: []
       }
-      trading_accounts: {
-        Row: {
-          id: string
-          license_id: string | null
-          state: Json
-          updated_at: string
-          version: number
-        }
-        Insert: {
-          id: string
-          license_id?: string | null
-          state: Json
-          updated_at?: string
-          version?: number
-        }
-        Update: {
-          id?: string
-          license_id?: string | null
-          state?: Json
-          updated_at?: string
-          version?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "trading_accounts_license_id_fkey"
-            columns: ["license_id"]
-            isOneToOne: true
-            referencedRelation: "app_licenses"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      account_clear_history: {
-        Args: { p_account: string; p_balance?: boolean; p_from: number }
-        Returns: number
-      }
-      account_crypto_debit: {
-        Args: {
-          p_account: string
-          p_expected: number
-          p_logs: Json
-          p_state: Json
-          p_transfer: Json
-        }
-        Returns: string
-      }
-      account_pairing_claim: {
-        Args: { p_hash: string; p_target: string }
-        Returns: Json
-      }
-      account_terminal_commit: {
-        Args: {
-          p_account: string
-          p_expected: number
-          p_logs: Json
-          p_reset: boolean
-          p_state: Json
-        }
-        Returns: number
-      }
       crypto_transfer_debit: {
         Args: {
           p_expected: number
@@ -489,16 +235,6 @@ export type Database = {
         }
         Returns: string
       }
-      customer_license_bind: {
-        Args: {
-          p_app: string
-          p_customer: string
-          p_device: string
-          p_hash: string
-          p_key: Json
-        }
-        Returns: Json
-      }
       license_bind: {
         Args: { p_app: string; p_device: string; p_hash: string; p_key: Json }
         Returns: Json
@@ -506,15 +242,6 @@ export type Database = {
       license_consume_nonce: { Args: { p_nonce: string }; Returns: boolean }
       license_rate_allow: {
         Args: { p_bucket: string; p_limit: number }
-        Returns: boolean
-      }
-      tenant_review_mapping: {
-        Args: {
-          p_account: string
-          p_installation: string
-          p_subject: string
-          p_tenant: string
-        }
         Returns: boolean
       }
       terminal_clear_balance_records: { Args: never; Returns: number }

@@ -1,4 +1,3 @@
-import { CUSTOMER_STORAGE } from './customer';
 import { proofMessage, sha, signature64 } from './crypto';
 export const LICENSE_STORAGE = 'mt5:license:v1';
 interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string }
@@ -43,7 +42,7 @@ export async function licenseHeaders(): Promise<Record<string, string>> {
   const id = localStorage.getItem(LICENSE_STORAGE);
   if (!id) return {};
   const proof = await deviceProof(id);
-  return { 'x-app-license': JSON.stringify(proof), 'x-customer-id': localStorage.getItem(CUSTOMER_STORAGE) ?? '' };
+  return { 'x-app-license': JSON.stringify(proof) };
 }
 export async function licensingRequest<T>(data: unknown): Promise<T> {
   const response = await fetch('/api/public/licensing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
@@ -53,5 +52,5 @@ export async function licensingRequest<T>(data: unknown): Promise<T> {
 }
 export async function checkAccess() {
   const id = localStorage.getItem(LICENSE_STORAGE);
-  return licensingRequest<{ allowed: boolean; manager?: boolean; customerId?: string; usedApps?: string[]; error?: string }>({ action: 'check', ...(localStorage.getItem(CUSTOMER_STORAGE) ? { customerId: localStorage.getItem(CUSTOMER_STORAGE) } : {}), ...(id ? { proof: await deviceProof(id) } : {}) });
+  return licensingRequest<{ allowed: boolean; manager?: boolean; error?: string }>({ action: 'check', ...(id ? { proof: await deviceProof(id) } : {}) });
 }
