@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { cryptoDestinationSchema } from "@/lib/crypto/transfers";
+import { cryptoDestinationSchema, cryptoRequestIdSchema } from "@/lib/crypto/transfers";
 import { closePrice, positionProfit, round2, summarize } from "./calc";
 import type { TerminalSnapshot } from "./terminal.server";
 import { liveAccountTotals } from "./funding";
@@ -29,7 +29,7 @@ export const brokerActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("deposit"), amount: z.number().positive().max(1e9).multipleOf(0.01), requestId: z.string().uuid() }),
   z.object({
     action: z.literal("withdraw"), amount: z.number().positive().max(1e9),
-    requestId: z.string().uuid().optional(), destination: cryptoDestinationSchema.optional(),
+    requestId: cryptoRequestIdSchema.optional(), destination: cryptoDestinationSchema.optional(),
   }),
 ]);
 

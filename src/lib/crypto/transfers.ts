@@ -3,6 +3,9 @@ import { applyCommand, toShared } from "@/lib/trading/commands";
 import type { TerminalState } from "@/lib/trading/types";
 import { round2, summarize } from "@/lib/trading/calc";
 
+// Shared with Exness/Binance: retain the exact intent ID, including underscores.
+export const cryptoRequestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
+
 export const cryptoDestinationSchema = z.object({
   type: z.literal("crypto"),
   asset: z.string().max(20),
@@ -86,12 +89,12 @@ export async function deliver(t: Transfer, store: TransferStore, client: Binance
   let res: SendResult;
   try { res = await client.sendReceipt(receiptBody(t)); } catch (e) { res = { status: 0, error: e instanceof Error ? e.message : "network error" }; }
   const body = "body" in res ? (res.body as { ok?: unknown; status?: unknown } | null) : null;
-  if ((res.status === 200 && body?.ok === true) || res.status === 409) {
+  if (res.status === 200 && body?.ok === true && body.status === "credited") {
     await store.updateDelivery(t.transferId, { delivery: "delivered", attempts, lastError: null, nextAttemptAt: null, deliveredAt: new Date(now).toISOString() });
     return "delivered";
   }
   const error = "error" in res ? res.error : `HTTP ${res.status}`;
-  const permanent = (res.status >= 400 && res.status < 500) || now - Date.parse(t.createdAt) >= MAX_DELIVERY_WINDOW_MS;
+  const permanent = (res.status >= 400 && res.status < 500 && res.status !== 409) || now - Date.parse(t.createdAt) >= MAX_DELIVERY_WINDOW_MS;
   if (permanent) {
     console.error(`[crypto-transfer] ${t.transferId} delivery failed permanently: ${error}`);
     await store.updateDelivery(t.transferId, { delivery: "failed_permanent", attempts, lastError: error, nextAttemptAt: null, deliveredAt: null });
@@ -113,16 +116,21 @@ export async function withdrawCrypto(
   input: { amount: number; requestId: string; destination: z.infer<typeof cryptoDestinationSchema> },
   store: TransferStore, client: BinanceeClient, now: number,
 ): Promise<Reply> {
-  const existing = await store.find(input.requestId);
-  if (existing) return { status: 200, body: { ok: true, transfer: publicTransfer(existing) } };
+  if (!cryptoRequestIdSchema.safeParse(input.requestId).success) return { status: 400, body: { ok: false, error: "invalid_request_id" } };
   if (input.destination.asset !== "USDT" || input.destination.network !== "TRC20") return { status: 422, body: { ok: false, error: "unsupported_asset_or_network" } };
   const amount = round2(input.amount);
+  const existing = await store.find(input.requestId);
+  const existingReply = (transfer: Transfer): Reply => {
+    if (transfer.debitUsd !== amount || transfer.address !== input.destination.address) return { status: 409, body: { ok: false, error: "request_id_conflict" } };
+    return { status: 200, body: { ok: true, transfer: publicTransfer(transfer) } };
+  };
+  if (existing) return existingReply(existing);
   const resolved = await client.resolve(input.destination.address);
   if (resolved.kind === "rejected") return { status: 422, body: { ok: false, error: "unknown_address" } };
   if (resolved.kind === "unavailable") return { status: 503, body: { ok: false, error: "binancee_unavailable" } };
   const r = await store.debit({ transferId: input.requestId, amount, address: input.destination.address, walletId: resolved.walletId, createdAt: new Date(now).toISOString() });
   if (r.kind === "insufficient") return { status: 422, body: { ok: false, error: "insufficient_funds" } };
-  if (r.kind === "exists") return { status: 200, body: { ok: true, transfer: publicTransfer(r.transfer) } };
+  if (r.kind === "exists") return existingReply(r.transfer);
   const delivery = await deliver(r.transfer, store, client, now);
   return { status: 200, body: { ok: true, transfer: publicTransfer({ ...r.transfer, delivery }) } };
 }
