@@ -11,9 +11,17 @@ export const Route = createFileRoute("/api/public/broker")({
       const ok = (await brokerAuthorized(request, process.env["BROKER_KEY"])) || (await brokerAuthorized(request, process.env["BINANCEE_SIMULATOR_READ_KEY"]));
       if (!ok) return Response.json({ ok: false }, { status: 401, headers: brokerCors });
       try {
+        if (request.headers.has("x-account-token")) {
+          const { cryptoAccountFor } = await import("@/lib/crypto/access.server");
+          const { readCryptoAccount } = await import("@/lib/crypto/transfers.server");
+          const account = await cryptoAccountFor(request, ["broker-read", "broker-write"]);
+          return Response.json({ ok: true, ...brokerView(await readCryptoAccount(account)) }, { headers: brokerCors });
+        }
         const { runCycle } = await import("@/lib/trading/terminal.server");
         return Response.json({ ok: true, ...brokerView(await runCycle({ noLogs: true })) }, { headers: brokerCors });
-      } catch {
+      } catch (error) {
+        const { CryptoAccessError } = await import("@/lib/crypto/access");
+        if (error instanceof CryptoAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: brokerCors });
         return Response.json({ ok: false, error: "Busy, retry" }, { status: 503, headers: brokerCors });
       }
     },
@@ -30,8 +38,10 @@ export const Route = createFileRoute("/api/public/broker")({
         if (a.action === "withdraw" && (a.requestId || a.destination)) {
           if (!a.requestId || !a.destination) return Response.json({ ok: false, error: "requestId and destination are required" }, { status: 400, headers: brokerCors });
           const { withdrawCrypto } = await import("@/lib/crypto/transfers");
-          const { dbTransferStore, binanceeClient } = await import("@/lib/crypto/transfers.server");
-          const r = await withdrawCrypto({ amount: a.amount, requestId: a.requestId, destination: a.destination }, dbTransferStore, binanceeClient(), Date.now());
+          const { cryptoAccountFor } = await import("@/lib/crypto/access.server");
+          const { accountTransferStore, binanceeClient } = await import("@/lib/crypto/transfers.server");
+          const account = await cryptoAccountFor(request);
+          const r = await withdrawCrypto({ amount: a.amount, requestId: a.requestId, destination: a.destination }, accountTransferStore(account), binanceeClient(account), Date.now());
           return Response.json(r.body, { status: r.status, headers: brokerCors });
         }
         const cmd = a.action === "deposit" ? { t: "brokerDeposit" as const, amount: a.amount, requestId: a.requestId }
@@ -39,6 +49,8 @@ export const Route = createFileRoute("/api/public/broker")({
           : { t: "close" as const, tickets: a.action === "close" ? a.tickets : await loadPositionTickets() };
         return Response.json({ ok: true, ...brokerView(await runCycle({ cmd, noLogs: true })) }, { headers: brokerCors });
       } catch (error) {
+        const { CryptoAccessError } = await import("@/lib/crypto/access");
+        if (error instanceof CryptoAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: brokerCors });
         if (error instanceof Error && error.message === "deposit_request_conflict") {
           return Response.json({ ok: false, error: "deposit_request_conflict" }, { status: 409, headers: brokerCors });
         }

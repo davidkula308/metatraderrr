@@ -34,6 +34,7 @@ function memStore(start: TerminalState) {
 function client(opts: { up?: () => boolean } = {}): BinanceeClient & { receipts: number } {
   const c = {
     receipts: 0,
+    async authorize() { return { ok: true as const }; },
     async resolve(address: string) { return address === "TKnownWalletAddress123" ? { kind: "ok" as const, walletId: "w1" } : { kind: "rejected" as const }; },
     async sendReceipt() {
       if (opts.up && !opts.up()) return { status: 503, body: null };
@@ -44,6 +45,49 @@ function client(opts: { up?: () => boolean } = {}): BinanceeClient & { receipts:
 }
 
 describe("crypto transfers", () => {
+  it("does not debit an unauthorized customer", async () => {
+    const m = memStore(fresh()); const before = m.balance(); const c = client();
+    c.authorize = async () => ({ ok: false, status: 403, error: "customer_mismatch" });
+    const r = await withdrawCrypto({ amount: 100, requestId: id, destination: dest() }, m.store, c, now);
+    expect(r.status).toBe(403);
+    expect(m.balance()).toBe(before);
+    expect(m.debits()).toBe(0);
+    expect(c.receipts).toBe(0);
+  });
+  it("a fractional-cent amount never debits", async () => {
+    const m = memStore(fresh());
+    const r = await withdrawCrypto({ amount: 26.555, requestId: id, destination: dest() }, m.store, client(), now);
+    expect(r.body["error"]).toBe("invalid_amount_precision");
+    expect(m.debits()).toBe(0);
+  });
+  it("a simultaneous double click commits exactly one debit", async () => {
+    const m = memStore(fresh()); const before = m.balance(); const c = client();
+    const replies = await Promise.all([1, 2].map(() => withdrawCrypto({ amount: 100, requestId: id, destination: dest() }, m.store, c, now)));
+    expect(replies.map((r) => r.status)).toEqual([200, 200]);
+    expect(m.debits()).toBe(1);
+    expect(m.balance()).toBeCloseTo(before - 100, 6);
+  });
+  it("receipt persistence outage leaves a committed debit pending instead of reporting a failed debit", async () => {
+    const m = memStore(fresh());
+    const update = m.store.updateDelivery;
+    m.store.updateDelivery = async () => { throw new Error("storage unavailable"); };
+    const r = await withdrawCrypto({ amount: 100, requestId: id, destination: dest() }, m.store, client(), now);
+    expect(r.status).toBe(200);
+    expect(r.body["transfer"]).toMatchObject({ delivery: "pending" });
+    m.store.updateDelivery = update;
+    await deliverDue(m.store, client(), now + 10_000);
+    expect(m.rows.get(id)?.delivery).toBe("delivered");
+    expect(m.debits()).toBe(1);
+  });
+  it("Binance parameter conflicts stop receipt retries without reversing the debit", async () => {
+    const m = memStore(fresh()); const c = client();
+    c.sendReceipt = async () => ({ status: 409, body: { ok: false, error: "verification_mismatch" } });
+    const r = await withdrawCrypto({ amount: 100, requestId: id, destination: dest() }, m.store, c, now);
+    expect(r.body["transfer"]).toMatchObject({ delivery: "failed_permanent", status: "debited" });
+    await deliverDue(m.store, client(), now + 10_000);
+    expect(m.rows.get(id)?.delivery).toBe("failed_permanent");
+    expect(m.debits()).toBe(1);
+  });
   it("accepts the unchanged Exness intent ID in broker actions and verification", async () => {
     const requestId = "withdrawal_1ec95743f6564e0bafc1af1a33e6a00b";
     const action = { action: "withdraw", amount: 26.55, requestId, destination: dest() };

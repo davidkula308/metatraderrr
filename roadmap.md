@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Repair remaining MT5 crypto approval/customer verification and account-scoped atomic debit/outbox; keep historical transfers untouched, test retries and publish MT5.
+- [ ] Publish Exness and verify a new licensed-customer transfer across apps — requires changes and authorized customer access in Exness/Binance.
 - [x] Investigate Binance withdrawal `withdrawal_1ec95743f6564e0bafc1af1a33e6a00b`: no MT5 transfer under that ID or amount 26.55; broker UUID-only validation and verification path rejected Exness underscore IDs. All 14 existing transfers are delivered; no live debits, credits or settled records were changed.
 - [x] Align crypto request/lookup IDs with Exness/Binance, reject changed replay parameters with 409, and require 200 status credited before delivered (16 crypto/deposit tests pass; build OK; plain withdraw preserved).
 - [ ] Repair Exness withdrawal handling in its owning project: parse MT5's nested transfer reply rather than requiring an account snapshot, save transferId/delivery, refresh account separately, retain pending work on timeout, and remove the top waiting popup. Exness/Binance checkouts here are read-only; apply the uploaded repair prompt there and publish MT5's compatibility fixes.

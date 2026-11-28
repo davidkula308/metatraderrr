@@ -9,13 +9,15 @@ export const Route = createFileRoute("/api/public/tick")({
         const authFailure = await authenticateCronRequest(request);
         if (authFailure) return authFailure;
         const { runCycle } = await import("@/lib/trading/terminal.server");
-        const snap = await runCycle({ noLogs: true });
+        let snap: Awaited<ReturnType<typeof runCycle>> | null = null;
+        try { snap = await runCycle({ noLogs: true }); }
+        catch { console.error("[tick] trading refresh unavailable; continuing receipt delivery"); }
         try {
           const { deliverDue } = await import("@/lib/crypto/transfers");
           const { dbTransferStore, binanceeClient } = await import("@/lib/crypto/transfers.server");
           await deliverDue(dbTransferStore, binanceeClient(), Date.now());
-        } catch (e) { console.error("[crypto-transfer] retry pass failed", e); }
-        return Response.json({ ok: true, status: snap.shared.engine.status, positions: snap.shared.positions.length });
+        } catch { console.error("[crypto-transfer] retry pass failed"); }
+        return Response.json({ ok: true, status: snap?.shared.engine.status ?? "unavailable", positions: snap?.shared.positions.length ?? null });
       },
     },
   },

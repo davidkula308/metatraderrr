@@ -8,7 +8,7 @@ import { liveAccountTotals } from "./funding";
 export const brokerCors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Account-Token",
   "Cache-Control": "no-store",
 };
 
