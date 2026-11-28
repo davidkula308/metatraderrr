@@ -2,6 +2,14 @@ import type { SVGProps } from "react";
 
 type P = SVGProps<SVGSVGElement> & { size?: number };
 
+export function IosAccountCardIcon({ size = 28, ...p }: P) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinejoin="round" {...p}><rect x="3" y="5.5" width="18" height="13" rx="1" /><path d="M3 10h18" /><path d="M7 14h.5m4.25 0h.5m4.25 0h.5" strokeWidth={2.3} strokeLinecap="round" /></svg>;
+}
+
+export function IosTradeWatermark({ size = 132, ...p }: P) {
+  return <svg width={size} height={size} viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m15 78 37-37 21 20 32-33M83 28h22v22M24 101l24-24M56 103l24-24" /></svg>;
+}
+
 export function AccountCardIcon({ size = 28, ...p }: P) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" {...p}><rect x="2" y="5" width="20" height="14" rx="0.5" /><path d="M2 9h20" /></svg>;
 }

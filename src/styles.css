@@ -149,6 +149,10 @@
   --ios-surface: oklch(0.967 0.006 285);
   --ios-selected: oklch(0.935 0 0);
   --ios-nav-shadow: 0 3px 18px oklch(0.2 0 0 / 5%);
+  --ios-control-surface: oklch(0.995 0 0);
+  --ios-control-border: oklch(0.92 0 0);
+  --ios-control-muted: oklch(0.59 0 0);
+  --ios-watermark: oklch(0.945 0 0);
   --service-account: oklch(0.72 0.21 140);
   --service-mail: oklch(0.73 0.14 225);
   --service-news: oklch(0.78 0.17 70);
@@ -161,6 +165,10 @@
 .dark .ios-interface {
   --ios-surface: var(--section);
   --ios-selected: var(--accent);
+  --ios-control-surface: oklch(0.17 0 0);
+  --ios-control-border: oklch(0.21 0 0);
+  --ios-control-muted: oklch(0.47 0 0);
+  --ios-watermark: oklch(0.13 0 0);
 }
 .ios-interface .font-condensed, .ios-interface .font-num { font-family: var(--font-sans); letter-spacing: 0; }
 .ios-interface .app-topbar { position: relative; height: 64px; padding: 8px 16px; }
@@ -184,8 +192,28 @@
 .ios-interface .history-summary > div { padding: 2px 0; align-items: center; }
 .ios-interface .ios-trade-scroll > div:first-child span:not(.dotted-leader),
 .ios-interface .history-summary > div span:not(.dotted-leader) { font-size: 17px; font-weight: var(--font-weight-semibold); }
-.ios-trade-toolbar button, .ios-history-toolbar > button { border: 1px solid var(--border); background: var(--section); }
-.ios-trade-toolbar button { width: 44px; height: 44px; }
+.ios-history-toolbar > button { border: 1px solid var(--border); background: var(--section); }
+.ios-trade-toolbar button { width: 44px; height: 44px; border: 1px solid var(--ios-control-border); background: var(--ios-control-surface); }
+.ios-trade-toolbar [aria-label="Account funds"] { color: var(--ios-control-muted); }
+.ios-trade-toolbar [aria-label="New order"] { color: var(--foreground); }
+.ios-trade-toolbar [aria-label="New order"] svg { width: 30px; height: 30px; }
+.ios-interface .trade-summary { border: 0; padding-top: 8px; }
+.ios-interface .trade-summary > div { min-height: 25px; }
+.ios-interface .trade-summary span:not(.dotted-leader) { font-size: 18px; }
+.ios-interface .trade-summary > div > span:first-child { font-weight: var(--font-weight-medium); }
+.ios-free-margin-label { display: none; }
+.ios-interface .ios-free-margin-label { display: inline; }
+.ios-interface .android-free-margin-label { display: none; }
+.ios-trade-watermark { color: var(--ios-watermark); }
+/* Portaled iPhone alert shares the document theme without affecting Android controls. */
+.ios-balance-overlay { background: var(--overlay); }
+.ios-balance-dialog { --ios-alert-surface: oklch(0.95 0 0); --ios-alert-action: oklch(0.88 0 0); --ios-alert-border: oklch(0.9 0 0); position: fixed; z-index: 51; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(290px, calc(100vw - 48px)); border: 1px solid var(--ios-alert-border); border-radius: 30px; background: var(--ios-alert-surface); color: var(--foreground); padding: 23px 14px 14px; }
+.dark .ios-balance-dialog { --ios-alert-surface: oklch(0.245 0 0); --ios-alert-action: oklch(0.345 0 0); --ios-alert-border: oklch(0.29 0 0); }
+.ios-balance-title { margin: 0 12px 8px; font: 700 18px/1.2 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+.ios-balance-description { margin: 0 12px 18px; font: 400 16px/1.25 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: var(--foreground); }
+.ios-balance-actions { display: grid; gap: 8px; }
+.ios-balance-actions > * { width: 100%; height: 44px; border-radius: 999px; background: var(--ios-alert-action); color: var(--foreground); font: 600 18px/1.2 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+.ios-balance-actions > *:hover { background: var(--ios-alert-action); }
 .ios-trade-toolbar button svg,
 .app-topbar [aria-label="Account funds"] svg,
 .app-topbar [aria-label="Sort"] svg,

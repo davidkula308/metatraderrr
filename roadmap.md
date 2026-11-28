@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Match iPhone Trade toolbar and grey card icon; add screenshot-style Balance popup with confirmed Exness links, leaving Android unchanged (5 interface tests pass; authorized mobile and compact desktop popup, Cancel, broker navigation and Android Accounts checked; no runtime errors).
 - [x] Match the dark Trade reference, typography and toolbar shapes without changing trading (5 theme/interface tests pass; authorized mobile, desktop and iPhone checks; sorting, account and new-order controls verified).
 - [x] Put the Trade card icon first, equalize all three toolbar icons at 28px, and strengthen app typography (authorized Android/iOS mobile and wide-screen visual checks; three interface tests pass).
 - [x] Add Trade card icon and device-saved Android/iPhone interface matching the supplied screenshots (authorized mobile/desktop navigation and reload persistence checked).

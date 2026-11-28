@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { MoreHorizontal, Plus, TrendingUp } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { getSpec } from "@/lib/market/symbols";
 import { closePrice, fmtMoney, positionProfit, summarize } from "@/lib/trading/calc";
@@ -10,7 +10,8 @@ import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
 import { useAppInterface } from "@/lib/interface";
-import { AccountCardIcon, NewOrderIcon, TradeSortIcon } from "../icons";
+import { AccountCardIcon, IosAccountCardIcon, IosTradeWatermark, NewOrderIcon, TradeSortIcon } from "../icons";
+import { IosBalanceDialog } from "../IosBalanceDialog";
 
 type SortKey = "open" | "symbol" | "profit";
 
@@ -22,7 +23,7 @@ export function TradeSummary() {
       <Row label="Balance:" value={fmtMoney(sum.balance)} />
       <Row label="Equity:" value={fmtMoney(sum.equity)} />
       {sum.margin > 0 && <Row label="Margin:" value={fmtMoney(sum.margin)} />}
-      <Row label="Free margin:" value={fmtMoney(sum.freeMargin)} />
+      <Row label={<><span className="ios-free-margin-label">Free Margin:</span><span className="android-free-margin-label">Free margin:</span></>} value={fmtMoney(sum.freeMargin)} />
       {sum.marginLevel !== null && <Row label="Margin Level (%):" value={fmtMoney(sum.marginLevel)} />}
     </div>
   );
@@ -229,17 +230,15 @@ export function TradeScreen() {
   const navigate = useNavigate();
   const [sort, setSort] = useState<SortKey>("open");
   const [sortMenu, setSortMenu] = useState(false);
+  const [balanceMenu, setBalanceMenu] = useState(false);
   const sum = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
   const has = s.positions.length > 0;
   return (
     <Page>
       {ios ? <header className="ios-trade-toolbar grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
-        <div className="flex items-center gap-1">
-          <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}><AccountCardIcon className="h-7 w-7" /></IconBtn>
-          <IconBtn label="Sort" onClick={() => setSortMenu(true)}><TradeSortIcon className="h-7 w-7" /></IconBtn>
-        </div>
+        <IconBtn label="Account funds" onClick={() => setBalanceMenu(true)}><IosAccountCardIcon className="h-7 w-7" /></IconBtn>
         <div className={cn("min-w-0 text-center text-[20px] font-semibold", has && (sum.profit < 0 ? "text-down" : "text-up"))}>{has ? `${fmtMoney(sum.profit)} USD` : "USD"}</div>
-        <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" strokeWidth={2} /></IconBtn>
+        <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" strokeWidth={1.6} /></IconBtn>
       </header> : <TopBar
         title="Trade"
         actions={
@@ -259,8 +258,9 @@ export function TradeScreen() {
       <Scroll className={ios ? "ios-trade-scroll relative" : ""}>
         <TradeSummary />
         <PositionsList sort={sort} />
-        {ios && !has && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[40%] flex justify-center text-section"><TrendingUp className="h-28 w-28" strokeWidth={3} /></div>}
+        {ios && !has && <div aria-hidden="true" className="ios-trade-watermark pointer-events-none absolute inset-x-0 top-[45%] flex justify-center"><IosTradeWatermark /></div>}
       </Scroll>
+      {ios && <IosBalanceDialog open={balanceMenu} onOpenChange={setBalanceMenu} />}
       {sortMenu && (
         <PopupMenu
           title="Sort by"
