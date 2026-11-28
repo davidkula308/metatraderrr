@@ -1,6 +1,6 @@
 import { DEPOSIT_CAPTION, WITHDRAWAL_CAPTION } from "@/lib/trading/ops";
 import { useMemo, useState } from "react";
-import { ArrowDownUp, CalendarDays, CalendarRange, Check, ChartColumnIncreasing, CircleDollarSign } from "lucide-react";
+import { ArrowDownUp, CalendarDays, CalendarRange, Check, ChartColumnIncreasing, CircleDollarSign, Clock } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getSpec } from "@/lib/market/symbols";
 import { fmtMoney } from "@/lib/trading/calc";
@@ -9,6 +9,8 @@ import { liveAccountTotals } from "@/lib/trading/funding";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
+import { useAppInterface } from "@/lib/interface";
+import { Button } from "@/components/ui/button";
 
 type Tab = "positions" | "orders" | "deals";
 type Period = "today" | "week" | "month" | "3months" | "custom";
@@ -40,6 +42,7 @@ function periodRange(p: Period, custom: { from: string; to: string }): [number, 
 
 export function HistoryScreen() {
   const s = useTerminal();
+  const ios = useAppInterface() === "ios";
   const [tab, setTab] = useState<Tab>("positions");
   const [period, setPeriod] = useState<Period>("today");
   const [custom, setCustom] = useState({ from: "", to: "" });
@@ -191,9 +194,27 @@ export function HistoryScreen() {
     { key: "custom", label: "Custom period", sub: "" },
   ];
 
+  const tabButtons = (["positions", "orders", "deals"] as Tab[]).map((t) => (
+    <Button variant="ghost" key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={cn("history-tab h-12 rounded-none border-b-[3px] font-condensed text-[17px] capitalize", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground")}>{t}</Button>
+  ));
+  const summary = <div className="history-summary border-b border-border px-4 py-2">
+    {tab === "orders" ? <><Row label="Filled:" value={orders.length} /><Row label="Canceled:" value={0} /><Row label="Total:" value={orders.length} /></> : <>
+      {!ios && <div className="pb-1 text-[12px] font-medium uppercase text-muted-foreground">Account totals</div>}
+      {!ios && <Row label="Profit:" value={fmtMoney(profit)} valueClass={profit < 0 ? "text-down" : "text-up"} />}
+      <Row label="Deposit:" value={fmtMoney(deposit)} />
+      {withdrawal !== 0 && <Row label="Withdrawal:" value={fmtMoney(withdrawal)} />}
+      {ios && <Row label="Profit:" value={fmtMoney(profit)} />}
+      <Row label="Swap:" value={fmtMoney(swap)} /><Row label="Commission:" value={fmtMoney(commission)} /><Row label="Balance:" value={fmtMoney(balance)} />
+    </>}
+  </div>;
+
   return (
     <Page>
-      <TopBar
+      {ios ? <header className="ios-history-toolbar grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+        <IconBtn label="Sort" onClick={() => setSortMenu(true)}><ArrowDownUp className="h-5 w-5" /></IconBtn>
+        <div className="ios-history-tabs grid min-w-0 grid-cols-3">{tabButtons}</div>
+        <IconBtn label="Period" onClick={() => setCalOpen(true)}><Clock className="h-6 w-6" /></IconBtn>
+      </header> : <TopBar
         title="History"
         subtitle="All symbols"
         actions={
@@ -212,46 +233,16 @@ export function HistoryScreen() {
             </IconBtn>
           </>
         }
-      />
-      <div className="grid shrink-0 grid-cols-3 border-b border-border">
-        {(["positions", "orders", "deals"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              "h-12 border-b-[3px] font-condensed text-[17px] uppercase tracking-wide",
-              tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground",
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <Scroll>
-        <div className="border-b border-border px-4 py-2">
-          {tab === "orders" ? (
-            <>
-              <Row label="Filled:" value={orders.length} />
-              <Row label="Canceled:" value={0} />
-              <Row label="Total:" value={orders.length} />
-            </>
-          ) : (
-            <>
-              <div className="pb-1 text-[12px] font-medium uppercase text-muted-foreground">Account totals</div>
-              <Row label="Profit:" value={fmtMoney(profit)} valueClass={profit < 0 ? "text-down" : "text-up"} />
-              <Row label="Deposit:" value={fmtMoney(deposit)} />
-              {withdrawal !== 0 && <Row label="Withdrawal:" value={fmtMoney(withdrawal)} />}
-              <Row label="Swap:" value={fmtMoney(swap)} />
-              <Row label="Commission:" value={fmtMoney(commission)} />
-              <Row label="Balance:" value={fmtMoney(balance)} />
-            </>
-          )}
-        </div>
+      />}
+      {!ios && <div className="grid shrink-0 grid-cols-3 border-b border-border">{tabButtons}</div>}
+      <Scroll className={ios ? "ios-history-scroll" : ""}>
+        {!ios && summary}
         {items.map((it) => (
-          <div key={it.key} className="border-b border-border px-4 py-1.5">
+          <div key={it.key} className={cn("border-b border-border px-4 py-1.5", ios && "ios-history-entry")}>
             {it.node}
           </div>
         ))}
+        {ios && summary}
       </Scroll>
 
       {calOpen && (
@@ -323,6 +314,7 @@ export function HistoryScreen() {
           items={[
             { label: `${newestFirst ? "✓ " : ""}Oldest first`, onClick: () => setNewestFirst(true) },
             { label: `${!newestFirst ? "✓ " : ""}Newest first`, onClick: () => setNewestFirst(false) },
+            ...(ios ? [{ label: showBalance ? "Hide balance operations" : "Show balance operations", onClick: () => setShowBalance((v) => !v) }, { label: "Balance report", onClick: () => setReport(true) }] : []),
           ]}
         />
       )}

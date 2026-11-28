@@ -15,11 +15,13 @@ import {
   Settings,
   Users,
 } from "lucide-react";
-import { ChartsIcon, Mt5Logo, QuotesIcon, TradeIcon } from "./icons";
+import { ChartsIcon, IosTradeIcon, Mt5Logo, QuotesIcon, TradeIcon } from "./icons";
 import { useTerminal } from "@/lib/trading/store";
 import { summarize } from "@/lib/trading/calc";
 import { cn } from "@/lib/utils";
 import { useMailUnread } from "./mail";
+import { hydrateInterface, useAppInterface } from "@/lib/interface";
+import { Button } from "@/components/ui/button";
 
 const DrawerCtx = createContext<{ open: boolean; setOpen: (v: boolean) => void }>({
   open: false,
@@ -32,6 +34,8 @@ export function useDrawer() {
 
 export function PhoneFrame({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const interfaceMode = useAppInterface();
+  useEffect(() => { hydrateInterface(); }, []);
   const s = useTerminal();
   const config = s.remote?.config;
   useEffect(() => {
@@ -48,7 +52,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   }, [config?.simTheme, config?.logoBg, config?.logoFg]);
   return (
     <DrawerCtx.Provider value={{ open, setOpen }}>
-      <div className="relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-background shadow-xl">
+      <div data-interface={interfaceMode} className={cn("phone-frame relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-background shadow-xl", interfaceMode === "ios" && "ios-interface")}>
         {children}
         {open && <SideDrawer onClose={() => setOpen(false)} />}
       </div>
@@ -71,7 +75,7 @@ export function TopBar({
 }) {
   const { setOpen } = useDrawer();
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-1">
+    <header className="app-topbar flex h-14 shrink-0 items-center gap-2 bg-background px-1">
       {back ? (
         <button
           aria-label="Back"
@@ -118,30 +122,32 @@ export function IconBtn({
   active?: boolean;
 }) {
   return (
-    <button
+    <Button variant="ghost" size="icon"
       aria-label={label}
+      title={label}
       onClick={onClick}
       className={cn("grid h-11 w-11 place-items-center rounded-full press", active && "text-primary")}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
 export function BottomNav() {
+  const ios = useAppInterface() === "ios";
   const path = useRouterState({ select: (r) => r.location.pathname });
   const s = useTerminal();
   const sum = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
   const hasPos = s.positions.length > 0;
   const tabs = [
     { to: "/", label: "Quotes", icon: QuotesIcon },
-    { to: "/charts", label: "Charts", icon: ChartsIcon },
-    { to: "/trade", label: "trade", icon: TradeIcon },
+    { to: "/charts", label: ios ? "Chart" : "Charts", icon: ChartsIcon },
+    { to: "/trade", label: "trade", icon: ios ? IosTradeIcon : TradeIcon },
     { to: "/history", label: "History", icon: History },
-    { to: "/messages", label: "Messages", icon: MessagesSquare },
+    ios ? { to: "/settings", label: "Settings", icon: Settings } : { to: "/messages", label: "Messages", icon: MessagesSquare },
   ] as const;
   return (
-    <nav className="grid h-[68px] shrink-0 grid-cols-5 border-t border-border/60 bg-background">
+    <nav aria-label="Main tabs" className="app-bottom-nav grid h-[68px] shrink-0 grid-cols-5 border-t border-border/60 bg-background">
       {tabs.map((t) => {
         const active = path === t.to;
         const Icon = t.icon;
@@ -156,7 +162,7 @@ export function BottomNav() {
             )}
           >
             <Icon className={cn("h-6 w-6", !active && "text-icon")} />
-            {isTrade && hasPos ? (
+            {isTrade && hasPos && !ios ? (
               <span
                 className={cn(
                   "font-num rounded-full px-3 py-0.5 text-[13px]",

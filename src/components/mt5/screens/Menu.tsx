@@ -16,6 +16,8 @@ import { Switch } from "@/components/ui/switch";
 import { MAILS, markRead, useMailRead } from "../mail";
 import { Mt5Logo } from "../icons";
 import { BottomSheet, EmptyState, IconBtn, Page, Scroll, TopBar } from "../Shell";
+import { useAppInterface } from "@/lib/interface";
+import { IosSettings } from "./IosSettings";
 
 export function MessagesScreen() {
   return (
@@ -196,6 +198,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
 
 export function SettingsScreen() {
   const s = useTerminal();
+  const ios = useAppInterface() === "ios";
   const navigate = useNavigate();
   const [pin, setPin] = useState<string | null>(null);
   const [err, setErr] = useState(false);
@@ -224,9 +227,15 @@ export function SettingsScreen() {
   const toggle = (k: keyof UiSettings) => (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
   const sw = (k: keyof UiSettings) => <Switch checked={s.settings[k]} onCheckedChange={toggle(k)} />;
   return (
-    <Page nav={false}>
-      <TopBar back title="Settings" />
-      <Scroll>
+    <Page nav={ios}>
+      <TopBar back={!ios} title="Settings" />
+      {ios ? <Scroll className="ios-settings-scroll"><IosSettings onAdmin={() => { setErr(false); setPin(""); }} onUpdates={() => void checkUpdates()} checking={checking} install={() => void installWebApp()} inApp={inApp}>
+        <SettingRow title="Advanced mode" right={sw("advancedMode")} />
+        <SettingRow title="One click trading" right={sw("oneClick")} />
+        <SettingRow title="Order sounds" right={sw("orderSounds")} />
+        <SettingRow title="Vibration" right={sw("vibration")} />
+        <SettingRow title="Push notifications" right={sw("notifications")} />
+      </IosSettings></Scroll> : <Scroll>
         <SectionTitle>Account</SectionTitle>
         <SettingRow title={s.account.name} sub={`${s.account.login} - ${s.account.server}`} right={<ChevronRight className="h-5 w-5 text-muted-foreground" />} onClick={() => navigate({ to: "/accounts" })} />
         <SettingRow title="OTP" sub="One-time password generator" right={<ShieldCheck className="h-5 w-5 text-muted-foreground" />} onClick={() => toast("OTP is not set up for this demo account")} />
@@ -278,7 +287,7 @@ export function SettingsScreen() {
           onClick={() => void checkUpdates()}
         />
         <SettingRow title="About" sub="MetaTrader 5" onClick={() => navigate({ to: "/about" })} right={<ChevronRight className="h-5 w-5 text-muted-foreground" />} />
-      </Scroll>
+      </Scroll>}
       {pin !== null && (
         <div className="absolute inset-0 z-50 grid place-items-center px-8">
           <button aria-label="Close" className="absolute inset-0 bg-overlay animate-fade" onClick={() => setPin(null)} />

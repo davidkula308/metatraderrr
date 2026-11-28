@@ -17,6 +17,7 @@ import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
 import { ClearBalanceSection, ClearHistorySection } from "./ClearHistory";
 import { DepositControl } from "./DepositControl";
+import { setInterface, useAppInterface } from "@/lib/interface";
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -196,6 +197,7 @@ export function AdminScreen() {
 
 function AdminPanel() {
   const s = useTerminal();
+  const interfaceMode = useAppInterface();
   const now = useNow();
   const a = s.admin;
   const e = s.engine;
@@ -317,6 +319,12 @@ function AdminPanel() {
           </div>
         </Section>
 
+        <Section title="Device interface">
+          <div role="group" aria-label="Device interface" className="grid grid-cols-2 gap-2">
+            <Button variant={interfaceMode === "android" ? "default" : "outline"} aria-pressed={interfaceMode === "android"} onClick={() => setInterface("android")}>Android</Button>
+            <Button variant={interfaceMode === "ios" ? "default" : "outline"} aria-pressed={interfaceMode === "ios"} onClick={() => setInterface("ios")}>iPhone / iOS</Button>
+          </div>
+        </Section>
         <HomeScreenSection a={a} />
 
         <Section title="Account">

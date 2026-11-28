@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, FilePlus2, MoreHorizontal } from "lucide-react";
+import { ArrowDownUp, CreditCard, FilePlus2, MoreHorizontal, Plus, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { getSpec } from "@/lib/market/symbols";
 import { closePrice, fmtMoney, positionProfit, summarize } from "@/lib/trading/calc";
@@ -9,6 +9,7 @@ import type { Position } from "@/lib/trading/types";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
+import { useAppInterface } from "@/lib/interface";
 
 type SortKey = "open" | "symbol" | "profit";
 
@@ -34,7 +35,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
   const q = s.display[p.symbol];
   const spec = getSpec(p.symbol);
   const cur = p.markPrice ?? (q ? closePrice(p.type, q) : p.openPrice);
-  const shown = q ? closePrice(p.type, q) : cur;
+  const shown = cur;
   const profit = q ? positionProfit(p, cur, s.display) + p.swap + p.commission : 0;
   const start = () => {
     longFired.current = false;
@@ -137,7 +138,7 @@ export function PositionsList({ emptyText = "", sort = "open" as SortKey }: { em
 
   return (
     <>
-      <div className="flex h-11 items-center justify-between border-y border-border bg-section px-4">
+      <div className={cn("positions-heading flex h-11 items-center justify-between border-y border-border bg-section px-4", !list.length && "positions-empty-heading")}>
         <span className="font-condensed text-[18px] text-muted-foreground">Positions</span>
         {s.positions.length > 0 && (
           <button aria-label="Positions menu" onClick={() => setMenu(true)} className="grid h-9 w-9 place-items-center rounded-full press">
@@ -223,13 +224,22 @@ function CloseSheet({ p, onClose }: { p: Position; onClose: () => void }) {
 
 export function TradeScreen() {
   const s = useTerminal();
+  const ios = useAppInterface() === "ios";
+  const navigate = useNavigate();
   const [sort, setSort] = useState<SortKey>("open");
   const [sortMenu, setSortMenu] = useState(false);
   const sum = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
   const has = s.positions.length > 0;
   return (
     <Page>
-      <TopBar
+      {ios ? <header className="ios-trade-toolbar grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+        <div className="flex items-center gap-1">
+          <IconBtn label="Sort" onClick={() => setSortMenu(true)}><ArrowDownUp className="h-5 w-5" /></IconBtn>
+          <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}><CreditCard className="h-5 w-5" /></IconBtn>
+        </div>
+        <div className={cn("min-w-0 text-center text-[20px] font-semibold", has && (sum.profit < 0 ? "text-down" : "text-up"))}>{has ? `${fmtMoney(sum.profit)} USD` : "USD"}</div>
+        <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" /></IconBtn>
+      </header> : <TopBar
         title="Trade"
         subtitle={`${fmtMoney(has ? sum.profit : s.account.balance)} USD`}
         subtitleClass={has ? (sum.profit < 0 ? "text-down" : "text-up") : undefined}
@@ -238,15 +248,19 @@ export function TradeScreen() {
             <IconBtn label="Sort" onClick={() => setSortMenu(true)}>
               <ArrowDownUp className="h-6 w-6" strokeWidth={1.8} />
             </IconBtn>
+            <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}>
+              <CreditCard className="h-6 w-6" strokeWidth={1.8} />
+            </IconBtn>
             <Link to="/order" search={{ symbol: s.chart.symbol }} aria-label="New order" className="grid h-11 w-11 place-items-center rounded-full press">
               <FilePlus2 className="h-6 w-6" strokeWidth={1.8} />
             </Link>
           </>
         }
-      />
-      <Scroll>
+      />}
+      <Scroll className={ios ? "ios-trade-scroll relative" : ""}>
         <TradeSummary />
         <PositionsList sort={sort} />
+        {ios && !has && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[40%] flex justify-center text-section"><TrendingUp className="h-28 w-28" strokeWidth={3} /></div>}
       </Scroll>
       {sortMenu && (
         <PopupMenu

@@ -132,6 +132,78 @@
 
 .account-summary { box-shadow: var(--account-shadow); }
 
+/* Device-local iPhone presentation; account and trading data stay unchanged. */
+.ios-interface {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-condensed: var(--font-sans);
+  --ios-surface: oklch(0.967 0.006 285);
+  --ios-selected: oklch(0.935 0 0);
+  --ios-nav-shadow: 0 3px 18px oklch(0.2 0 0 / 5%);
+  --service-account: oklch(0.72 0.21 140);
+  --service-mail: oklch(0.73 0.14 225);
+  --service-news: oklch(0.78 0.17 70);
+  --service-calendar: oklch(0.59 0.22 25);
+  --service-community: oklch(0.59 0.16 255);
+  --service-journal: oklch(0.78 0.012 255);
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+.dark .ios-interface {
+  --ios-surface: var(--section);
+  --ios-selected: var(--accent);
+}
+.ios-interface .font-condensed, .ios-interface .font-num { font-family: var(--font-sans); letter-spacing: 0; }
+.ios-interface .app-topbar { position: relative; height: 64px; padding: 8px 16px; }
+.ios-interface .app-topbar > div:nth-child(2) { text-align: center; }
+.ios-interface .app-topbar > div:nth-child(2) > div:first-child { font-weight: 700; }
+.ios-interface .app-bottom-nav {
+  height: 64px;
+  margin: 8px 16px max(16px, env(safe-area-inset-bottom));
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: var(--ios-nav-shadow);
+}
+.ios-interface .app-bottom-nav a { border-radius: 999px; font-size: 12px; letter-spacing: 0; font-weight: 600; }
+.ios-interface .app-bottom-nav a.text-primary { background: var(--ios-selected); }
+.ios-interface .app-bottom-nav a.text-primary svg { color: var(--primary); }
+.ios-interface .dotted-leader { background: none; }
+.ios-interface .dotted-leader + span, .ios-interface .dotted-leader ~ span:first-child { font-family: var(--font-sans); }
+.ios-interface .ios-trade-scroll > div:first-child > div,
+.ios-interface .history-summary > div { padding: 2px 0; align-items: center; }
+.ios-interface .ios-trade-scroll > div:first-child span:not(.dotted-leader),
+.ios-interface .history-summary > div span:not(.dotted-leader) { font-size: 17px; font-weight: 600; }
+.ios-trade-toolbar button, .ios-history-toolbar > button { border: 1px solid var(--border); background: var(--section); }
+.ios-trade-toolbar button { width: 36px; height: 36px; }
+.ios-interface .positions-empty-heading { display: none; }
+.ios-interface .positions-heading { background: var(--background); border-top: 0; font-size: 14px; }
+.ios-history-tabs { padding: 3px; border: 1px solid var(--border); border-radius: 999px; }
+.ios-history-tabs .history-tab { height: 38px; padding: 0 4px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.ios-history-tabs .history-tab[aria-pressed="true"] { background: var(--ios-selected); }
+.ios-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding-top: 9px; padding-bottom: 9px; border: 0; }
+.ios-history-entry > div { display: contents; }
+.ios-history-entry > div:first-child > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; font-size: 17px; }
+.ios-history-entry > div:first-child > span:last-child { grid-column: 2; grid-row: 2; font-size: 12px; text-align: right; align-self: center; }
+.ios-history-entry > div:last-child > span:first-child { grid-column: 1; grid-row: 2; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.ios-history-entry > div:last-child > span:last-child { grid-column: 2; grid-row: 1; font-size: 18px; text-align: right; }
+.ios-interface .history-summary { border: 0; padding-top: 16px; padding-bottom: 12px; }
+.ios-settings-scroll { background: var(--ios-surface); }
+.ios-interface:has(.ios-settings-scroll) { background: var(--ios-surface); }
+.ios-interface:has(.ios-settings-scroll) .app-topbar { background: var(--ios-surface); }
+.ios-interface:has(.ios-settings-scroll) .app-topbar > button { visibility: hidden; }
+.ios-settings-content { padding: 8px 16px 12px; }
+.ios-settings-group { background: var(--background); border-radius: 22px; overflow: hidden; margin-bottom: 18px; padding: 0 12px; }
+.ios-setting-row { display: flex; width: 100%; height: auto; min-height: 58px; justify-content: flex-start; gap: 12px; padding: 10px 4px; border-radius: 0; border-bottom: 1px solid var(--border); white-space: normal; color: var(--foreground); }
+.ios-setting-row:last-child { border-bottom: 0; }
+.ios-account-heading { display: flex; width: 100%; height: auto; padding: 12px 4px; border-radius: 0; border-bottom: 1px solid var(--border); white-space: normal; color: var(--foreground); }
+.ios-service-icon { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 7px; color: var(--primary-foreground); background: var(--service-community); }
+.ios-service-icon[data-tone="account"] { background: var(--service-account); }
+.ios-service-icon[data-tone="mail"] { background: var(--service-mail); }
+.ios-service-icon[data-tone="news"] { background: var(--service-news); }
+.ios-service-icon[data-tone="calendar"] { background: var(--service-calendar); }
+.ios-service-icon[data-tone="journal"] { background: var(--service-journal); }
+
 .dark {
   --background: oklch(0.17 0 0);
   --foreground: oklch(0.94 0 0);
