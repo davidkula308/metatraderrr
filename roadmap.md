@@ -1,5 +1,5 @@
 # Roadmap
-- [x] Center Settings in the iPhone bottom tabs only and preserve Android navigation; six preference/routing tests pass and build OK. Supply the HFT repair prompt in chat; phone-sized live tab verification is blocked by device licensing.
+- [x] Center the heading inside iPhone Settings and restore Settings to the last bottom tab; preserve Android navigation.
 - [x] Remove HFT start/quote delays; preserve submitted lot and timing; open two trades every three seconds, hold each for twenty seconds by default, and add Admin profit-range controls.
 - [x] Verify HFT receiver-to-MT5 execution and shared history (authenticated start acknowledged first trade in 170ms; real wave opened 2/4/6 positions and six gold trades appeared in History; temporary test leverage restored).
 - [x] Inspect HFT connection at https://highfrequencybott.lovable.app — read-only project snapshot confirms POST delivery with lot/holdSec, a resettable 400ms debounce, and server REMOTE_CONTROL_KEY overriding the saved connection key; groupIntervalSec/profit range fields are absent and its screen uses a separate local wave engine.

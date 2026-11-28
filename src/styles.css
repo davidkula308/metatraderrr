@@ -232,7 +232,7 @@
 .ios-interface .history-summary { border: 0; padding-top: 16px; padding-bottom: 12px; }
 .ios-settings-scroll { background: var(--ios-surface); }
 .ios-interface:has(.ios-settings-scroll) { background: var(--ios-surface); }
-.ios-interface:has(.ios-settings-scroll) .app-topbar { background: var(--ios-surface); }
+.ios-interface:has(.ios-settings-scroll) .app-topbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; background: var(--ios-surface); }
 .ios-interface:has(.ios-settings-scroll) .app-topbar > button { visibility: hidden; }
 .ios-settings-content { padding: 8px 16px 12px; }
 .ios-settings-group { background: var(--background); border-radius: 22px; overflow: hidden; margin-bottom: 18px; padding: 0 12px; }
