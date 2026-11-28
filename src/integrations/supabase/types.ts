@@ -230,6 +230,53 @@ export type Database = {
         }
         Relationships: []
       }
+      customer_app_devices: {
+        Row: {
+          account_id: string
+          activated_at: string
+          app: string
+          device_id: string
+          device_key: Json
+        }
+        Insert: {
+          account_id: string
+          activated_at?: string
+          app: string
+          device_id: string
+          device_key: Json
+        }
+        Update: {
+          account_id?: string
+          activated_at?: string
+          app?: string
+          device_id?: string
+          device_key?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_app_devices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "app_licenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_labels: {
+        Row: {
+          account_id: string
+          customer_id: string
+        }
+        Insert: {
+          account_id: string
+          customer_id: string
+        }
+        Update: {
+          account_id?: string
+          customer_id?: string
+        }
+        Relationships: []
+      }
       license_manager_config: {
         Row: {
           credential_hash: string
@@ -441,6 +488,16 @@ export type Database = {
           p_transfer: Json
         }
         Returns: string
+      }
+      customer_license_bind: {
+        Args: {
+          p_app: string
+          p_customer: string
+          p_device: string
+          p_hash: string
+          p_key: Json
+        }
+        Returns: Json
       }
       license_bind: {
         Args: { p_app: string; p_device: string; p_hash: string; p_key: Json }

@@ -4,7 +4,7 @@ import { remoteConfigSchema, type RemoteConfig } from "./remote-config";
 export const remoteCors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Customer-ID, X-Ecosystem-Tenant, X-Account-ID, X-Account-Token, X-App-License",
   "Cache-Control": "no-store",
 };
 

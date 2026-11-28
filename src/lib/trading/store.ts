@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { applyCommand, mergeLogs, type Command, type CommandResult, type LogEntry, type SharedState } from "./commands";
-import { initialState } from "./ops";
+import { freshAccountState } from "./account-scope";
 import type { Account, AdminConfig, TerminalState } from "./types";
 
 /**
@@ -12,7 +12,7 @@ const LOCAL_KEY = "mt5sim:local:v2";
 const ADMIN_KEY = "mt5sim:adminCode";
 const ADMIN_CODE = "4030";
 
-let state: TerminalState = initialState(0);
+let state: TerminalState = freshAccountState("", 0);
 const serverState = state;
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -82,6 +82,7 @@ export function hydrate() {
 /* ---------------- server sync ---------------- */
 
 export interface Snapshot {
+  accountId?: string;
   shared: SharedState;
   logs: LogEntry[];
   full: boolean;
@@ -90,26 +91,41 @@ export interface Snapshot {
 }
 
 interface Transport {
-  sync: (d: { since: number; epoch: number }) => Promise<Snapshot>;
-  send: (d: { since: number; epoch: number; cmd: Command; code?: string }) => Promise<Snapshot>;
+  sync: (d: { since: number; epoch: number; previousAccountId?: string }) => Promise<Snapshot>;
+  send: (d: { since: number; epoch: number; previousAccountId?: string; cmd: Command; code?: string }) => Promise<Snapshot>;
 }
 
 let transport: Transport | null = null;
 let cursor = 0;
+let currentAccountId: string | null = null;
+let accountSessionSeq = 0;
 let pending = 0;
 let mutationSeq = 0;
 let queue: Promise<unknown> = Promise.resolve();
+
+/** Clear financial data when activation/session access ends. */
+export function clearAccountSession() {
+  accountSessionSeq++;
+  mutationSeq++;
+  currentAccountId = null;
+  cursor = 0;
+  adminPatch = {}; accountPatch = {};
+  if (patchTimer) { clearTimeout(patchTimer); patchTimer = null; pending = Math.max(0, pending - 1); }
+  setState(s => ({ ...freshAccountState("", 0), hydrated: false, quotesList: s.quotesList, chart: s.chart, settings: s.settings }));
+}
 
 export function setTransport(t: Transport) {
   transport = t;
 }
 
 export function applySnapshot(snap: Snapshot) {
+  const changed = Boolean(snap.accountId && snap.accountId !== currentAccountId);
+  if (changed) { cursor = 0; currentAccountId = snap.accountId ?? null; }
   setState((s) => {
-    const base = snap.full ? { deals: [], orders: [], history: [], journal: [] } : s;
+    const base = snap.full || changed ? { deals: [], orders: [], history: [], journal: [] } : s;
     return { ...s, ...snap.shared, ...mergeLogs(base, snap.logs), hydrated: true };
   });
-  let max = snap.full ? 0 : cursor;
+  let max = snap.full || changed ? 0 : cursor;
   for (const r of snap.logs) if (r.id > max) max = r.id;
   cursor = max;
 }
@@ -119,20 +135,24 @@ export async function syncNow() {
   if (!transport || pending > 0) return;
   const seq = mutationSeq;
   const sent = Date.now();
-  const snap = await transport.sync({ since: cursor, epoch: state.epoch });
+  const snap = await transport.sync({ since: cursor, epoch: state.epoch, ...(currentAccountId ? { previousAccountId: currentAccountId } : {}) });
   if (pending > 0 || seq !== mutationSeq) return;
   setClockSkew(snap.serverTime - (sent + Date.now()) / 2);
   applySnapshot(snap);
 }
 
 function send(cmd: Command): Promise<CommandResult | null> {
+  const session = accountSessionSeq;
   pending++;
   mutationSeq++;
   const run = async () => {
     try {
+      if (session !== accountSessionSeq) return null;
       if (!transport) throw new Error("Not connected");
+      const seq = mutationSeq;
       const code = getAdminCode();
-      const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}) });
+      const snap = await transport.send({ since: cursor, epoch: state.epoch, ...(currentAccountId ? { previousAccountId: currentAccountId } : {}), cmd, ...(code ? { code } : {}) });
+      if (seq !== mutationSeq) return null;
       mutationSeq++;
       applySnapshot(snap);
       return snap.result ?? {};

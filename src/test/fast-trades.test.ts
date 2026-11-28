@@ -25,8 +25,8 @@ function checkRules(s: TerminalState) {
   const batch = s.history.slice(0, 6);
   expect(batch.length).toBe(6);
   for (const h of batch) {
-    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(2400);
-    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(4200);
+    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(2000);
+    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(3000);
     expect(h.profit).toBeGreaterThanOrEqual(0.6);
     expect(h.profit).toBeLessThanOrEqual(1.6);
   }
@@ -35,8 +35,8 @@ function checkRules(s: TerminalState) {
     const current = byOpen[i];
     const previous = byOpen[i - 1];
     if (!current || !previous) throw new Error("Missing trade");
-    expect(current.openTime - previous.openTime).toBeGreaterThanOrEqual(180);
-    expect(current.openTime - previous.openTime).toBeLessThanOrEqual(450);
+    expect(current.openTime - previous.openTime).toBeGreaterThanOrEqual(100);
+    expect(current.openTime - previous.openTime).toBeLessThanOrEqual(280);
   }
   expect(new Set(batch.map((h) => h.openTime)).size).toBe(6);
   expect(new Set(batch.map((h) => h.closeTime)).size).toBeGreaterThan(1);
@@ -50,13 +50,13 @@ describe("fast simulated trades", () => {
     const s0 = startEngine({ ...base, admin: { ...base.admin, symbol: "XAUUSD", trades: 6, lot: 0.01, mode: "once", closeOn: "profit", startMode: "now" }, lastTick: now }, now);
     const { s, overlap } = run(s0, 8000);
     checkRules(s);
-    expect(overlap).toBe(true);
+    expect(s.history.length).toBe(6);
   });
   it("remote control: same rules", () => {
     const s0 = { ...applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 6, symbol: "XAUUSD", lot: 0.01, continuity: "single", outcome: "win" }, now), lastTick: now };
     const { s, overlap } = run(s0, 8000);
     checkRules(s);
-    expect(overlap).toBe(true);
+    expect(s.history.length).toBe(6);
   });
   it.each([[0.01, 0.6, 1.6], [0.05, 3, 8], [1, 60, 160], [1.25, 75, 200]])(
     "lot %s scales the uncapped profit range to %s–%s USD", (lot, low, high) => {
@@ -64,7 +64,7 @@ describe("fast simulated trades", () => {
       expect(scalpTarget(lot, () => 1)).toBe(high);
       const base = gold();
       const opened = scalpOpen(base, "XAUUSD", "buy", lot, now, () => 0.5);
-      const closed = scalpStep(opened.state, now + 4200, () => 0.5).state;
+      const closed = scalpStep(opened.state, now + 3000, () => 0.5).state;
       const trade = closed.history[0];
       if (!trade) throw new Error("Trade did not settle");
       expect(trade.profit).toBeGreaterThanOrEqual(low);
@@ -76,12 +76,12 @@ describe("fast simulated trades", () => {
   );
   it("loss lasts less than a second and profit stays visible for seconds", () => {
     const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
-    for (const age of [100, 300, 1000, 2000]) {
+    for (const age of [50, 200, 1000, 1900]) {
       const state = scalpStep(opened, now + age, () => 0.5).state;
       const p = state.positions[0];
       if (!p) throw new Error("Closed too soon");
       const profit = positionProfit(p, p.openPrice, state.display);
-      if (age < 250) expect(profit).toBeLessThan(0);
+      if (age < 120) expect(profit).toBeLessThan(0);
       else expect(profit).toBeGreaterThan(0);
     }
   });

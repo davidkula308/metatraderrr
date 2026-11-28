@@ -29,3 +29,7 @@
 - [ ] Private license manager: generate/copy, expiry, suspend/revoke, device reassignment, identifier change
 - [ ] Verify licensing rules and live manager/activation flows
 - [ ] Connect central licensing to other apps — waiting on their published addresses and project access
+- [ ] Complete license-validated Customer ID isolation across terminal, history, settings and crypto transfers; preserve OWNER-MAIN
+- [ ] Add Customer ID activation, cross-app registration status and manager license/ID delivery
+- [ ] Close rapid simulated trades in 2–3 seconds with fast profit updates and volatile quotes
+- [ ] Verify customer isolation end-to-end and document required updates to inaccessible connected apps
