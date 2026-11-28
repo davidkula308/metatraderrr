@@ -234,25 +234,25 @@ export function TradeScreen() {
     <Page>
       {ios ? <header className="ios-trade-toolbar grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
         <div className="flex items-center gap-1">
-          <IconBtn label="Sort" onClick={() => setSortMenu(true)}><ArrowDownUp className="h-5 w-5" /></IconBtn>
-          <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}><CreditCard className="h-5 w-5" /></IconBtn>
+          <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}><CreditCard className="h-7 w-7" strokeWidth={2} /></IconBtn>
+          <IconBtn label="Sort" onClick={() => setSortMenu(true)}><ArrowDownUp className="h-7 w-7" strokeWidth={2} /></IconBtn>
         </div>
         <div className={cn("min-w-0 text-center text-[20px] font-semibold", has && (sum.profit < 0 ? "text-down" : "text-up"))}>{has ? `${fmtMoney(sum.profit)} USD` : "USD"}</div>
-        <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" /></IconBtn>
+        <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" strokeWidth={2} /></IconBtn>
       </header> : <TopBar
         title="Trade"
         subtitle={`${fmtMoney(has ? sum.profit : s.account.balance)} USD`}
         subtitleClass={has ? (sum.profit < 0 ? "text-down" : "text-up") : undefined}
         actions={
           <>
-            <IconBtn label="Sort" onClick={() => setSortMenu(true)}>
-              <ArrowDownUp className="h-6 w-6" strokeWidth={1.8} />
-            </IconBtn>
             <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}>
-              <CreditCard className="h-6 w-6" strokeWidth={1.8} />
+              <CreditCard className="h-7 w-7" strokeWidth={2} />
+            </IconBtn>
+            <IconBtn label="Sort" onClick={() => setSortMenu(true)}>
+              <ArrowDownUp className="h-7 w-7" strokeWidth={2} />
             </IconBtn>
             <Link to="/order" search={{ symbol: s.chart.symbol }} aria-label="New order" className="grid h-11 w-11 place-items-center rounded-full press">
-              <FilePlus2 className="h-6 w-6" strokeWidth={1.8} />
+              <FilePlus2 className="h-7 w-7" strokeWidth={2} />
             </Link>
           </>
         }

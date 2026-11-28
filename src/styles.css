@@ -7,6 +7,10 @@
 @theme inline {
   --font-sans: "Roboto", system-ui, sans-serif;
   --font-condensed: "Roboto Condensed", "Roboto", system-ui, sans-serif;
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -155,7 +159,7 @@
 .ios-interface .font-condensed, .ios-interface .font-num { font-family: var(--font-sans); letter-spacing: 0; }
 .ios-interface .app-topbar { position: relative; height: 64px; padding: 8px 16px; }
 .ios-interface .app-topbar > div:nth-child(2) { text-align: center; }
-.ios-interface .app-topbar > div:nth-child(2) > div:first-child { font-weight: 700; }
+.ios-interface .app-topbar > div:nth-child(2) > div:first-child { font-weight: var(--font-weight-bold); }
 .ios-interface .app-bottom-nav {
   height: 64px;
   margin: 8px 16px max(16px, env(safe-area-inset-bottom));
@@ -165,7 +169,7 @@
   background: var(--background);
   box-shadow: var(--ios-nav-shadow);
 }
-.ios-interface .app-bottom-nav a { border-radius: 999px; font-size: 12px; letter-spacing: 0; font-weight: 600; }
+.ios-interface .app-bottom-nav a { border-radius: 999px; font-size: 12px; letter-spacing: 0; font-weight: var(--font-weight-semibold); }
 .ios-interface .app-bottom-nav a.text-primary { background: var(--ios-selected); }
 .ios-interface .app-bottom-nav a.text-primary svg { color: var(--primary); }
 .ios-interface .dotted-leader { background: none; }
@@ -173,13 +177,17 @@
 .ios-interface .ios-trade-scroll > div:first-child > div,
 .ios-interface .history-summary > div { padding: 2px 0; align-items: center; }
 .ios-interface .ios-trade-scroll > div:first-child span:not(.dotted-leader),
-.ios-interface .history-summary > div span:not(.dotted-leader) { font-size: 17px; font-weight: 600; }
+.ios-interface .history-summary > div span:not(.dotted-leader) { font-size: 17px; font-weight: var(--font-weight-semibold); }
 .ios-trade-toolbar button, .ios-history-toolbar > button { border: 1px solid var(--border); background: var(--section); }
-.ios-trade-toolbar button { width: 36px; height: 36px; }
+.ios-trade-toolbar button { width: 44px; height: 44px; }
+.ios-trade-toolbar button svg,
+.app-topbar [aria-label="Account funds"] svg,
+.app-topbar [aria-label="Sort"] svg,
+.app-topbar [aria-label="New order"] svg { width: 28px; height: 28px; }
 .ios-interface .positions-empty-heading { display: none; }
 .ios-interface .positions-heading { background: var(--background); border-top: 0; font-size: 14px; }
 .ios-history-tabs { padding: 3px; border: 1px solid var(--border); border-radius: 999px; }
-.ios-history-tabs .history-tab { height: 38px; padding: 0 4px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.ios-history-tabs .history-tab { height: 38px; padding: 0 4px; border: 0; border-radius: 999px; font-size: 14px; font-weight: var(--font-weight-semibold); }
 .ios-history-tabs .history-tab[aria-pressed="true"] { background: var(--ios-selected); }
 .ios-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding-top: 9px; padding-bottom: 9px; border: 0; }
 .ios-history-entry > div { display: contents; }
@@ -238,6 +246,7 @@
     background-color: var(--color-frame);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-weight: var(--font-weight-normal);
     overscroll-behavior: none;
   }
 }
