@@ -142,9 +142,9 @@ export function BottomNav() {
   const tabs = [
     { to: "/", label: "Quotes", icon: QuotesIcon },
     { to: "/charts", label: ios ? "Chart" : "Charts", icon: ChartsIcon },
-    { to: "/trade", label: "trade", icon: ios ? IosTradeIcon : TradeIcon },
+    ios ? { to: "/settings", label: "Settings", icon: Settings } : { to: "/trade", label: "Trade", icon: TradeIcon },
     { to: "/history", label: "History", icon: History },
-    ios ? { to: "/settings", label: "Settings", icon: Settings } : { to: "/messages", label: "Messages", icon: MessagesSquare },
+    ios ? { to: "/trade", label: "Trade", icon: IosTradeIcon } : { to: "/messages", label: "Messages", icon: MessagesSquare },
   ] as const;
   return (
     <nav aria-label="Main tabs" className="app-bottom-nav grid h-[68px] shrink-0 grid-cols-5 border-t border-border/60 bg-background">
