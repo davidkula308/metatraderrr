@@ -7,10 +7,10 @@
 @theme inline {
   --font-sans: "Roboto", system-ui, sans-serif;
   --font-condensed: "Roboto Condensed", "Roboto", system-ui, sans-serif;
-  --font-weight-normal: 500;
-  --font-weight-medium: 600;
-  --font-weight-semibold: 700;
-  --font-weight-bold: 800;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -136,6 +136,12 @@
 
 .account-summary { box-shadow: var(--account-shadow); }
 
+.phone-frame { letter-spacing: 0; }
+.phone-frame:not(.ios-interface) .trade-summary > div { align-items: baseline; padding: 5px 0; min-height: 33px; }
+.phone-frame:not(.ios-interface) .trade-summary span:not(.dotted-leader) { font-family: var(--font-sans); font-size: 20px; font-weight: var(--font-weight-bold); }
+.phone-frame:not(.ios-interface) .positions-empty-heading { display: none; }
+.phone-frame:not(.ios-interface) .app-bottom-nav { border-top: 0; }
+
 /* Device-local iPhone presentation; account and trading data stay unchanged. */
 .ios-interface {
   --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -213,7 +219,7 @@
 .ios-service-icon[data-tone="journal"] { background: var(--service-journal); }
 
 .dark {
-  --background: oklch(0.17 0 0);
+  --background: oklch(0 0 0);
   --foreground: oklch(0.94 0 0);
   --card: oklch(0.2 0 0);
   --card-foreground: var(--foreground);
@@ -224,14 +230,14 @@
   --accent: oklch(0.3 0 0);
   --accent-foreground: var(--foreground);
   --secondary: oklch(0.28 0.03 255);
-  --border: oklch(0.34 0 0);
+  --border: oklch(0.29 0 0);
   --input: var(--border);
   --section: oklch(0.2 0 0);
   --pill: oklch(0.3 0 0);
   --pill-loss: oklch(0.28 0.035 20);
   --pill-profit: oklch(0.28 0.035 255);
   --icon: oklch(0.8 0 0);
-  --frame: oklch(0.12 0 0);
+  --frame: oklch(0 0 0);
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
 }

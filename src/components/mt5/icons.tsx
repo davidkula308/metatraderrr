@@ -2,6 +2,18 @@ import type { SVGProps } from "react";
 
 type P = SVGProps<SVGSVGElement> & { size?: number };
 
+export function AccountCardIcon({ size = 28, ...p }: P) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" {...p}><rect x="2" y="5" width="20" height="14" rx="0.5" /><path d="M2 9h20" /></svg>;
+}
+
+export function TradeSortIcon({ size = 28, ...p }: P) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="square" strokeLinejoin="miter" {...p}><path d="M7 3v17m-5-5 5 5 5-5M17 21V4m-5 5 5-5 5 5" /></svg>;
+}
+
+export function NewOrderIcon({ size = 28, ...p }: P) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" {...p}><path d="M5 2h10l5 5v15H5zM15 2v5h5M9 14h7M12.5 10.5v7" /></svg>;
+}
+
 export function IosTradeIcon({ size = 24, ...p }: P) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} {...p}><rect x="3" y="3" width="18" height="18" rx="1" /><path d="m6 16 5-6 3 3 4-6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }

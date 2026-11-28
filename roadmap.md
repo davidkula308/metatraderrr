@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Match the dark Trade reference, typography and toolbar shapes without changing trading (5 theme/interface tests pass; authorized mobile, desktop and iPhone checks; sorting, account and new-order controls verified).
 - [x] Put the Trade card icon first, equalize all three toolbar icons at 28px, and strengthen app typography (authorized Android/iOS mobile and wide-screen visual checks; three interface tests pass).
 - [x] Add Trade card icon and device-saved Android/iPhone interface matching the supplied screenshots (authorized mobile/desktop navigation and reload persistence checked).
 - [x] Accelerate shared simulated execution and profit updates, preserving lot scaling and individual closes (78 tests pass; simulated lifetime 1.6–2.8s, stagger 100–250ms, polling 150ms).

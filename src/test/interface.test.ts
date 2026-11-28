@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { INTERFACE_KEY, readInterface, setInterface } from "@/lib/interface";
+import { INTERFACE_KEY, isDarkTheme, readInterface, setInterface } from "@/lib/interface";
 
 describe("device interface preference", () => {
+  it("defaults to dark even on a light-theme device", () => {
+    expect(isDarkTheme(undefined, false)).toBe(true);
+    expect(isDarkTheme(undefined, true)).toBe(true);
+  });
+  it("preserves explicitly selected themes", () => {
+    expect(isDarkTheme("light", true)).toBe(false);
+    expect(isDarkTheme("dark", false)).toBe(true);
+    expect(isDarkTheme("auto", false)).toBe(false);
+    expect(isDarkTheme("auto", true)).toBe(true);
+  });
   it("defaults to the current Android interface", () => {
     expect(readInterface({ getItem: () => null })).toBe("android");
   });

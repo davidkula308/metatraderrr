@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, CreditCard, FilePlus2, MoreHorizontal, Plus, TrendingUp } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { MoreHorizontal, Plus, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { getSpec } from "@/lib/market/symbols";
 import { closePrice, fmtMoney, positionProfit, summarize } from "@/lib/trading/calc";
@@ -10,6 +10,7 @@ import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
 import { useAppInterface } from "@/lib/interface";
+import { AccountCardIcon, NewOrderIcon, TradeSortIcon } from "../icons";
 
 type SortKey = "open" | "symbol" | "profit";
 
@@ -17,7 +18,7 @@ export function TradeSummary() {
   const s = useTerminal();
   const sum = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
   return (
-    <div className="px-4 py-2">
+    <div className="trade-summary border-b border-border px-4 py-3">
       <Row label="Balance:" value={fmtMoney(sum.balance)} />
       <Row label="Equity:" value={fmtMoney(sum.equity)} />
       {sum.margin > 0 && <Row label="Margin:" value={fmtMoney(sum.margin)} />}
@@ -234,26 +235,24 @@ export function TradeScreen() {
     <Page>
       {ios ? <header className="ios-trade-toolbar grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
         <div className="flex items-center gap-1">
-          <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}><CreditCard className="h-7 w-7" strokeWidth={2} /></IconBtn>
-          <IconBtn label="Sort" onClick={() => setSortMenu(true)}><ArrowDownUp className="h-7 w-7" strokeWidth={2} /></IconBtn>
+          <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}><AccountCardIcon className="h-7 w-7" /></IconBtn>
+          <IconBtn label="Sort" onClick={() => setSortMenu(true)}><TradeSortIcon className="h-7 w-7" /></IconBtn>
         </div>
         <div className={cn("min-w-0 text-center text-[20px] font-semibold", has && (sum.profit < 0 ? "text-down" : "text-up"))}>{has ? `${fmtMoney(sum.profit)} USD` : "USD"}</div>
         <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" strokeWidth={2} /></IconBtn>
       </header> : <TopBar
         title="Trade"
-        subtitle={`${fmtMoney(has ? sum.profit : s.account.balance)} USD`}
-        subtitleClass={has ? (sum.profit < 0 ? "text-down" : "text-up") : undefined}
         actions={
           <>
             <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}>
-              <CreditCard className="h-7 w-7" strokeWidth={2} />
+              <AccountCardIcon className="h-7 w-7" />
             </IconBtn>
             <IconBtn label="Sort" onClick={() => setSortMenu(true)}>
-              <ArrowDownUp className="h-7 w-7" strokeWidth={2} />
+              <TradeSortIcon className="h-7 w-7" />
             </IconBtn>
-            <Link to="/order" search={{ symbol: s.chart.symbol }} aria-label="New order" className="grid h-11 w-11 place-items-center rounded-full press">
-              <FilePlus2 className="h-7 w-7" strokeWidth={2} />
-            </Link>
+            <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}>
+              <NewOrderIcon className="h-7 w-7" />
+            </IconBtn>
           </>
         }
       />}

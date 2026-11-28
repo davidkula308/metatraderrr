@@ -20,7 +20,7 @@ import { useTerminal } from "@/lib/trading/store";
 import { summarize } from "@/lib/trading/calc";
 import { cn } from "@/lib/utils";
 import { useMailUnread } from "./mail";
-import { hydrateInterface, useAppInterface } from "@/lib/interface";
+import { hydrateInterface, isDarkTheme, useAppInterface } from "@/lib/interface";
 import { Button } from "@/components/ui/button";
 
 const DrawerCtx = createContext<{ open: boolean; setOpen: (v: boolean) => void }>({
@@ -41,7 +41,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const root = document.documentElement;
-    const update = () => root.classList.toggle("dark", config?.simTheme === "dark" || (config?.simTheme === "auto" && media.matches));
+    const update = () => root.classList.toggle("dark", isDarkTheme(config?.simTheme, media.matches));
     update();
     media.addEventListener("change", update);
     if (config?.logoBg) root.style.setProperty("--remote-logo-bg", config.logoBg);
@@ -102,7 +102,7 @@ export function TopBar({
             </div>
           </>
         ) : (
-          <div className="truncate font-condensed text-[21px] text-foreground">{title}</div>
+          <div className="truncate font-condensed text-[18px] text-foreground">{title}</div>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1 pr-1 text-icon">{actions}</div>
@@ -157,11 +157,11 @@ export function BottomNav() {
             key={t.to}
             to={t.to}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 text-[13px] font-medium tracking-wide",
+              "flex flex-col items-center justify-center gap-1 text-[13px] font-medium",
               active ? "text-primary" : "text-foreground",
             )}
           >
-            <Icon className={cn("h-6 w-6", !active && "text-icon")} />
+            <Icon className={cn("h-7 w-7", !active && "text-icon")} />
             {isTrade && hasPos && !ios ? (
               <span
                 className={cn(

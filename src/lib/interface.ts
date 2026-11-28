@@ -2,6 +2,9 @@ import { useSyncExternalStore } from "react";
 
 export type AppInterface = "android" | "ios";
 export const INTERFACE_KEY = "mt5sim:interface:v1";
+export function isDarkTheme(theme: "auto" | "dark" | "light" | undefined, systemDark: boolean): boolean {
+  return theme === "auto" ? systemDark : theme !== "light";
+}
 let current: AppInterface = "android";
 const listeners = new Set<() => void>();
 
