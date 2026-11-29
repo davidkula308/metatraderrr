@@ -23,9 +23,9 @@ export function TradeSummary() {
     <div className="trade-summary border-b border-border px-4 py-3">
       <Row label="Balance:" value={fmtMoney(sum.balance)} />
       <Row label="Equity:" value={fmtMoney(sum.equity)} />
-      {sum.margin > 0 && <Row label="Margin:" value={fmtMoney(sum.margin)} />}
+      <Row label="Margin:" value={fmtMoney(sum.margin)} />
       <Row label={<><span className="ios-free-margin-label">Free Margin:</span><span className="android-free-margin-label">Free margin:</span></>} value={fmtMoney(sum.freeMargin)} />
-      {sum.marginLevel !== null && <Row label="Margin Level (%):" value={fmtMoney(sum.marginLevel)} />}
+      <Row label="Margin Level (%):" value={sum.marginLevel === null ? "—" : fmtMoney(sum.marginLevel)} />
     </div>
   );
 }

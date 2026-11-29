@@ -29,6 +29,18 @@ describe("account math", () => {
   it("formats money with spaces like MT5", () => {
     expect(fmtMoney(1000)).toBe("1 000.00");
   });
+
+  it("free margin is equity minus the margin used by open trades", () => {
+    const sum = summarize(1000, [{ symbol: "XAUUSD", type: "buy", volume: 1, openPrice: 2000, swap: 0 }], { XAUUSD: { bid: 2001, ask: 2002 } }, 1000);
+    expect(sum.equity).toBe(1100);
+    expect(sum.margin).toBe(200);
+    expect(sum.freeMargin).toBe(900);
+  });
+
+  it("margin level is equity divided by used margin times 100", () => {
+    const sum = summarize(1000, [{ symbol: "XAUUSD", type: "buy", volume: 1, openPrice: 2000, swap: 0 }], { XAUUSD: { bid: 2001, ask: 2002 } }, 1000);
+    expect(sum.marginLevel).toBe(550);
+  });
 });
 
 describe("admin access", () => {
