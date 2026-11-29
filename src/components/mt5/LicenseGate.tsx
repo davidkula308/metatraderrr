@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { activateDevice, checkAccess, LICENSE_REMOVED, LICENSE_STORAGE } from '@/lib/licensing/client';
+import { activateDevice, checkOpeningAccess, LICENSE_STORAGE } from '@/lib/licensing/client';
 import { clearClientAccount } from '@/lib/trading/store';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
@@ -15,22 +15,22 @@ export function LicenseGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true, running = false;
-    // A device that was licensed last time opens straight into the app; the check runs quietly.
-    try { if (localStorage.getItem(LICENSE_STORAGE) && localStorage.getItem(LICENSE_REMOVED) !== '1' && localStorage.getItem('mt5-license-ok') === '1') { setAllowedState(true); } } catch { /* ignore */ }
+    // Verify at opening, not while the customer is using the app.
     const check = async () => {
       if (running) return;
       running = true;
       try {
-        const result = await checkAccess();
+        const result = await checkOpeningAccess();
         if (live) { setAllowed(result.allowed); setError(result.allowed ? '' : result.error || ''); }
-      } catch { if (live && (!localStorage.getItem(LICENSE_STORAGE) || localStorage.getItem('mt5-license-ok') !== '1')) { setAllowedState(false); setError('Unable to verify your license. Check your internet connection and try again.'); } }
+      } catch { if (live) { setAllowed(false); setError('Unable to verify your license. Check your internet connection and try again.'); } }
       finally { running = false; if (live) setChecking(false); }
     };
     void check();
-    const timer = setInterval(check, 15000);
-    const visible = () => { if (!document.hidden) void check(); };
-    document.addEventListener('visibilitychange', visible);
-    return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
+    const reopened = (event: PageTransitionEvent) => {
+      if (event.persisted) { setChecking(true); setAllowedState(false); void check(); }
+    };
+    window.addEventListener('pageshow', reopened);
+    return () => { live = false; window.removeEventListener('pageshow', reopened); };
   }, []);
   if (allowed) return children;
   if (checking) return <main className="flex min-h-dvh items-center justify-center bg-background"><p role="status" className="text-muted-foreground">Loading…</p></main>;
@@ -57,7 +57,7 @@ export function LicenseGate({ children }: { children: ReactNode }) {
           <Button className="h-12 w-full" disabled={busy || !key.trim() || !customerId.trim()}><KeyRound />{busy ? 'Activating…' : 'Activate license'}</Button>
         </form>
         <Button variant="ghost" className="mt-2 w-full" disabled={busy} onClick={async () => {
-          setBusy(true); try { const access = await checkAccess(); setAllowed(access.allowed); setError(access.error || (access.allowed ? '' : 'Enter a license key to continue')); }
+          setBusy(true); try { const access = await checkOpeningAccess(); setAllowed(access.allowed); setError(access.error || (access.allowed ? '' : 'Enter a license key to continue')); }
           catch { setError('Unable to verify your license. Check your connection.'); } finally { setBusy(false); }
         }}>Retry verification</Button>
       </>}

@@ -7,6 +7,13 @@ interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string }
 let identityPromise: Promise<Identity> | null = null;
 // Manager authority lasts only in this document's memory, never browser storage.
 let managerToken: string | null = null;
+// Screen admission is document-only, separate from fresh server authorization.
+let admittedCustomer: string | null = null;
+function forgetOpeningAccess() { admittedCustomer = null; }
+function admitCustomer(id: string) {
+  admittedCustomer = id;
+  window.addEventListener('pagehide', forgetOpeningAccess, { once: true });
+}
 export function forgetManagerSession() { managerToken = null; }
 function managerHeaders(): Record<string, string> {
   return managerToken ? { 'x-license-manager': managerToken } : {};
@@ -79,6 +86,24 @@ export async function checkAccess() {
   return licensingRequest<{ allowed: boolean; manager?: boolean; error?: string }>({ action: 'check', ...(id ? { proof: await deviceProof(id) } : {}) });
 }
 
+/** Manager login/copying never admits a customer; expiry is checked on each opening. */
+export async function checkOpeningAccess(): Promise<{ allowed: boolean; error?: string }> {
+  const id = localStorage.getItem(LICENSE_STORAGE);
+  if (!id || localStorage.getItem(LICENSE_REMOVED) === '1') {
+    forgetOpeningAccess();
+    return { allowed: false, error: 'Enter your Customer ID and license key to unlock' };
+  }
+  if (admittedCustomer === id) return { allowed: true };
+  const access = await checkAccess();
+  // A different activation/removal during verification cannot admit the old account.
+  if (localStorage.getItem(LICENSE_STORAGE) !== id || localStorage.getItem(LICENSE_REMOVED) === '1') return { allowed: false };
+  if (access.allowed && !access.manager) {
+    admitCustomer(id);
+    return { allowed: true };
+  }
+  return { allowed: false, error: access.error || 'Enter your Customer ID and license key to unlock' };
+}
+
 export interface CurrentDeviceLicense { keyLabel: string; customer: string; customerId: string; expiresAt: string | null }
 export async function currentDeviceLicense(): Promise<CurrentDeviceLicense | null> {
   const id = localStorage.getItem(LICENSE_STORAGE);
@@ -89,6 +114,7 @@ export async function currentDeviceLicense(): Promise<CurrentDeviceLicense | nul
 export async function removeDeviceLicense() {
   const id = localStorage.getItem(LICENSE_STORAGE);
   if (id) await licensingRequest({ action: 'remove-current-device', proof: await deviceProof(id) });
+  forgetOpeningAccess();
   localStorage.setItem(LICENSE_REMOVED, '1');
   localStorage.removeItem(LICENSE_STORAGE);
   localStorage.removeItem('mt5:customer-id');
@@ -116,6 +142,7 @@ export async function activateDevice(request: { key: string; customerId: string 
   localStorage.setItem('mt5:customer-id', result.customerId);
   localStorage.setItem('mt5-license-ok', '1');
   localStorage.removeItem(LICENSE_REMOVED);
+  admitCustomer(result.id);
   // Ask supported browsers to protect the saved installation identity from eviction.
   // This never stores manager authority, and a refusal must not undo activation.
   try { await navigator.storage?.persist?.(); } catch { /* browser keeps its normal storage policy */ }
