@@ -52,7 +52,7 @@ describe("remote trading rules", () => {
     for (let sequence = 0; sequence < 24; sequence++) {
       expect(tradeWins(sequence, "win")).toBe(true);
       expect(tradeWins(sequence)).toBe(true);
-      expect(tradeWins(sequence, "winlose")).toBe(sequence % 8 < 6);
+      expect(tradeWins(sequence, "winlose")).toBe(sequence % 4 < 3);
     }
   });
   it.each(["win", undefined] as const)("remote outcome %s settles every entry in profit beyond eight trades", (outcome) => {

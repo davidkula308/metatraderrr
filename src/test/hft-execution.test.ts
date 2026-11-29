@@ -23,7 +23,7 @@ describe("HFT execution contract", () => {
     expect(six.positions).toHaveLength(6);
     expect(six.positions.map(p => p.openTime - now)).toEqual([0, 100, 3000, 3100, 6000, 6100]);
   });
-  it("explicit twenty-second holds are retained with six wins then two small losses", () => {
+  it("explicit twenty-second holds are retained with three wins then one small loss", () => {
     const s = applyRemoteConfig(gold(), { botRunning: true, symbol: "XAUUSD", lot: 0.01, tradesPerWave: 8, continuity: "single", holdSec: 20, groupIntervalSec: 3, outcome: "winlose" }, now);
     expect(advanceTo(s, now + 19999).history).toHaveLength(0);
     const first = advanceTo(s, now + 20000);
@@ -32,8 +32,7 @@ describe("HFT execution contract", () => {
     const closed = advanceTo(s, now + 33000);
     expect(closed.history).toHaveLength(8);
     const byOpen = [...closed.history].sort((a, b) => a.openTime - b.openTime);
-    expect(byOpen.slice(0, 6).every(p => p.profit > 0)).toBe(true);
-    expect(byOpen.slice(6).every(p => p.profit < 0)).toBe(true);
+    expect(byOpen.map(p => p.profit > 0)).toEqual([true, true, true, false, true, true, true, false]);
     expect(closed.history.filter(p => p.profit > 0)).toHaveLength(6);
     expect(closed.history.filter(p => p.profit < 0)).toHaveLength(2);
     for (const p of closed.history) {

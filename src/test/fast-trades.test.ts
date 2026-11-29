@@ -53,7 +53,7 @@ function checkRules(s: TerminalState) {
 }
 
 describe("fast simulated trades", () => {
-  it("admin bot: eight staggered trades close with six wins then two losses", () => {
+  it("admin bot: eight staggered trades close with three wins then one loss", () => {
     const base = gold();
     const s0 = startEngine({ ...base, admin: { ...base.admin, symbol: "XAUUSD", trades: 8, lot: 0.01, mode: "once", closeOn: "profit", startMode: "now" }, lastTick: now }, now);
     const { s, overlap } = run(s0, 30000);

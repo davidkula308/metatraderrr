@@ -26,9 +26,9 @@ export function rollingGroupSize(rnd: () => number = Math.random): number { retu
 export function rollingGap(rnd: () => number = Math.random): number { return 500 + Math.round(rnd() * 500); }
 export function rollingLife(rnd: () => number = Math.random): number { return 1500 + Math.round(rnd() * 500); }
 
-/** Only an explicit mixed outcome selects six wins followed by two small losses. */
+/** Only an explicit mixed outcome selects three wins followed by one small loss. */
 export function tradeWins(sequence: number, outcome?: "win" | "winlose"): boolean {
-  return outcome !== "winlose" || sequence % 8 < 6;
+  return outcome !== "winlose" || sequence % 4 < 3;
 }
 
 /** Open one rapid simulated trade at its own price with its own close deadline. */

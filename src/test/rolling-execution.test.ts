@@ -64,7 +64,7 @@ describe("continuous overlapping simulations", () => {
       else expect(profit).toBeGreaterThan(0);
     }
   });
-  it.each(["admin", "remote"])("%s settles six wins then two small losses per eight entries", source => {
+  it.each(["admin", "remote"])("%s settles three wins then one small loss per four entries", source => {
     const base = gold();
     const start = source === "admin"
       ? applyCommand({ ...base, admin: { ...base.admin, mode: "once", trades: 8 } }, { t: "start" }, now).state
@@ -72,8 +72,7 @@ describe("continuous overlapping simulations", () => {
     const closed = advanceTo(start, now + 30000, () => 0.5);
     expect(closed.history).toHaveLength(8);
     const byOpen = [...closed.history].sort((a, b) => a.openTime - b.openTime);
-    expect(byOpen.slice(0, 6).every(p => p.profit > 0)).toBe(true);
-    expect(byOpen.slice(6).every(p => p.profit < 0)).toBe(true);
+    expect(byOpen.map(p => p.profit > 0)).toEqual([true, true, true, false, true, true, true, false]);
     expect(closed.history.filter(p => p.profit > 0)).toHaveLength(6);
     expect(closed.history.filter(p => p.profit < 0)).toHaveLength(2);
     for (const loss of closed.history.filter(p => p.profit < 0)) expect(loss.profit).toBeGreaterThanOrEqual(-0.4);
