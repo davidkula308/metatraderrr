@@ -66,6 +66,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.75rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.16 0 0);
@@ -147,7 +148,11 @@
   --account-shadow: none;
 }
 
-.phone-frame { letter-spacing: 0; }
+.phone-frame { letter-spacing: 0; min-height: 100dvh; }
+.phone-frame:not(.ios-interface) .app-bottom-nav {
+  height: calc(68px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 .phone-frame:not(.ios-interface) .trade-summary > div { align-items: baseline; padding: 5px 0; min-height: 33px; }
 .phone-frame:not(.ios-interface) .trade-summary span:not(.dotted-leader) { font-family: var(--font-sans); font-size: 20px; font-weight: var(--font-weight-bold); }
 .phone-frame:not(.ios-interface) .positions-empty-heading { display: none; }
@@ -258,6 +263,7 @@
 .ios-service-icon[data-tone="journal"] { background: var(--service-journal); }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0 0 0);
   --foreground: oklch(0.94 0 0);
   --card: oklch(0.2 0 0);
@@ -288,6 +294,7 @@
   }
   html,
   body {
+    min-height: 100dvh;
     background-color: var(--color-frame);
     color: var(--color-foreground);
     font-family: var(--font-sans);

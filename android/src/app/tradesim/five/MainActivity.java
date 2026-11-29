@@ -20,7 +20,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     static final String HOST = BuildConfig.HOST;
     static final String START_URL = "https://" + HOST + "/?app=android";
-    static final int VERSION_CODE = 2;
+    static final int VERSION_CODE = 3;
 
     private WebView web;
 
@@ -28,17 +28,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Window w = getWindow();
-        int theme = Color.parseColor(BuildConfig.THEME_COLOR);
-        w.setStatusBarColor(theme);
-        w.setNavigationBarColor(theme);
-        if (Build.VERSION.SDK_INT >= 26) {
-            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        } else {
-            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-        }
+        applyTheme(true);
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor(BuildConfig.BACKGROUND_COLOR));
+        web.setBackgroundColor(Color.BLACK);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -48,6 +41,13 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (HOST.equals(Uri.parse(url).getHost())) {
+                    view.evaluateJavascript("AndroidApp.setDarkTheme(document.documentElement.classList.contains('dark'))", null);
+                }
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -80,6 +80,21 @@ public class MainActivity extends Activity {
         }
     }
 
+    void applyTheme(boolean dark) {
+        Window w = getWindow();
+        int color = dark ? Color.BLACK : Color.WHITE;
+        w.setStatusBarColor(color);
+        w.setNavigationBarColor(color);
+        if (Build.VERSION.SDK_INT >= 29) {
+            w.setNavigationBarContrastEnforced(false);
+            w.setStatusBarContrastEnforced(false);
+        }
+        int flags = dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (!dark && Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        w.getDecorView().setSystemUiVisibility(flags);
+        if (web != null) web.setBackgroundColor(color);
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
@@ -94,6 +109,11 @@ public class MainActivity extends Activity {
 
     /** Called from the web app ("Fetch latest updates"). */
     class Bridge {
+        @JavascriptInterface
+        public void setDarkTheme(boolean dark) {
+            runOnUiThread(() -> applyTheme(dark));
+        }
+
         @JavascriptInterface
         public int versionCode() {
             return VERSION_CODE;

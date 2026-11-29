@@ -45,6 +45,8 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
       const dark = isDarkTheme(config?.simTheme, media.matches);
       root.classList.toggle('dark', dark);
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#ffffff');
+      const android = (window as Window & { AndroidApp?: { setDarkTheme?: (dark: boolean) => void } }).AndroidApp;
+      android?.setDarkTheme?.(dark);
     };
     update();
     media.addEventListener("change", update);
