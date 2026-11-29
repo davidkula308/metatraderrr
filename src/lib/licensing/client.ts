@@ -116,5 +116,8 @@ export async function activateDevice(request: { key: string; customerId: string 
   localStorage.setItem('mt5:customer-id', result.customerId);
   localStorage.setItem('mt5-license-ok', '1');
   localStorage.removeItem(LICENSE_REMOVED);
+  // Ask supported browsers to protect the saved installation identity from eviction.
+  // This never stores manager authority, and a refusal must not undo activation.
+  try { await navigator.storage?.persist?.(); } catch { /* browser keeps its normal storage policy */ }
   return result;
 }
