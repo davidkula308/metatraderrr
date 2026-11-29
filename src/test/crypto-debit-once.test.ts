@@ -22,8 +22,8 @@ vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
   async rpc(_name: string, a: { p_account: string; p_expected: number; p_state: unknown; p_transfer: Record<string, unknown> }) {
     db.rpcCalls++;
     if (db.fail) return { data: null, error: { code: 'XX000', message: 'internal detail', details: null, hint: null } };
-    const ex = db.transfers.find(r => r.transfer_id === a.p_transfer.transfer_id);
-    if (ex) return { data: ex.account_id === a.p_account ? 'exists' : 'foreign_request', error: null };
+    const ex = db.transfers.find(r => r['transfer_id'] === a.p_transfer['transfer_id']);
+    if (ex) return { data: ex['account_id'] === a.p_account ? 'exists' : 'foreign_request', error: null };
     if (db.account!.version !== a.p_expected) return { data: 'conflict', error: null };
     db.account = { state: a.p_state, version: db.account!.version + 1 };
     db.transfers.push({ ...a.p_transfer, status: 'debited', delivery_status: 'pending', delivery_attempts: 0 });
@@ -37,7 +37,7 @@ const input = { transferId: 'withdrawal_once_test', amount: 25, address: 'TMadeU
 
 beforeEach(() => {
   const s = initialState(Date.now());
-  s.account = { ...s.account, login: 7001, balance: 100, deposit: 100, withdrawal: 0 } as typeof s.account;
+  s.account = { ...s.account, login: '7001', balance: 100, deposit: 100, withdrawal: 0 };
   db.account = { state: toShared(s), version: 1 }; db.transfers = []; db.rpcCalls = 0; db.fail = false;
 });
 
