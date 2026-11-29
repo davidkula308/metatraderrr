@@ -1,0 +1,1 @@
+- Build launcher resources from the current online manifest/icon, never a stale default; keep downloads on the published host and retain the release keystore. Why: installation branding and signed updates must match the live app.

@@ -20,7 +20,7 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     static final String HOST = BuildConfig.HOST;
     static final String START_URL = "https://" + HOST + "/?app=android";
-    static final int VERSION_CODE = 3;
+    static final int VERSION_CODE = 4;
 
     private WebView web;
 
@@ -109,6 +109,11 @@ public class MainActivity extends Activity {
 
     /** Called from the web app ("Fetch latest updates"). */
     class Bridge {
+        @JavascriptInterface
+        public void downloadApk() {
+            runOnUiThread(() -> openOutside(Uri.parse("https://" + HOST + "/downloads/tradesim5.apk?t=" + System.currentTimeMillis())));
+        }
+
         @JavascriptInterface
         public void setDarkTheme(boolean dark) {
             runOnUiThread(() -> applyTheme(dark));

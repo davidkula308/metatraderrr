@@ -9,16 +9,12 @@ BT="$SDK/build-tools/34.0.0"
 JAR="$SDK/platforms/android-34/android.jar"
 VERSION_CODE="$(grep -o 'VERSION_CODE = [0-9]*' "$HERE/src/app/tradesim/five/MainActivity.java" | grep -o '[0-9]*$')"
 OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT"' EXIT
 # App name, colours and site address come from the web project, never hardcoded here.
-APP_NAME="$(grep -o 'DEFAULT_APP_NAME = "[^"]*"' "$ROOT/src/lib/app/branding.server.ts" | sed 's/.*= "//;s/"$//')"
-THEME="$(grep -o 'theme_color: "#[0-9a-fA-F]*"' "$ROOT/src/routes/api/public/manifest.ts" | grep -o '#[0-9a-fA-F]*')"
-BG="$(grep -o 'background_color: "#[0-9a-fA-F]*"' "$ROOT/src/routes/api/public/manifest.ts" | grep -o '#[0-9a-fA-F]*')"
 HOST="${APP_HOST:?set APP_HOST to the published site host}"
-mkdir -p "$OUT/values" "$OUT/gen/app/tradesim/five"
-printf '<resources><string name="app_name">%s</string></resources>\n' "$APP_NAME" > "$OUT/values/strings.xml"
-printf 'package app.tradesim.five;\nfinal class BuildConfig { static final String HOST = "%s"; static final String THEME_COLOR = "%s"; static final String BACKGROUND_COLOR = "%s"; }\n' "$HOST" "$THEME" "$BG" > "$OUT/gen/app/tradesim/five/BuildConfig.java"
+python3 "$HERE/prepare-branding.py" "${BRANDING_URL:-https://$HOST}" "$OUT" "$HOST"
 
-"$BT/aapt2" compile --dir "$HERE/res" -o "$OUT/res.zip"
+"$BT/aapt2" compile --dir "$OUT/res" -o "$OUT/res.zip"
 "$BT/aapt2" compile "$OUT/values/strings.xml" -o "$OUT/strings.zip"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest "$HERE/AndroidManifest.xml" \

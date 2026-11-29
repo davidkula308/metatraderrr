@@ -6,7 +6,7 @@ import { Bell, ChevronRight, QrCode,  Download, ExternalLink, Loader2, MessageCi
 import { toast } from "sonner";
 import { getCalendar, getNews } from "@/lib/market/market.functions";
 import { fmtMoney } from "@/lib/trading/calc";
-import { APK_URL, applyUpdate, fetchLatestUpdate, isAndroidApp } from "@/lib/app-update";
+import { downloadApk, applyUpdate, fetchLatestUpdate, isAndroidApp } from "@/lib/app-update";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { setState, unlockAdmin, useTerminal } from "@/lib/trading/store";
 import type { UiSettings } from "@/lib/trading/types";
@@ -218,11 +218,11 @@ export function SettingsScreen() {
     if (r.kind === "updating") toast("New version found — updating…");
     else if (r.kind === "latest") toast("You have the latest version");
     else if (r.kind === "offline") toast("No connection. Try again later");
-    else
-      toast("A new version of the app is available", {
-        action: { label: "Download", onClick: () => window.open(r.url, "_blank") },
-        cancel: { label: "Refresh", onClick: () => void applyUpdate() },
-      });
+    else {
+      downloadApk();
+      toast("Downloading the updated APK — open the file to install it");
+      void applyUpdate();
+    }
   };
   const toggle = (k: keyof UiSettings) => (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
   const sw = (k: keyof UiSettings) => <Switch checked={s.settings[k]} onCheckedChange={toggle(k)} />;
@@ -259,16 +259,9 @@ export function SettingsScreen() {
             setPin("");
           }}
         />
+        <SettingRow title="Install APK" sub={inApp ? "Download the latest Android installation" : "Download and install the Android app"} right={<Download className="h-5 w-5 text-primary" />} onClick={downloadApk} />
         {!inApp && (
           <>
-            <a href={APK_URL} download="TradeSim5.apk" className="block">
-              <SettingRow
-                title="Download APK File"
-                sub="Android app for this account"
-                right={<Download className="h-5 w-5 text-primary" />}
-                onClick={() => toast("Downloading the app… open the file to install it")}
-              />
-            </a>
             <SettingRow
               title="Install App"
               sub="Add to your home screen"

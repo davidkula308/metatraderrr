@@ -3,9 +3,18 @@ interface AndroidBridge {
   versionCode: () => number;
   reload: () => void;
   clearCacheAndReload: () => void;
+  downloadApk?: () => void;
 }
 
-export const APK_URL = "/downloads/tradesim5.apk";
+export const APP_ORIGIN = "https://metatraderrr.lovable.app";
+export const APK_URL = `${APP_ORIGIN}/downloads/tradesim5.apk`;
+
+/** Native updates must come from the published installation, never a preview host. */
+export function downloadApk() {
+  const bridge = androidBridge();
+  if (bridge?.downloadApk) bridge.downloadApk();
+  else window.location.assign(`${APK_URL}?t=${Date.now()}`);
+}
 
 export function androidBridge(): AndroidBridge | null {
   if (typeof window === "undefined") return null;
@@ -61,11 +70,11 @@ export async function fetchLatestUpdate(): Promise<UpdateResult> {
   const bridge = androidBridge();
   if (bridge) {
     try {
-      const info = (await (await fetch(`/downloads/app.json?t=${Date.now()}`, { cache: "no-store" })).json()) as {
+      const info = (await (await fetch(`${APP_ORIGIN}/downloads/app.json?t=${Date.now()}`, { cache: "no-store" })).json()) as {
         versionCode: number;
         url: string;
       };
-      if (info.versionCode > bridge.versionCode()) return { kind: "newApk", url: info.url };
+      if (info.versionCode > bridge.versionCode()) return { kind: "newApk", url: APK_URL };
     } catch {
       /* no app info: just refresh the site */
     }

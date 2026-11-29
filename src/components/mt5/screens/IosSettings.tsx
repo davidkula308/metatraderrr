@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useTerminal } from "@/lib/trading/store";
-import { APK_URL } from "@/lib/app-update";
+import { downloadApk } from "@/lib/app-update";
 import { toast } from "sonner";
 
 function Item({ icon: Icon, title, sub, tone = "community", children, onClick }: {
@@ -48,7 +48,8 @@ export function IosSettings({ onAdmin, onUpdates, checking, install, inApp, chil
     <section className="ios-settings-group">
       <Item icon={ShieldCheck} title="Admin" onClick={onAdmin} />
       <Item icon={checking ? Loader2 : RefreshCw} title="Fetch latest updates" onClick={onUpdates} />
-      {!inApp && <><Button variant="ghost" asChild className="ios-setting-row"><a href={APK_URL} download="TradeSim5.apk"><span data-tone="mail" className="ios-service-icon"><Download className="h-6 w-6" /></span><span className="min-w-0 flex-1 text-left text-[18px] font-semibold">Download APK File</span><ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" /></a></Button><Item icon={Download} tone="mail" title="Install App" onClick={install} /><p className="px-4 py-3 text-[12px] text-muted-foreground">Publish the app before downloading. Android will ask permission to install from unknown sources.</p></>}
+      <Item icon={Download} tone="mail" title="Install APK" onClick={downloadApk} />
+      {!inApp && <><Item icon={Download} tone="mail" title="Install App" onClick={install} /><p className="px-4 py-3 text-[12px] text-muted-foreground">Publish the app before downloading. Android will ask permission to install from unknown sources.</p></>}
       <LinkedItem to="/about" icon={Globe} title="About" sub="MetaTrader 5" />
     </section>
   </div>;
