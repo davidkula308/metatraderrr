@@ -57,6 +57,13 @@
       "when": 1795939794677,
       "tag": "0007_manager_activate_current_device",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795953545704,
+      "tag": "0008_add_binance_account_pairing",
+      "breakpoints": true
     }
   ]
 }

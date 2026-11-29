@@ -5,7 +5,8 @@ import { connectedIdentity, identityAuthorityForHash } from './accounts.server';
 import { mintIdentityProof, publicIdentity, verifyIdentityProof, type IdentityAuthority } from './identity-proof';
 
 const headers = { 'Cache-Control': 'no-store' };
-const scopes = ['broker-read', 'broker-write', 'crypto-read'];
+const brokerScopes = ['broker-read', 'broker-write'];
+const binanceScopes = ['crypto-read'];
 const secret = () => {
   const value = process.env['MT5_IDENTITY_PROOF_SECRET'];
   if (!value || value.length < 32) throw new AccountAccessError(503, 'identity_service_unavailable');
@@ -33,7 +34,7 @@ export async function issueAccountIdentity(request: Request): Promise<Response> 
   const binance = !broker && await brokerAuthorized(request, process.env['BINANCEE_SIMULATOR_READ_KEY']);
   if (!broker && !binance) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers });
   try {
-    const authority = await connectedIdentity(request, scopes, broker ? 'exness' : 'binance');
+    const authority = await connectedIdentity(request, broker ? brokerScopes : binanceScopes, broker ? 'exness' : 'binance');
     const signed = await proofForIdentity(authority);
     return Response.json({ ok: true, identity: { environmentId: authority.environmentId, sourceAccount: authority.sourceAccount, scope: authority.scope }, ...signed }, { headers });
   } catch (error) {

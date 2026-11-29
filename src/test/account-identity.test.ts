@@ -85,13 +85,21 @@ describe('account identity endpoints', () => {
     expect(await verified.json()).toEqual({ ok: true, identity: { environmentId: a, sourceAccount: '5001', scope: 'broker-write', app: 'exness' } });
     expect((await verifyAccountIdentity(verifyRequest(body.proof, 'test-broker'))).status).toBe(401);
   });
-  it('supports the existing Binance read service and crypto-read connection without write permission', async () => {
+  it('supports only crypto-read Binance tokens and returns the complete identity proof reply', async () => {
     const row = database.rows['account_connections']?.[0];
     if (!row) throw new Error('Missing fixture');
+    expect((await issueAccountIdentity(getRequest(token, 'test-read'))).status).toBe(403);
     row['scope'] = 'crypto-read'; row['proof_app'] = 'binance';
+    expect((await issueAccountIdentity(getRequest())).status).toBe(403);
     const response = await issueAccountIdentity(getRequest(token, 'test-read'));
     expect(response.status).toBe(200);
-    expect((await response.json() as { identity: { scope: string } }).identity.scope).toBe('crypto-read');
+    const body = await response.json() as { ok: boolean; proof: string; expiresAt: number; identity: unknown };
+    expect(body.ok).toBe(true);
+    expect(body.identity).toEqual({ environmentId: a, sourceAccount: '5001', scope: 'crypto-read' });
+    expect(body.proof.length).toBeGreaterThan(100);
+    expect(body.expiresAt).toBe(now + 300_000);
+    const verified = await verifyAccountIdentity(verifyRequest(body.proof));
+    expect(await verified.json()).toEqual({ ok: true, identity: { environmentId: a, sourceAccount: '5001', scope: 'crypto-read', app: 'binance' } });
   });
   it('rejects an expired proof at the verification endpoint', async () => {
     const signed = await mintIdentityProof(authority, secret, now - 300_000);

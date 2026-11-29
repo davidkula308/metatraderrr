@@ -19,7 +19,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4) }),
   z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
   z.object({ action: z.literal('identifier'), current: credential, replacement: credential }),
-  z.object({ action: z.literal('pair'), id: z.uuid(), target: z.enum(['remote', 'exness']) }),
+  z.object({ action: z.literal('pair'), id: z.uuid(), target: z.enum(['remote', 'exness', 'binance']) }),
   z.object({ action: z.literal('activate-current-device'), id: z.uuid(), proof: proofSchema }),
 ]);
 const SESSION_COOKIE = 'mt5_license_manager';
@@ -178,10 +178,10 @@ export async function handleLicensing(request: Request): Promise<Response> {
     if (data.action === 'pair') {
       const license = await db.from('app_licenses').select('status,apps,device_id,expires_at,account_access_version').eq('id', data.id).single();
       if (license.error) throw new Error('License not found');
-      const app = data.target === 'remote' ? 'remote' : 'broker';
+      const app = data.target === 'remote' ? 'remote' : data.target === 'binance' ? 'binance' : 'broker';
       if (license.data.status !== 'active' || (license.data.expires_at && Date.parse(license.data.expires_at) <= Date.now())) return respond({ error: 'This license is not active' }, 409);
       if (!license.data.device_id) return respond({ error: 'Activate this license in MT5 first' }, 409);
-      if (!license.data.apps.includes(app)) return respond({ error: `Allow ${data.target === 'remote' ? 'Remote' : 'Broker'} on this license first, then save apps` }, 409);
+      if (!license.data.apps.includes(app)) return respond({ error: `Allow ${data.target === 'remote' ? 'Remote' : data.target === 'binance' ? 'Binance' : 'Broker'} on this license first, then save apps` }, 409);
       const code = `MT5-LINK-${hex(crypto.getRandomValues(new Uint8Array(16)).buffer).toUpperCase()}`;
       const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
       const cleared = await db.from('account_pairings').delete().eq('account_id', data.id).eq('target', data.target).is('consumed_at', null);
