@@ -158,7 +158,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   let sequence = s.engine.entriesOpened ?? 0;
   while (nb.toOpen > 0 && at <= now) {
     const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : nb.side;
-    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, tradeWins(sequence));
+    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, tradeWins(sequence, "winlose"));
     s = res.state;
     if (res.ticket !== null) sequence++;
     nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };

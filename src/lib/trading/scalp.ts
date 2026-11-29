@@ -26,8 +26,10 @@ export function rollingGroupSize(rnd: () => number = Math.random): number { retu
 export function rollingGap(rnd: () => number = Math.random): number { return 500 + Math.round(rnd() * 500); }
 export function rollingLife(rnd: () => number = Math.random): number { return 1500 + Math.round(rnd() * 500); }
 
-/** Six profitable fills followed by two smaller losses, independent of batch boundaries. */
-export function tradeWins(sequence: number): boolean { return sequence % 8 < 6; }
+/** Only an explicit mixed outcome selects six wins followed by two small losses. */
+export function tradeWins(sequence: number, outcome?: "win" | "winlose"): boolean {
+  return outcome !== "winlose" || sequence % 8 < 6;
+}
 
 /** Open one rapid simulated trade at its own price with its own close deadline. */
 export function scalpOpen(

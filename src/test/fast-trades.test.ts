@@ -60,8 +60,8 @@ describe("fast simulated trades", () => {
     checkRules(s);
     expect(overlap).toBe(true);
   });
-  it("remote control: same rules", () => {
-    const s0 = { ...applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 8, symbol: "XAUUSD", lot: 0.01, continuity: "single", outcome: "win" }, now), lastTick: now };
+  it("remote control: explicit winlose retains the mixed rules", () => {
+    const s0 = { ...applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 8, symbol: "XAUUSD", lot: 0.01, continuity: "single", outcome: "winlose" }, now), lastTick: now };
     const { s, overlap } = run(s0, 30000);
     checkRules(s);
     expect(overlap).toBe(true);

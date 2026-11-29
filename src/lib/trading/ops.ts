@@ -172,7 +172,8 @@ export function targetClosePrice(s: TerminalState, p: Position, profit: number, 
   const spec = getSpec(p.symbol);
   const units = p.volume * spec.contract * rateToUSD(spec.quote, s.display);
   const dir = p.type === "buy" ? 1 : -1;
-  const price = p.openPrice + (dir * (profit - p.swap - p.commission)) / Math.max(1e-9, units);
+  // The target is price profit; settlement adds swap and commission separately.
+  const price = p.openPrice + (dir * profit) / Math.max(1e-9, units);
   return digits === undefined ? price : Number(price.toFixed(digits));
 }
 

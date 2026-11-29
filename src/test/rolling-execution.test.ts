@@ -68,7 +68,7 @@ describe("continuous overlapping simulations", () => {
     const base = gold();
     const start = source === "admin"
       ? applyCommand({ ...base, admin: { ...base.admin, mode: "once", trades: 8 } }, { t: "start" }, now).state
-      : applyRemoteConfig(base, { botRunning: true, continuity: "single", tradesPerWave: 8 }, now);
+      : applyRemoteConfig(base, { botRunning: true, continuity: "single", tradesPerWave: 8, outcome: "winlose" }, now);
     const closed = advanceTo(start, now + 30000, () => 0.5);
     expect(closed.history).toHaveLength(8);
     const byOpen = [...closed.history].sort((a, b) => a.openTime - b.openTime);

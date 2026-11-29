@@ -14,8 +14,8 @@ function targetPrice(s: TerminalState, p: TerminalState["positions"][number], wi
   const pip = point(spec) * (spec.digits === 3 || spec.digits === 5 ? 10 : 1);
   const distance = Math.max(pip, (s.remote?.config.entryPips ?? 20) * pip);
   const amount = Math.max(0.01, distance * units);
-  // Net outcome includes swap and commission, not just the price movement.
-  const gross = (win ? amount : -amount) - p.swap - p.commission;
+  // Price profit is independent of separately settled swap and commission.
+  const gross = win ? amount : -amount;
   return Number((p.openPrice + (p.type === "buy" ? 1 : -1) * gross / units).toFixed(spec.digits));
 }
 
@@ -138,7 +138,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
     while (left > 0 && at <= now) {
       const mode = cfg.execMode ?? "buy";
       const side = mode === "sell" ? "sell" : mode === "buy" ? "buy" : mode === "candle" ? ((s.display[execution.symbol]?.dir ?? 1) < 0 ? "sell" : "buy") : sequence % 2 === 0 ? "buy" : "sell";
-      const res = scalpOpen(s, execution.symbol, side, execution.lot, at, Math.random, tradeWins(sequence), {
+      const res = scalpOpen(s, execution.symbol, side, execution.lot, at, Math.random, tradeWins(sequence, cfg.outcome), {
         remoteSequence: sequence, swap: cfg.swap ?? 0, commission: cfg.commission ?? 0,
       });
       s = res.state;

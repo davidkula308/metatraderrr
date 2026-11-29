@@ -6,6 +6,7 @@ import { applyRemoteConfig, remoteTick } from "@/lib/trading/remote";
 import { publicRemote, remoteConfigSchema } from "@/lib/trading/remote-config";
 import { handleRemoteRequest } from "@/lib/trading/remote-receiver.server";
 import { summarize } from "@/lib/trading/calc";
+import { tradeWins } from "@/lib/trading/scalp";
 
 vi.stubGlobal("crypto", webcrypto);
 const key = "fixture-only-not-a-deployment-key";
@@ -47,6 +48,66 @@ describe("remote receiver security", () => {
 });
 
 describe("remote trading rules", () => {
+  it("tradeWins returns true unless the outcome explicitly selects winlose", () => {
+    for (let sequence = 0; sequence < 24; sequence++) {
+      expect(tradeWins(sequence, "win")).toBe(true);
+      expect(tradeWins(sequence)).toBe(true);
+      expect(tradeWins(sequence, "winlose")).toBe(sequence % 8 < 6);
+    }
+  });
+  it.each(["win", undefined] as const)("remote outcome %s settles every entry in profit beyond eight trades", (outcome) => {
+    const started = applyRemoteConfig(gold(), {
+      botRunning: true, symbol: "XAUUSD", lot: 0.01, tradesPerWave: 16,
+      continuity: "single", execMode: "both", holdSec: 20, groupIntervalSec: 3,
+      ...(outcome === undefined ? {} : { outcome }),
+    }, now);
+    const finished = advanceTo(started, now + 60_000);
+    expect(finished.history).toHaveLength(16);
+    expect(finished.positions).toHaveLength(0);
+    expect(new Set(finished.history.map(p => p.type)).size).toBe(2);
+    for (const p of finished.history) {
+      expect(p.profit).toBeGreaterThan(0);
+      expect(p.profit).toBeCloseTo(p.targetProfit ?? 0, 2);
+      expect(p.closeTime - p.openTime).toBe(20_000);
+    }
+  });
+  it.each(["automatic", "manual", "stop"] as const)("%s closes keep price profit independent of swap and commission", (closeMode) => {
+    const started = applyRemoteConfig(gold(), {
+      botRunning: true, symbol: "XAUUSD", lot: 0.01, tradesPerWave: 8,
+      continuity: "single", execMode: "both", outcome: "win", holdSec: 20,
+      groupIntervalSec: 3, profitMin: 1.1, profitMax: 1.1, swap: 5, commission: -0.2,
+    }, now);
+    const opened = advanceTo(started, now + 9100);
+    expect(opened.positions).toHaveLength(8);
+    const finished = closeMode === "automatic" ? advanceTo(opened, now + 40_000)
+      : applyCommand(opened, closeMode === "stop" ? { t: "stop" }
+        : { t: "close", tickets: opened.positions.map(p => p.ticket) }, now + 9101).state;
+    expect(finished.history).toHaveLength(8);
+    for (const p of finished.history) {
+      const direction = p.type === "buy" ? 1 : -1;
+      expect(direction * (p.closePrice - p.openPrice) * p.volume * 100).toBeCloseTo(1.1, 2);
+      expect(p.profit).toBe(1.1);
+      expect(p.swap).toBe(5);
+      expect(p.commission).toBe(-0.2);
+    }
+    expect(finished.account.balance - started.account.balance).toBeCloseTo(8 * (1.1 + 5 - 0.2), 2);
+    expect(finished.deals.filter(d => d.entry === "out").map(d => d.profit)).toEqual(Array(8).fill(1.1));
+  });
+  it("close-all price profit is not reduced by a larger positive swap", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      let s = applyCommand(gold(), { t: "open", symbol: "XAUUSD", side: "sell", volume: 0.01 }, now).state;
+      const balance = s.account.balance;
+      s = applyRemoteConfig(s, { swap: 50, commission: -0.2, entryPips: 20, closeAllNonce: 1 }, now + 1);
+      const trade = s.history[0];
+      if (!trade) throw new Error("Trade did not close");
+      // Existing one-point slippage on a sell leaves $0.19 price profit.
+      expect(trade.profit).toBe(0.19);
+      expect(s.account.balance - balance).toBeCloseTo(0.19 + 50 - 0.2, 2);
+    } finally {
+      random.mockRestore();
+    }
+  });
   it("an increasing closeAllNonce closes all positions in profit only once", () => {
     let s = applyCommand(gold(), { t: "open", symbol: "XAUUSD", side: "sell", volume: 0.01 }, now).state;
     s = applyRemoteConfig(s, { closeAllNonce: 1 }, now + 1);
