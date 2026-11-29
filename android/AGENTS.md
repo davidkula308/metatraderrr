@@ -1,1 +1,2 @@
 - Build launcher resources from the current online manifest/icon, never a stale default; keep downloads on the published host and retain the release keystore. Why: installation branding and signed updates must match the live app.
+- Support trusted-origin JavaScript dialogs, file selection and clipboard in WebChromeClient/the bridge, and keep native text zoom at 100%. Why: installed controls and text must match the web app without bypassing confirmations.

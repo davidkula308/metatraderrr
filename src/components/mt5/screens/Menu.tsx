@@ -2,11 +2,12 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronRight, QrCode, Download, ExternalLink, MessageCircle, Plus, Search, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, QrCode, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getCalendar, getNews } from "@/lib/market/market.functions";
 import { fmtMoney } from "@/lib/trading/calc";
-import { downloadApk, isAndroidApp } from "@/lib/app-update";
+import { downloadApk, applyUpdate, fetchLatestUpdate, isAndroidApp } from "@/lib/app-update";
+import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { setState, unlockAdmin, useTerminal } from "@/lib/trading/store";
 import type { UiSettings } from "@/lib/trading/types";
@@ -181,15 +182,15 @@ export function JournalScreen() {
 }
 
 function SettingRow({ title, sub, right, onClick }: { title: string; sub?: string; right?: ReactNode; onClick?: () => void }) {
-  return (
-    <div onClick={onClick} className={cn("flex min-h-[62px] items-center gap-3 border-b border-border px-4 py-2", onClick && "press cursor-pointer")}>
+  const content = <>
       <div className="min-w-0 flex-1">
         <div className="text-[16px] text-foreground">{title}</div>
         {sub && <div className="text-[13px] text-muted-foreground">{sub}</div>}
       </div>
       {right}
-    </div>
-  );
+    </>;
+  const rowClass = "flex min-h-[62px] items-center gap-3 border-b border-border px-4 py-2";
+  return onClick ? <Button variant="ghost" onClick={onClick} className={cn(rowClass, "h-auto w-full justify-start rounded-none text-left whitespace-normal")}>{content}</Button> : <div className={rowClass}>{content}</div>;
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -202,6 +203,7 @@ export function SettingsScreen() {
   const navigate = useNavigate();
   const [pin, setPin] = useState<string | null>(null);
   const [err, setErr] = useState(false);
+  const [checking, setChecking] = useState(false);
   const hydrated = useHydrated();
   const inApp = hydrated && isAndroidApp();
   const installWebApp = async () => {
@@ -209,12 +211,26 @@ export function SettingsScreen() {
     if (p) { await p.prompt(); return; }
     toast("Open your browser menu and tap “Add to Home screen” / “Install app”");
   };
+  const checkUpdates = async () => {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const result = await fetchLatestUpdate();
+      if (result.kind === "offline") toast.error("Unable to fetch updates. Check your connection and try again.");
+      else if (result.kind === "newApk") {
+        downloadApk();
+        toast("Downloading the updated APK — open the file to install it");
+        await applyUpdate();
+      } else toast("Fetching the latest app — reloading…");
+    } catch { toast.error("Unable to fetch updates. Please try again."); }
+    finally { setChecking(false); }
+  };
   const toggle = (k: keyof UiSettings) => (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
   const sw = (k: keyof UiSettings) => <Switch checked={s.settings[k]} onCheckedChange={toggle(k)} />;
   return (
     <Page nav={ios}>
       <TopBar back={!ios} title="Settings" />
-      {ios ? <Scroll className="ios-settings-scroll"><IosSettings onAdmin={() => { setErr(false); setPin(""); }} install={() => void installWebApp()} inApp={inApp}>
+      {ios ? <Scroll className="ios-settings-scroll"><IosSettings onAdmin={() => { setErr(false); setPin(""); }} onUpdates={() => void checkUpdates()} checking={checking} install={() => void installWebApp()} inApp={inApp}>
         <SettingRow title="Advanced mode" right={sw("advancedMode")} />
         <SettingRow title="One click trading" right={sw("oneClick")} />
         <SettingRow title="Order sounds" right={sw("orderSounds")} />
@@ -244,6 +260,7 @@ export function SettingsScreen() {
             setPin("");
           }}
         />
+        <SettingRow title="Fetch updates" sub={checking ? "Fetching updates…" : "Get the latest app"} right={checking ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : <RefreshCw className="h-5 w-5 text-primary" />} onClick={() => void checkUpdates()} />
         <SettingRow title="Install APK" sub={inApp ? "Download the latest Android installation" : "Download and install the Android app"} right={<Download className="h-5 w-5 text-primary" />} onClick={downloadApk} />
         {!inApp && (
           <>

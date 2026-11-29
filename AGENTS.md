@@ -44,7 +44,8 @@ use the editor.
 - Android and iOS Balance menus only navigate to the broker website; they never mutate terminal funding. Why: deposits and withdrawals must remain on the existing verified broker flow.
 - Continuous simulations replenish varied groups without waiting for existing positions to close; entry sequence and deadlines live in account state, while single runs retain their entry count. Why: overlapping execution and outcome ratios must survive polling, retention and device changes.
 - Theme resolution drives web safe areas and Android system bars. Why: remote themes must cover the whole screen.
-- The Android app is a thin WebView wrapper around the published site, built from `android/` by `android/build.sh` into `public/downloads/`. Why: the app updates itself whenever the site is republished; only a wrapper change needs a new APK.
+- Android wraps the published site; `android/build.sh` signs into `public/downloads/`. Why: web updates need no new APK, native changes do.
+- Copy actions use `src/lib/clipboard.ts` with native/browser fallbacks. Why: WebView clipboard access varies.
 - Broker and remote requests require both a service credential and a hashed, versioned customer connection; the verified connection supplies the account ID for every read/write. Why: service secrets identify apps, not customers, and must never authorize a global fallback.
 - Remote mixed-direction simulation uses per-position marks and the existing position-profit and settlement formulas. Why: buy and sell positions cannot all win at one shared market price.
 - The Android build reads app name, colours (web manifest) and APP_HOST at build time; android/keystore.properties + release.keystore must be reused for every APK. Why: updates must install over older versions.

@@ -1,6 +1,9 @@
 package app.tradesim.five;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -10,19 +13,31 @@ import android.view.View;
 import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 /** Thin wrapper: shows the published web app full screen, so it always runs the latest version. */
 public class MainActivity extends Activity {
     static final String HOST = BuildConfig.HOST;
     static final String START_URL = "https://" + HOST + "/?app=android";
-    static final int VERSION_CODE = 4;
+    static final int VERSION_CODE = 5;
 
     private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    private static final int FILE_REQUEST = 100;
+
+    private boolean trustedUrl(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost());
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,9 +52,47 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // Use the same CSS sizes as the website rather than Android font enlargement.
+        s.setTextZoom(100);
+        s.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
         s.setUserAgentString(s.getUserAgentString() + " TradeSimApp/" + VERSION_CODE);
         CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                if (!trustedUrl(url)) { result.cancel(); return true; }
+                new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm())
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> result.cancel())
+                    .setOnCancelListener(dialog -> result.cancel()).show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                if (!trustedUrl(url)) { result.cancel(); return true; }
+                new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm())
+                    .setOnCancelListener(dialog -> result.confirm()).show();
+                return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (!trustedUrl(view.getUrl())) { callback.onReceiveValue(null); return true; }
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                try { startActivityForResult(params.createIntent(), FILE_REQUEST); }
+                catch (Exception error) {
+                    fileCallback = null;
+                    callback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "No file picker available", Toast.LENGTH_LONG).show();
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
@@ -51,7 +104,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (HOST.equals(u.getHost())) return false;
+                if (trustedUrl(u.toString())) return false;
                 openOutside(u);
                 return true;
             }
@@ -77,6 +130,17 @@ public class MainActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
         } catch (Exception ignored) {
+            Toast.makeText(this, "No app available to open this link", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FILE_REQUEST && fileCallback != null) {
+            ValueCallback<Uri[]> callback = fileCallback;
+            fileCallback = null;
+            callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
         }
     }
 
@@ -109,6 +173,15 @@ public class MainActivity extends Activity {
 
     /** Called from the web app ("Fetch latest updates"). */
     class Bridge {
+        @JavascriptInterface
+        public void copyText(String text) {
+            runOnUiThread(() -> {
+                if (!trustedUrl(web.getUrl())) return;
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("MetaTrader", text));
+            });
+        }
+
         @JavascriptInterface
         public void downloadApk() {
             runOnUiThread(() -> openOutside(Uri.parse("https://" + HOST + "/downloads/tradesim5.apk?t=" + System.currentTimeMillis())));

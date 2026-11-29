@@ -37,8 +37,8 @@ let baseline: Promise<{ path: string; sig: string } | null> | null = null;
 
 async function pageSignature(path: string): Promise<string | null> {
   try {
-    const res = await fetch(`${path}${path.includes("?") ? "&" : "?"}update=${Date.now()}`, { cache: "no-store" });
-    return res.ok ? assetSignature(await res.text()) : null;
+    const res = await fetch(`${path}${path.includes("?") ? "&" : "?"}update=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    return res.ok ? assetSignature(await res.text()) || null : null;
   } catch {
     return null;
   }
@@ -70,11 +70,13 @@ export async function fetchLatestUpdate(): Promise<UpdateResult> {
   const bridge = androidBridge();
   if (bridge) {
     try {
-      const info = (await (await fetch(`${APP_ORIGIN}/downloads/app.json?t=${Date.now()}`, { cache: "no-store" })).json()) as {
+      const response = await fetch(`${APP_ORIGIN}/downloads/app.json?t=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error('Update information unavailable');
+      const info = (await response.json()) as {
         versionCode: number;
         url: string;
       };
-      if (info.versionCode > bridge.versionCode()) return { kind: "newApk", url: APK_URL };
+      if (Number.isSafeInteger(info.versionCode) && info.versionCode > bridge.versionCode()) return { kind: "newApk", url: APK_URL };
     } catch {
       /* no app info: just refresh the site */
     }
