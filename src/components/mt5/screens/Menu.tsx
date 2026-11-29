@@ -2,11 +2,11 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronRight, QrCode,  Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, QrCode, Download, ExternalLink, MessageCircle, Plus, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getCalendar, getNews } from "@/lib/market/market.functions";
 import { fmtMoney } from "@/lib/trading/calc";
-import { downloadApk, applyUpdate, fetchLatestUpdate, isAndroidApp } from "@/lib/app-update";
+import { downloadApk, isAndroidApp } from "@/lib/app-update";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { setState, unlockAdmin, useTerminal } from "@/lib/trading/store";
 import type { UiSettings } from "@/lib/trading/types";
@@ -202,7 +202,6 @@ export function SettingsScreen() {
   const navigate = useNavigate();
   const [pin, setPin] = useState<string | null>(null);
   const [err, setErr] = useState(false);
-  const [checking, setChecking] = useState(false);
   const hydrated = useHydrated();
   const inApp = hydrated && isAndroidApp();
   const installWebApp = async () => {
@@ -210,26 +209,12 @@ export function SettingsScreen() {
     if (p) { await p.prompt(); return; }
     toast("Open your browser menu and tap “Add to Home screen” / “Install app”");
   };
-  const checkUpdates = async () => {
-    if (checking) return;
-    setChecking(true);
-    const r = await fetchLatestUpdate();
-    setChecking(false);
-    if (r.kind === "updating") toast("New version found — updating…");
-    else if (r.kind === "latest") toast("You have the latest version");
-    else if (r.kind === "offline") toast("No connection. Try again later");
-    else {
-      downloadApk();
-      toast("Downloading the updated APK — open the file to install it");
-      void applyUpdate();
-    }
-  };
   const toggle = (k: keyof UiSettings) => (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
   const sw = (k: keyof UiSettings) => <Switch checked={s.settings[k]} onCheckedChange={toggle(k)} />;
   return (
     <Page nav={ios}>
       <TopBar back={!ios} title="Settings" />
-      {ios ? <Scroll className="ios-settings-scroll"><IosSettings onAdmin={() => { setErr(false); setPin(""); }} onUpdates={() => void checkUpdates()} checking={checking} install={() => void installWebApp()} inApp={inApp}>
+      {ios ? <Scroll className="ios-settings-scroll"><IosSettings onAdmin={() => { setErr(false); setPin(""); }} install={() => void installWebApp()} inApp={inApp}>
         <SettingRow title="Advanced mode" right={sw("advancedMode")} />
         <SettingRow title="One click trading" right={sw("oneClick")} />
         <SettingRow title="Order sounds" right={sw("orderSounds")} />
@@ -273,12 +258,6 @@ export function SettingsScreen() {
             </div>
           </>
         )}
-        <SettingRow
-          title="Fetch latest updates"
-          sub={checking ? "Checking for updates…" : "Get the newest version of the app"}
-          right={checking ? <Loader2 className="h-5 w-5 animate-spin text-primary" /> : <RefreshCw className="h-5 w-5 text-primary" />}
-          onClick={() => void checkUpdates()}
-        />
         <SettingRow title="About" sub="MetaTrader 5" onClick={() => navigate({ to: "/about" })} right={<ChevronRight className="h-5 w-5 text-muted-foreground" />} />
       </Scroll>}
       {pin !== null && (

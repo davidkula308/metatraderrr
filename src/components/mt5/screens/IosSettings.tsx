@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, CalendarDays, CandlestickChart, ChevronRight, Download, Globe, KeyRound, Languages, Loader2, Mail, MessageCircle, Newspaper, RefreshCw, Send, ShieldCheck, UserRoundPlus } from "lucide-react";
+import { BookOpen, CalendarDays, CandlestickChart, ChevronRight, Download, Globe, KeyRound, Languages, Mail, MessageCircle, Newspaper, Send, ShieldCheck, UserRoundPlus } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,8 @@ function LinkedItem({ to, icon: Icon, title, sub, tone = "community" }: {
   return <Button variant="ghost" asChild className="ios-setting-row"><Link to={to}><span data-tone={tone} className="ios-service-icon"><Icon className="h-6 w-6" /></span><span className="min-w-0 flex-1 text-left"><span className="block truncate text-[18px] font-semibold">{title}</span>{sub && <span className="block truncate text-[15px] text-muted-foreground">{sub}</span>}</span><ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" /></Link></Button>;
 }
 
-export function IosSettings({ onAdmin, onUpdates, checking, install, inApp, children }: {
-  onAdmin: () => void; onUpdates: () => void; checking: boolean; install: () => void; inApp: boolean; children: ReactNode;
+export function IosSettings({ onAdmin, install, inApp, children }: {
+  onAdmin: () => void; install: () => void; inApp: boolean; children: ReactNode;
 }) {
   const s = useTerminal();
   return <div className="ios-settings-content">
@@ -47,7 +47,6 @@ export function IosSettings({ onAdmin, onUpdates, checking, install, inApp, chil
     <section className="ios-settings-group">{children}</section>
     <section className="ios-settings-group">
       <Item icon={ShieldCheck} title="Admin" onClick={onAdmin} />
-      <Item icon={checking ? Loader2 : RefreshCw} title="Fetch latest updates" onClick={onUpdates} />
       <Item icon={Download} tone="mail" title="Install APK" onClick={downloadApk} />
       {!inApp && <><Item icon={Download} tone="mail" title="Install App" onClick={install} /><p className="px-4 py-3 text-[12px] text-muted-foreground">Publish the app before downloading. Android will ask permission to install from unknown sources.</p></>}
       <LinkedItem to="/about" icon={Globe} title="About" sub="MetaTrader 5" />
