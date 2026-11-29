@@ -22,6 +22,11 @@ export function openGap(rnd: () => number = Math.random, opened = 1, intervalSec
   return opened % 2 === 1 ? 100 : Math.round(Math.max(200, interval) - 100);
 }
 
+/** Continuous groups overlap; no active-position count or wave-drain gate. */
+export function rollingGroupSize(rnd: () => number = Math.random): number { return rnd() < 0.5 ? 2 : 3; }
+export function rollingGap(rnd: () => number = Math.random): number { return 500 + Math.round(rnd() * 500); }
+export function rollingLife(rnd: () => number = Math.random): number { return 1500 + Math.round(rnd() * 500); }
+
 /** Five profitable fills followed by one smaller loss, independent of batch boundaries. */
 export function tradeWins(sequence: number): boolean { return sequence % 6 !== 5; }
 
@@ -45,7 +50,7 @@ export function scalpOpen(
   const cfg = s.engine.config;
   const target = scalpTarget(lot, rnd, cfg.profitMin ?? 0.6, cfg.profitMax ?? 1.6);
   const hold = cfg.holdSeconds ?? 4;
-  const life = hold === 4 ? MIN_LIFE_MS + Math.round(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)) : hold * 1000;
+  const life = cfg.mode === 'auto' ? rollingLife(rnd) : hold === 4 ? MIN_LIFE_MS + Math.round(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)) : hold * 1000;
   const entryPrice = Number(((res.state.positions.find((p) => p.ticket === res.ticket)?.openPrice ?? 0) + jitter).toFixed(spec.digits));
   const state = { ...res.state,
     orders: res.state.orders.map((o) => o.ticket === res.ticket ? { ...o, price: entryPrice } : o),
@@ -67,7 +72,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
   s = { ...s, positions: s.positions.map((p) => {
     if (!p.sim) return p;
     if (p.closeAt === undefined || p.targetProfit === undefined) {
-      return { ...p, closeAt: now + (s.engine.config.holdSeconds ?? 4) * 1000, targetProfit: scalpTarget(p.volume, rnd, s.engine.config.profitMin ?? 0.6, s.engine.config.profitMax ?? 1.6), openTime: Math.min(p.openTime, now) };
+      return { ...p, closeAt: now + (s.engine.config.mode === 'auto' ? rollingLife(rnd) : (s.engine.config.holdSeconds ?? 4) * 1000), targetProfit: scalpTarget(p.volume, rnd, s.engine.config.profitMin ?? 0.6, s.engine.config.profitMax ?? 1.6), openTime: Math.min(p.openTime, now) };
     }
     return p;
   }) };

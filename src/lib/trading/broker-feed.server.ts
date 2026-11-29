@@ -40,6 +40,7 @@ export function brokerView(snap: TerminalSnapshot) {
   const sum = summarize(s.account.balance, s.positions, prices, s.account.leverage);
   const totals = liveAccountTotals(s);
   return {
+    accountId: snap.accountId,
     serverTime: snap.serverTime,
     account: {
       name: s.account.name, login: s.account.login, server: s.account.server, leverage: s.account.leverage, currency: "USD",

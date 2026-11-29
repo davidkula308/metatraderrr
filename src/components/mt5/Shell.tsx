@@ -41,7 +41,11 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const root = document.documentElement;
-    const update = () => root.classList.toggle("dark", isDarkTheme(config?.simTheme, media.matches));
+    const update = () => {
+      const dark = isDarkTheme(config?.simTheme, media.matches);
+      root.classList.toggle('dark', dark);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#ffffff');
+    };
     update();
     media.addEventListener("change", update);
     if (config?.logoBg) root.style.setProperty("--remote-logo-bg", config.logoBg);

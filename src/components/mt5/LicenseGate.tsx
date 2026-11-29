@@ -3,12 +3,14 @@ import { Link } from '@tanstack/react-router';
 import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { checkAccess, deviceProof, licensingRequest, LICENSE_STORAGE } from '@/lib/licensing/client';
+import { clearClientAccount } from '@/lib/trading/store';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
   const [allowed, setAllowedState] = useState(false);
-  const setAllowed = (v: boolean) => { setAllowedState(v); try { localStorage.setItem('mt5-license-ok', v ? '1' : '0'); } catch { /* ignore */ } };
+  const setAllowed = (v: boolean) => { if (!v) clearClientAccount(); setAllowedState(v); try { localStorage.setItem('mt5-license-ok', v ? '1' : '0'); } catch { /* ignore */ } };
   const [checking, setChecking] = useState(true);
   const [key, setKey] = useState('');
+  const [customerId, setCustomerId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -41,18 +43,21 @@ export function LicenseGate({ children }: { children: ReactNode }) {
         <form className="mt-7 space-y-4" onSubmit={async e => {
           e.preventDefault(); setBusy(true); setError('');
           try {
-            const result = await licensingRequest<{ id: string }>({ action: 'activate', key: key.trim(), proof: await deviceProof() });
+            const result = await licensingRequest<{ id: string; customerId: string }>({ action: 'activate', key: key.trim(), customerId: customerId.trim(), proof: await deviceProof() });
             localStorage.setItem(LICENSE_STORAGE, result.id);
+            localStorage.setItem('mt5:customer-id', result.customerId);
             const access = await checkAccess();
             setAllowed(access.allowed); if (!access.allowed) setError(access.error || 'Activation could not be verified');
             setKey('');
           } catch (err) { setError(err instanceof Error ? err.message : 'Activation failed'); }
           finally { setBusy(false); }
         }}>
+          <label className="block text-sm font-medium" htmlFor="customer-id">Customer ID</label>
+          <input id="customer-id" value={customerId} onChange={e => setCustomerId(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="h-12 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus:border-primary" />
           <label className="block text-sm font-medium" htmlFor="license-key">License key</label>
           <input id="license-key" value={key} onChange={e => setKey(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="h-12 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus:border-primary" />
           {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
-          <Button className="h-12 w-full" disabled={busy || !key.trim()}><KeyRound />{busy ? 'Activating…' : 'Activate license'}</Button>
+          <Button className="h-12 w-full" disabled={busy || !key.trim() || !customerId.trim()}><KeyRound />{busy ? 'Activating…' : 'Activate license'}</Button>
         </form>
         <Button variant="ghost" className="mt-2 w-full" disabled={busy} onClick={async () => {
           setBusy(true); try { const access = await checkAccess(); setAllowed(access.allowed); setError(access.error || (access.allowed ? '' : 'Enter a license key to continue')); }

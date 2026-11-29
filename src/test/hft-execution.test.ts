@@ -72,7 +72,7 @@ describe("HFT execution contract", () => {
     expect(started.positions[0]?.volume).toBe(0.05);
   });
   it("unrelated Admin edits do not replace an HFT trade's lot or deadline", () => {
-    const s = applyRemoteConfig(gold(), { botRunning: true, lot: 0.05, holdSec: 20 }, now);
+    const s = applyRemoteConfig(gold(), { botRunning: true, lot: 0.05, holdSec: 20, continuity: 'single' }, now);
     const edited = applyCommand(s, { t: "admin", patch: { appName: "Terminal" } }, now + 1).state;
     expect(edited.engine.config.lot).toBe(0.05);
     expect(edited.positions[0]?.closeAt).toBe(now + 20000);

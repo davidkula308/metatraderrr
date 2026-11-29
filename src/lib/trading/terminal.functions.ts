@@ -63,34 +63,34 @@ const syncInput = z.object({ since: z.number().int().min(0), epoch: z.number().i
 export const syncTerminal = createServerFn({ method: "POST" })
   .middleware([requireLicense])
   .inputValidator((d: unknown) => syncInput.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { runCycle } = await import("./terminal.server");
-    return runCycle({ since: data.since, epoch: data.epoch });
+    return runCycle({ accountId: context.accountId, since: data.since, epoch: data.epoch });
   });
 
 /** Run one trade or admin action on the shared account. */
 export const sendCommand = createServerFn({ method: "POST" })
   .middleware([requireLicense])
   .inputValidator((d: unknown) => syncInput.extend({ cmd: command, code: z.string().max(20).optional() }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { needsAdmin } = await import("./commands");
     const cmd = data.cmd as Command;
     if (needsAdmin(cmd) && data.code !== ADMIN_CODE) throw new Error("Admin code required");
     const { runCycle } = await import("./terminal.server");
-    return runCycle({ cmd, since: data.since, epoch: data.epoch });
+    return runCycle({ accountId: context.accountId, cmd, since: data.since, epoch: data.epoch });
   });
 
 /** Remove every deposit/withdrawal record, then add one deposit record equal to the current balance. */
 export const clearBalanceRecords = createServerFn({ method: "POST" })
   .middleware([requireLicense])
   .inputValidator((d: unknown) => z.object({ code: z.string().max(20) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: n, error } = await supabaseAdmin.rpc("terminal_clear_balance_records");
+    const { data: n, error } = await supabaseAdmin.rpc("account_clear_history", { p_account: context.accountId, p_from: 0, p_balance: true });
     if (error) throw new Error(`Could not clear balance records: ${error.message}`);
     const { runCycle } = await import("./terminal.server");
-    await runCycle({ cmd: { t: "balanceRecord" }, noLogs: true });
+    await runCycle({ accountId: context.accountId, cmd: { t: "balanceRecord" }, noLogs: true });
     return { removed: Number(n ?? 0) };
   });
 
@@ -98,10 +98,10 @@ export const clearBalanceRecords = createServerFn({ method: "POST" })
 export const clearHistory = createServerFn({ method: "POST" })
   .middleware([requireLicense])
   .inputValidator((d: unknown) => z.object({ from: z.number().int().min(0), code: z.string().max(20) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: n, error } = await supabaseAdmin.rpc("terminal_clear_history", { p_from: data.from });
+    const { data: n, error } = await supabaseAdmin.rpc("account_clear_history", { p_account: context.accountId, p_from: data.from });
     if (error) throw new Error(`Could not clear history: ${error.message}`);
     return { removed: Number(n ?? 0) };
   });

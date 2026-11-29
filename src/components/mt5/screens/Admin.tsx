@@ -80,7 +80,7 @@ function HomeScreenSection({ a }: { a: AdminConfig }) {
     try {
       patchAdmin({ appName: (a.appName ?? "").trim(), appIcon: a.appIcon ?? "" });
       await new Promise((r) => setTimeout(r, 1500));
-      refreshHomeScreenLinks((a.appName ?? "").trim() || "MetaTrader 5");
+      refreshHomeScreenLinks((a.appName ?? "").trim() || "MetaTrader 5", Date.now(), a.appIcon ?? '');
       toast.success("Saved. Remove the old home-screen icon and add the app again to see the new one.", { duration: 7000 });
     } finally { setSaving(false); }
   };

@@ -42,6 +42,12 @@ export async function readCryptoAccount(account: CryptoAccount) {
   return { shared: toShared(fromShared(saved, Date.now())), logs: [], full: false, serverTime: Date.now(), result: null };
 }
 
+export async function customerTransfer(accountId: string, transferId: string) {
+  const { data, error } = await supabaseAdmin.from('crypto_transfers').select('*').eq('transfer_id', transferId).eq('account_id', accountId).maybeSingle();
+  if (error) throw new Error('Transfer lookup unavailable');
+  return data ? toTransfer(data as Row) : null;
+}
+
 /** Debiting always requires a server-verified account; there is no global fallback. */
 export function accountTransferStore(account: CryptoAccount): TransferStore {
   return {

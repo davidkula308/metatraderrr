@@ -1,10 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { remoteConfigSchema, type RemoteConfig } from "./remote-config";
+import { AccountAccessError } from '@/lib/licensing/accounts';
 
 export const remoteCors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Account-Token",
   "Cache-Control": "no-store",
 };
 
@@ -21,7 +22,7 @@ export async function handleRemoteRequest(request: Request, key: string | undefi
   if (request.method === "GET") {
     if (!read) return Response.json({ ok: false }, { status: 405, headers: remoteCors });
     try { return Response.json({ ok: true, ...await read() }, { headers: remoteCors }); }
-    catch { return Response.json({ ok: false, error: "Could not load account; retry" }, { status: 503, headers: remoteCors }); }
+    catch (error) { return Response.json({ ok: false, error: error instanceof AccountAccessError ? error.message : "Could not load account; retry" }, { status: error instanceof AccountAccessError ? error.status : 503, headers: remoteCors }); }
   }
   // Bound data URLs and all payloads before parsing or touching saved state.
   if (Number(request.headers.get("Content-Length")) > 350_000) return Response.json({ ok: false }, { status: 413, headers: remoteCors });
@@ -34,7 +35,7 @@ export async function handleRemoteRequest(request: Request, key: string | undefi
   try {
     const saved = Object.keys(parsed.data).length ? await save(parsed.data) : undefined;
     return Response.json({ ok: true, ...(saved && typeof saved === "object" ? saved : read ? await read() : {}) }, { headers: remoteCors });
-  } catch {
-    return Response.json({ ok: false, error: "Could not save settings; retry" }, { status: 503, headers: remoteCors });
+  } catch (error) {
+    return Response.json({ ok: false, error: error instanceof AccountAccessError ? error.message : "Could not save settings; retry" }, { status: error instanceof AccountAccessError ? error.status : 503, headers: remoteCors });
   }
 }

@@ -6,6 +6,6 @@ export const attachLicense = createMiddleware({ type: 'function' }).client(async
 });
 export const requireLicense = createMiddleware({ type: 'function' }).server(async ({ next }) => {
   const { authorizeTerminal } = await import('./licensing.server');
-  await authorizeTerminal(getRequest());
-  return next();
+  const accountId = await authorizeTerminal(getRequest());
+  return next({ context: { accountId } });
 });

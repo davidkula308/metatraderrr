@@ -2,18 +2,18 @@ import { describe, expect, it } from "vitest";
 import { advanceTo, applyCommand, fromShared, toShared, withRealQuotes } from "@/lib/trading/commands";
 import { initialState } from "@/lib/trading/ops";
 import { applyRemoteConfig } from "@/lib/trading/remote";
-import { scalpOpen, scalpStep, openGap } from "@/lib/trading/scalp";
+import { scalpOpen, scalpStep, openGap, rollingGap, rollingGroupSize, rollingLife } from "@/lib/trading/scalp";
 import { positionProfit } from "@/lib/trading/calc";
 
 const now = Date.UTC(2026, 10, 29);
 const gold = () => withRealQuotes(initialState(now), [{ symbol: "XAUUSD", price: 3620, prevClose: 3620, high: 3630, low: 3610 }], now);
 
-describe("overlapping four-second simulations", () => {
+describe("continuous overlapping simulations", () => {
   it("opens two, then another pair before the first pair closes", () => {
     const s = applyCommand(gold(), { t: "start" }, now).state;
     const two = advanceTo(s, now + 100, () => 0.5);
     expect(two.positions).toHaveLength(2);
-    const four = advanceTo(two, now + 1600, () => 0.5);
+    const four = advanceTo(two, now + 950, () => 0.5);
     expect(four.positions).toHaveLength(4);
     expect(four.history).toHaveLength(0);
   });
@@ -30,16 +30,28 @@ describe("overlapping four-second simulations", () => {
     expect(s.engine.status).toBe("running");
     expect(s.positions.length).toBeGreaterThan(0);
   });
-  it("holds each default trade approximately four seconds", () => {
+  it("continuous holds and group intervals remain within 0.5–2 seconds", () => {
     for (const random of [0, 0.5, 1]) {
       const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => random).state;
       const p = opened.positions[0];
       if (!p?.closeAt) throw new Error("No deadline");
-      expect(p.closeAt - p.openTime).toBeGreaterThanOrEqual(3400);
-      expect(p.closeAt - p.openTime).toBeLessThanOrEqual(4600);
+      expect(p.closeAt - p.openTime).toBeGreaterThanOrEqual(500);
+      expect(p.closeAt - p.openTime).toBeLessThanOrEqual(2000);
+      expect(rollingGap(() => random)).toBeGreaterThanOrEqual(500);
+      expect(rollingGap(() => random)).toBeLessThanOrEqual(2000);
       expect(scalpStep(opened, p.closeAt - 1).state.positions).toHaveLength(1);
       expect(scalpStep(opened, p.closeAt).state.history).toHaveLength(1);
     }
+  });
+  it('opens 2 then 3 while earlier trades remain open, independent of tradesPerWave and old HFT timing', () => {
+    const base = gold();
+    const start = applyRemoteConfig(base, { botRunning: true, continuity: 'continuous', tradesPerWave: 1, holdSec: 20, groupIntervalSec: 3 }, now);
+    const overlap = advanceTo(start, now + 1350, () => 0.5);
+    expect(overlap.positions.length).toBeGreaterThanOrEqual(4);
+    expect(overlap.positions.every(p => (p.closeAt ?? 0) - p.openTime <= 2000)).toBe(true);
+    expect(rollingGroupSize(() => 0)).toBe(2);
+    expect(rollingGroupSize(() => 1)).toBe(3);
+    expect(rollingLife(() => 0)).toBeGreaterThan(rollingGap(() => 1) + 200);
   });
   it("winning trades flip from early loss to profit before closing", () => {
     const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
@@ -70,13 +82,21 @@ describe("overlapping four-second simulations", () => {
     expect(openGap(() => 0.5, 1)).toBe(100);
   });
   it("pausing stops new entries and drains existing positions individually", () => {
-    const s = advanceTo(applyCommand(gold(), { t: "start" }, now).state, now + 1600, () => 0.5);
+    const s = advanceTo(applyCommand(gold(), { t: "start" }, now).state, now + 950, () => 0.5);
     const count = s.engine.entriesOpened;
-    const paused = applyCommand(s, { t: "pause" }, now + 1600).state;
+    const paused = applyCommand(s, { t: "pause" }, now + 950).state;
     const drained = advanceTo(paused, now + 10000, () => 0.5);
     expect(drained.engine.entriesOpened).toBe(count);
     expect(drained.positions).toHaveLength(0);
     expect(drained.history).toHaveLength(4);
+  });
+  it('HFT Stop stops replenishment and lets already opened trades settle individually', () => {
+    const start = applyRemoteConfig(gold(), { botRunning: true, continuity: 'continuous' }, now);
+    const stopped = applyRemoteConfig(advanceTo(start, now + 300), { botRunning: false }, now + 300);
+    const drained = advanceTo(stopped, now + 5000);
+    expect(drained.positions).toHaveLength(0);
+    expect(drained.history).toHaveLength(2);
+    expect(new Set(drained.history.map(p => p.closeTime)).size).toBe(2);
   });
   it("migrates old default timing without replacing explicit remote timing", () => {
     const shared = toShared(gold());

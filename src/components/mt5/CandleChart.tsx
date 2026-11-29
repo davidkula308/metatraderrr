@@ -115,6 +115,24 @@ export function CandleChart({
     };
   }, []);
 
+  // Canvas colours do not inherit CSS: refresh them when remote appearance changes.
+  useEffect(() => {
+    if (!ready) return;
+    const update = () => {
+      const border = cssColor('--border');
+      chartRef.current?.applyOptions({
+        layout: { background: { color: cssColor('--background') }, textColor: cssColor('--foreground') },
+        grid: { vertLines: { color: border }, horzLines: { color: border } },
+        rightPriceScale: { borderColor: border }, timeScale: { borderColor: border },
+      });
+      seriesRef.current?.applyOptions({ upColor: cssColor('--candle-up'), downColor: cssColor('--candle-down'), wickUpColor: cssColor('--candle-up'), wickDownColor: cssColor('--candle-down') });
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [ready]);
+
   useEffect(() => {
     void (async () => {
       if (!chartRef.current) return;
@@ -152,7 +170,8 @@ export function CandleChart({
         const last = data.at(-1);
         if (prevLast && last && prevLast.time >= last.time && dataRef.current.length > 0 && !fit) {
           const idx = data.findIndex((d) => d.time === prevLast.time);
-          if (idx >= 0) data[idx] = { ...prevLast, high: Math.max(prevLast.high, data[idx]!.high), low: Math.min(prevLast.low, data[idx]!.low) };
+          const existing = data[idx];
+          if (idx >= 0 && existing) data[idx] = { ...prevLast, high: Math.max(prevLast.high, existing.high), low: Math.min(prevLast.low, existing.low) };
           else if (prevLast.time > last.time) data.push(prevLast);
         }
         dataRef.current = data;
@@ -180,9 +199,12 @@ export function CandleChart({
     const out: { time: UTCTimestamp; value: number }[] = [];
     let sum = 0;
     for (let i = 0; i < d.length; i++) {
-      sum += d[i]!.close;
-      if (i >= n) sum -= d[i - n]!.close;
-      if (i >= n - 1) out.push({ time: d[i]!.time, value: sum / n });
+      const candle = d[i];
+      if (!candle) continue;
+      sum += candle.close;
+      const earlier = d[i - n];
+      if (earlier) sum -= earlier.close;
+      if (i >= n - 1) out.push({ time: candle.time, value: sum / n });
     }
     maRef.current?.setData(out);
   }
@@ -196,7 +218,8 @@ export function CandleChart({
     const shift = tzShift();
     if (q && dataRef.current.length > 0) {
       const nowSec = Math.floor(Date.now() / 1000) + shift;
-      const last = dataRef.current.at(-1)!;
+      const last = dataRef.current.at(-1);
+      if (!last) return;
       const bucket = tf === "W1" || tf === "MN" ? last.time : ((Math.floor(nowSec / tfSec) * tfSec) as UTCTimestamp);
       let bar: CandlestickData<UTCTimestamp>;
       if (bucket > last.time) {

@@ -508,6 +508,7 @@ export type Database = {
         Args: { p_bucket: string; p_limit: number }
         Returns: boolean
       }
+      reset_customer_devices: { Args: { p_account: string }; Returns: boolean }
       tenant_review_mapping: {
         Args: {
           p_account: string

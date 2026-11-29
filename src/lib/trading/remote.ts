@@ -4,7 +4,7 @@ import { rateToUSD } from "./calc";
 import { applyAccountTarget, startEngine } from "./engine";
 import { balanceOperation, closePositions, log, setAccountDeposit } from "./ops";
 import { accountFunding } from "./funding";
-import { scalpStep, scalpOpen, openGap, tradeWins } from "./scalp";
+import { scalpStep, scalpOpen, openGap, rollingGap, rollingGroupSize, tradeWins } from "./scalp";
 import type { RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
 
@@ -28,7 +28,11 @@ export function closeAllInProfit(s: TerminalState, now: number): TerminalState {
 /** Map remote settings to the same saved account/admin record as the local controls. */
 export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now: number): TerminalState {
   const old = input.remote?.config ?? {};
-  if (patch.version !== undefined && old.version !== undefined && patch.version <= old.version) {
+  const stamp = (value: RemoteConfig['updatedAt']) => typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : 0;
+  const incomingTime = stamp(patch.updatedAt);
+  const savedTime = stamp(old.updatedAt);
+  const stale = incomingTime > 0 && savedTime > 0 ? incomingTime <= savedTime : patch.version !== undefined && old.version !== undefined && patch.version <= old.version;
+  if (stale) {
     // Running/stopping is a command, not a settings revision. HFT may reuse its saved version on Start.
     if (patch.botRunning !== undefined && patch.botRunning !== old.botRunning) {
       return applyRemoteConfig(input, { botRunning: patch.botRunning }, now);
@@ -83,7 +87,7 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
     if (s.remote) s = { ...s, remote: { ...s.remote, lastNonce: patch.closeAllNonce } };
   }
   if (patch.botRunning === false) {
-    s = { ...s, engine: { ...s.engine, status: "idle", batch: null, nextBatchAt: null }, remote: s.remote ? { ...s.remote, active: false } : null };
+    s = { ...s, engine: { ...s.engine, status: s.positions.some(p => p.sim) ? 'stopping' : "idle", batch: null, nextBatchAt: null }, remote: s.remote ? { ...s.remote, active: false } : null };
   } else if (patch.botRunning === true && (input.remote?.active !== true || ["idle", "finished", "stopping"].includes(input.engine.status))) {
     let startAt = now;
     if (patch.startTime) {
@@ -125,7 +129,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
     };
   }
   if (s.engine.status === "stopping") batch = { ...batch, toOpen: 0 };
-  else if (execution.mode === "auto" && batch.toOpen === 0) batch = { ...batch, toOpen: 2, tickets: batch.tickets.filter(t => s.positions.some(p => p.ticket === t)) };
+  else if (execution.mode === "auto" && batch.toOpen === 0) batch = { ...batch, toOpen: rollingGroupSize(), tickets: batch.tickets.filter(t => s.positions.some(p => p.ticket === t)) };
   if (batch.toOpen > 0) {
     let sequence = s.remote?.tradeSequence ?? 0;
     let at = batch.nextOpenAt ?? now;
@@ -140,7 +144,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
       s = res.state;
       if (res.ticket !== null) { sequence++; tickets.push(res.ticket); }
       left--;
-      at += openGap(Math.random, sequence, execution.openingIntervalSeconds ?? 1.5);
+      at += execution.mode === 'auto' ? (left > 0 ? 100 : rollingGap()) : openGap(Math.random, sequence, execution.openingIntervalSeconds ?? 1.5);
     }
     return { ...s, engine: { ...s.engine, batch: { ...batch, toOpen: left, tickets, nextOpenAt: at } }, remote: s.remote ? { ...s.remote, tradeSequence: sequence } : s.remote };
   }

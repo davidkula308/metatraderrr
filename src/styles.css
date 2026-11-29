@@ -135,6 +135,17 @@
 }
 
 .account-summary { box-shadow: var(--account-shadow); }
+.dark .accounts-screen {
+  --background: oklch(0 0 0);
+  --foreground: oklch(0.94 0 0);
+  --card: oklch(0.16 0 0);
+  --section: oklch(0.2 0 0);
+  --primary: oklch(0.62 0.18 255);
+  --muted-foreground: oklch(0.72 0 0);
+  --icon: oklch(0.8 0 0);
+  --border: oklch(0.29 0 0);
+  --account-shadow: none;
+}
 
 .phone-frame { letter-spacing: 0; }
 .phone-frame:not(.ios-interface) .trade-summary > div { align-items: baseline; padding: 5px 0; min-height: 33px; }

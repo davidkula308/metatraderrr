@@ -22,7 +22,7 @@ export function TerminalRunner() {
   }, []);
 
   useEffect(() => {
-    refreshHomeScreenLinks(appName.trim() || "MetaTrader 5", brandingVersion(appIcon));
+    refreshHomeScreenLinks(appName.trim() || "MetaTrader 5", brandingVersion(appIcon), appIcon);
   }, [appName, appIcon]);
 
   const syncFn = useServerFn(syncTerminal);

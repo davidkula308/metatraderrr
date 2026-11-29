@@ -3,6 +3,7 @@ import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { encode, hex, proofMessage, sha, signatureBytes } from './crypto';
 import { expiryFor, licenseError, LICENSE_APPS } from './rules';
+import { OWNER_ACCOUNT, connectionScope } from './accounts';
 
 const credential = z.string().min(8).max(128);
 const publicKey = z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string().regex(/^[A-Za-z0-9_-]{43}$/), y: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
@@ -12,10 +13,11 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('login'), identifier: credential }),
   z.object({ action: z.literal('logout') }),
   z.object({ action: z.literal('list') }),
-  z.object({ action: z.literal('activate'), key: z.string().min(10).max(100), proof: proofSchema }),
+  z.object({ action: z.literal('activate'), key: z.string().min(10).max(100), customerId: z.string().min(4).max(80).optional(), proof: proofSchema }),
+  z.object({ action: z.literal('connect'), proof: proofSchema }),
   z.object({ action: z.literal('check'), proof: proofSchema.optional() }),
-  z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(3) }),
-  z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(3).optional() }),
+  z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4) }),
+  z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
   z.object({ action: z.literal('identifier'), current: credential, replacement: credential }),
 ]);
 const SESSION_COOKIE = 'mt5_license_manager';
@@ -76,18 +78,24 @@ async function validProof(raw: unknown) {
 async function verifyLicense(raw: unknown, requiredApp?: string) {
   const proof = await validProof(raw);
   if (requiredApp && proof.app !== requiredApp) throw new Error('License does not include this app');
-  const { data, error } = await db.from('app_licenses').select('status,apps,expires_at,device_id').eq('id', proof.id).maybeSingle();
+  const { data, error } = await db.from('app_licenses').select('status,apps,expires_at,device_id,account_access_version').eq('id', proof.id).maybeSingle();
   if (error) throw new Error('License service unavailable');
   if (!data) throw new Error('Activate a license to continue');
-  const denied = licenseError(data, proof.deviceId, proof.app, Date.now());
+  const device = await db.from('customer_app_devices').select('device_id').eq('account_id', proof.id).eq('app', proof.app).maybeSingle();
+  if (device.error) throw new Error('License service unavailable');
+  const registeredDevice = device.data?.device_id ?? (proof.app === 'simulator' ? data.device_id : null);
+  const denied = licenseError({ ...data, device_id: registeredDevice }, proof.deviceId, proof.app, Date.now());
   if (denied) throw new Error(denied);
-  return { allowed: true, expiresAt: data.expires_at, deviceId: data.device_id };
+  const label = await db.from('customer_labels').select('customer_id').eq('account_id', proof.id).maybeSingle();
+  if (label.error || !label.data) throw new Error('Customer ID is not registered');
+  return { allowed: true, accountId: proof.id, customerId: label.data.customer_id, expiresAt: data.expires_at, deviceId: registeredDevice, licenseVersion: data.account_access_version, app: proof.app };
 }
 export async function authorizeTerminal(request: Request) {
-  if (await isManager(request)) return;
+  if (await isManager(request)) return OWNER_ACCOUNT;
   const header = request.headers.get('x-app-license');
   if (!header || header.length > 3000) throw new Error('Activate a license to continue');
-  await verifyLicense(JSON.parse(header), 'simulator');
+  const access = await verifyLicense(JSON.parse(header), 'simulator');
+  return access.accountId;
 }
 export async function handleLicensing(request: Request): Promise<Response> {
   const headers = new Headers({ 'Cache-Control': 'no-store' });
@@ -118,11 +126,21 @@ export async function handleLicensing(request: Request): Promise<Response> {
       await throttle(request, 'license-activate', 30);
       const proof = await validProof(data.proof);
       if (proof.id !== 'activate') throw new Error('Invalid activation');
-      const bound = await db.rpc('license_bind', { p_hash: await sha(data.key.trim().toUpperCase()), p_device: proof.deviceId, p_key: proof.publicKey as Json, p_app: proof.app });
+      if (!data.customerId) return respond({ error: 'Enter the Customer ID supplied with your license' }, 400);
+      const bound = await db.rpc('customer_license_bind', { p_hash: await sha(data.key.trim().toUpperCase()), p_customer: data.customerId.trim().toUpperCase(), p_device: proof.deviceId, p_key: proof.publicKey as Json, p_app: proof.app });
       if (bound.error) throw new Error('License service unavailable');
       const result = bound.data as { id?: string; error?: string };
       if (result.error) return respond({ error: result.error }, 403);
       return respond(result);
+    }
+    if (data.action === 'connect') {
+      const access = await verifyLicense(data.proof);
+      const scope = connectionScope(access.app);
+      if (!scope) return respond({ error: 'Connect from Exness, HFT or Binance' }, 400);
+      const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+      const saved = await db.from('account_connections').upsert({ account_id: access.accountId, scope, proof_app: access.app, license_version: access.licenseVersion, token_hash: await sha(token) }, { onConflict: 'account_id,scope' });
+      if (saved.error) throw new Error('Could not register customer connection');
+      return respond({ accountToken: token, customerId: access.customerId, scope });
     }
     if (!await isManager(request)) return respond({ error: 'Manager sign-in required' }, 401);
     if (data.action === 'logout') {
@@ -134,13 +152,17 @@ export async function handleLicensing(request: Request): Promise<Response> {
     if (data.action === 'list') {
       const list = await db.from('app_licenses').select('id,key_label,customer,apps,status,duration_days,expires_at,device_id,activated_at,last_seen_at,created_at').order('created_at', { ascending: false }).limit(1000);
       if (list.error) throw new Error('License service unavailable');
-      return respond({ licenses: list.data });
+      const labels = await db.from('customer_labels').select('account_id,customer_id');
+      if (labels.error) throw new Error('Could not load Customer IDs');
+      return respond({ licenses: list.data.map(license => ({ ...license, customerId: labels.data.find(label => label.account_id === license.id)?.customer_id ?? null })) });
     }
     if (data.action === 'generate') {
       const key = `MT5-${hex(crypto.getRandomValues(new Uint8Array(16)).buffer).toUpperCase().match(/.{1,8}/g)?.join('-')}`;
       const created = await db.from('app_licenses').insert({ key_hash: await sha(key), key_label: key.slice(-8), customer: data.customer.trim(), apps: data.apps, duration_days: data.days }).select('id').single();
       if (created.error) throw new Error('Could not generate license');
-      return respond({ key, id: created.data.id });
+      const label = await db.from('customer_labels').select('customer_id').eq('account_id', created.data.id).single();
+      if (label.error) throw new Error('Could not load Customer ID');
+      return respond({ key, id: created.data.id, customerId: label.data.customer_id });
     }
     if (data.action === 'identifier') {
       if (!await passwordMatches(data.current, await managerCredential())) return respond({ error: 'Incorrect current identifier' }, 401);
@@ -154,9 +176,13 @@ export async function handleLicensing(request: Request): Promise<Response> {
     const current = await db.from('app_licenses').select('id,status,activated_at').eq('id', data.id).single();
     if (current.error) throw new Error('License not found');
     if (current.data.status === 'revoked') return respond({ error: 'Revoked licenses cannot be restored. Generate a new key.' }, 409);
+    if (data.change === 'device') {
+      const reset = await db.rpc('reset_customer_devices', { p_account: data.id });
+      if (reset.error || !reset.data) throw new Error('Could not reset registered apps');
+      return respond({ ok: true });
+    }
     let patch: { status?: string; duration_days?: number | null; expires_at?: string | null; device_id?: null; device_key?: null; apps?: string[] };
-    if (data.change === 'device') patch = { device_id: null, device_key: null };
-    else if (data.change === 'term') {
+    if (data.change === 'term') {
       if (data.days === undefined) throw new Error('Select a license duration');
       patch = { duration_days: data.days, expires_at: expiryFor(data.days, Boolean(current.data.activated_at), Date.now()) };
     } else if (data.change === 'apps') {

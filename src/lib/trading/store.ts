@@ -12,7 +12,11 @@ const LOCAL_KEY = "mt5sim:local:v2";
 const ADMIN_KEY = "mt5sim:adminCode";
 const ADMIN_CODE = "4030";
 
-let state: TerminalState = initialState(0);
+const neutralState = (): TerminalState => {
+  const initial = initialState(0);
+  return { ...initial, account: { name: '', login: '', server: '', leverage: initial.account.leverage, balance: 0, deposit: 0, withdrawal: 0 }, deals: [] };
+};
+let state: TerminalState = neutralState();
 const serverState = state;
 const listeners = new Set<() => void>();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -82,6 +86,7 @@ export function hydrate() {
 /* ---------------- server sync ---------------- */
 
 export interface Snapshot {
+  accountId?: string;
   shared: SharedState;
   logs: LogEntry[];
   full: boolean;
@@ -96,6 +101,7 @@ interface Transport {
 
 let transport: Transport | null = null;
 let cursor = 0;
+let snapshotAccount: string | undefined;
 let pending = 0;
 let mutationSeq = 0;
 let queue: Promise<unknown> = Promise.resolve();
@@ -104,9 +110,19 @@ export function setTransport(t: Transport) {
   transport = t;
 }
 
+export function clearClientAccount() {
+  mutationSeq++;
+  cursor = 0;
+  snapshotAccount = undefined;
+  setState(s => ({ ...neutralState(), chart: s.chart, settings: s.settings, quotesList: s.quotesList }));
+}
+
 export function applySnapshot(snap: Snapshot) {
+  const switched = snap.accountId !== undefined && snap.accountId !== snapshotAccount;
+  if (switched) cursor = 0;
+  snapshotAccount = snap.accountId;
   setState((s) => {
-    const base = snap.full ? { deals: [], orders: [], history: [], journal: [] } : s;
+    const base = snap.full || switched ? { deals: [], orders: [], history: [], journal: [] } : s;
     return { ...s, ...snap.shared, ...mergeLogs(base, snap.logs), hydrated: true };
   });
   let max = snap.full ? 0 : cursor;

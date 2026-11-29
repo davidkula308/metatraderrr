@@ -43,6 +43,13 @@
       "when": 1795634705365,
       "tag": "0005_clear_balance_records",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795931930547,
+      "tag": "0006_customer_license_registration_safety",
+      "breakpoints": true
     }
   ]
 }

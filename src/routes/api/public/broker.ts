@@ -11,16 +11,14 @@ export const Route = createFileRoute("/api/public/broker")({
       const ok = (await brokerAuthorized(request, process.env["BROKER_KEY"])) || (await brokerAuthorized(request, process.env["BINANCEE_SIMULATOR_READ_KEY"]));
       if (!ok) return Response.json({ ok: false }, { status: 401, headers: brokerCors });
       try {
-        if (request.headers.has("x-account-token")) {
-          const { cryptoAccountFor } = await import("@/lib/crypto/access.server");
-          const { readCryptoAccount } = await import("@/lib/crypto/transfers.server");
-          const account = await cryptoAccountFor(request, ["broker-read", "broker-write"]);
-          return Response.json({ ok: true, ...brokerView(await readCryptoAccount(account)) }, { headers: brokerCors });
-        }
+        const { connectedAccount } = await import('@/lib/licensing/accounts.server');
+        const accountId = await connectedAccount(request, ['broker-read', 'broker-write', 'crypto-read']);
         const { runCycle } = await import("@/lib/trading/terminal.server");
-        return Response.json({ ok: true, ...brokerView(await runCycle({ noLogs: true })) }, { headers: brokerCors });
+        return Response.json({ ok: true, ...brokerView(await runCycle({ accountId, noLogs: true })) }, { headers: brokerCors });
       } catch (error) {
         const { CryptoAccessError } = await import("@/lib/crypto/access");
+        const { AccountAccessError } = await import('@/lib/licensing/accounts');
+        if (error instanceof AccountAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: brokerCors });
         if (error instanceof CryptoAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: brokerCors });
         return Response.json({ ok: false, error: "Busy, retry" }, { status: 503, headers: brokerCors });
       }
@@ -46,10 +44,15 @@ export const Route = createFileRoute("/api/public/broker")({
         }
         const cmd = a.action === "deposit" ? { t: "brokerDeposit" as const, amount: a.amount, requestId: a.requestId }
           : a.action === "withdraw" ? { t: "withdraw" as const, amount: a.amount }
-          : { t: "close" as const, tickets: a.action === "close" ? a.tickets : await loadPositionTickets() };
-        return Response.json({ ok: true, ...brokerView(await runCycle({ cmd, noLogs: true })) }, { headers: brokerCors });
+          : { t: "close" as const, tickets: a.action === "close" ? a.tickets : [] };
+        const { connectedAccount } = await import('@/lib/licensing/accounts.server');
+        const accountId = await connectedAccount(request, ['broker-write']);
+        if (a.action === 'closeAll' && cmd.t === 'close') cmd.tickets = await loadPositionTickets(accountId);
+        return Response.json({ ok: true, ...brokerView(await runCycle({ accountId, cmd, noLogs: true })) }, { headers: brokerCors });
       } catch (error) {
         const { CryptoAccessError } = await import("@/lib/crypto/access");
+        const { AccountAccessError } = await import('@/lib/licensing/accounts');
+        if (error instanceof AccountAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: brokerCors });
         if (error instanceof CryptoAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: brokerCors });
         if (error instanceof Error && error.message === "deposit_request_conflict") {
           return Response.json({ ok: false, error: "deposit_request_conflict" }, { status: 409, headers: brokerCors });
