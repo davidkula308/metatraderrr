@@ -60,8 +60,9 @@ async function managerCredential() {
   return raced.data.credential_hash;
 }
 export async function isManager(request: Request) {
-  const token = cookieValue(request);
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return false;
+  const token = request.headers.get('x-license-manager');
+  // Legacy saved cookies/tokens never authorize a manager again.
+  if (!token || !/^v2\.[a-f0-9]{64}$/.test(token)) return false;
   const { data, error } = await db.from('license_manager_sessions').select('expires_at').eq('token_hash', await sha(token)).maybeSingle();
   if (error) throw new Error('License service unavailable');
   return Boolean(data && Date.parse(data.expires_at) > Date.now());
@@ -102,7 +103,7 @@ export async function authorizeTerminal(request: Request) {
   return access.accountId;
 }
 export async function handleLicensing(request: Request): Promise<Response> {
-  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  const headers = new Headers({ 'Cache-Control': 'no-store', 'Set-Cookie': sessionCookie('', 0, request) });
   const respond = (body: unknown, status = 200) => Response.json(body, { status, headers });
   try {
     const text = await request.text();
@@ -114,10 +115,17 @@ export async function handleLicensing(request: Request): Promise<Response> {
     if (data.action === 'login') {
       await throttle(request, 'manager-login', 10);
       if (!await passwordMatches(data.identifier, await managerCredential())) return respond({ error: 'Incorrect manager identifier' }, 401);
-      const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+      const token = `v2.${hex(crypto.getRandomValues(new Uint8Array(32)).buffer)}`;
       const saved = await db.from('license_manager_sessions').insert({ token_hash: await sha(token), expires_at: new Date(Date.now() + 8 * 3600000).toISOString() });
       if (saved.error) throw new Error('License service unavailable');
-      headers.set('Set-Cookie', sessionCookie(token, 8 * 3600, request));
+      return respond({ ok: true, managerToken: token });
+    }
+    if (data.action === 'logout') {
+      const token = request.headers.get('x-license-manager') || cookieValue(request);
+      if (token) {
+        const removed = await db.from('license_manager_sessions').delete().eq('token_hash', await sha(token));
+        if (removed.error) throw new Error('License service unavailable');
+      }
       return respond({ ok: true });
     }
     if (data.action === 'check') {
@@ -137,7 +145,7 @@ export async function handleLicensing(request: Request): Promise<Response> {
       if (proof.app !== 'simulator' || proof.id === 'activate') return respond({ error: 'Invalid device removal' }, 400);
       const removed = await db.rpc('remove_current_simulator_license', { p_account: proof.id, p_device: proof.deviceId });
       if (removed.error || !removed.data) throw new Error('Could not remove this device’s registration');
-      const token = cookieValue(request);
+      const token = request.headers.get('x-license-manager') || cookieValue(request);
       if (token) await db.from('license_manager_sessions').delete().eq('token_hash', await sha(token));
       headers.set('Set-Cookie', sessionCookie('', 0, request));
       return respond({ ok: true });
@@ -171,12 +179,6 @@ export async function handleLicensing(request: Request): Promise<Response> {
       const result = bound.data as { id?: string; error?: string };
       if (result.error) return respond({ error: result.error }, 403);
       return respond(result);
-    }
-    if (data.action === 'logout') {
-      const token = cookieValue(request);
-      if (token) await db.from('license_manager_sessions').delete().eq('token_hash', await sha(token));
-      headers.set('Set-Cookie', sessionCookie('', 0, request));
-      return respond({ ok: true });
     }
     if (data.action === 'list') {
       const list = await db.from('app_licenses').select('id,key_label,customer,apps,status,duration_days,expires_at,device_id,activated_at,last_seen_at,created_at').order('created_at', { ascending: false }).limit(1000);

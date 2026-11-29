@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Copy, KeyRound, Link2, LockKeyhole, LogOut, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { activateDevice, licensingRequest } from '@/lib/licensing/client';
+import { activateDevice, forgetManagerSession, licensingRequest } from '@/lib/licensing/client';
 import { LICENSE_APPS, type LicenseApp } from '@/lib/licensing/rules';
 import { Page, Scroll, TopBar } from '../Shell';
 import type { Database } from '@/integrations/supabase/types';
@@ -69,7 +69,7 @@ export function LicensesScreen() {
   const [newLicenseId, setNewLicenseId] = useState('');
   const [current, setCurrent] = useState(''), [replacement, setReplacement] = useState('');
   const refresh = async () => { const data = await licensingRequest<{ licenses: License[] }>({ action: 'list' }); setLicenses(data.licenses); setSignedIn(true); };
-  useEffect(() => { void refresh().catch(() => setSignedIn(false)).finally(() => setLoading(false)); }, []);
+  useEffect(() => { forgetManagerSession(); setLoading(false); }, []);
   const run = async (job: () => Promise<void>) => { setBusy(true); setError(''); setNotice(''); try { await job(); } catch (err) { setError(err instanceof Error ? err.message : 'Request failed'); } finally { setBusy(false); } };
   const shown = licenses.filter(l => {
     const expired = Boolean(l.expires_at && Date.parse(l.expires_at) <= Date.now());

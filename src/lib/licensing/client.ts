@@ -5,6 +5,12 @@ export const LICENSE_STORAGE = 'mt5:license:v1';
 export const LICENSE_REMOVED = 'mt5:license:removed';
 interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string }
 let identityPromise: Promise<Identity> | null = null;
+// Manager authority lasts only in this document's memory, never browser storage.
+let managerToken: string | null = null;
+export function forgetManagerSession() { managerToken = null; }
+function managerHeaders(): Record<string, string> {
+  return managerToken ? { 'x-license-manager': managerToken } : {};
+}
 function deviceIdentity(): Promise<Identity> {
   if (identityPromise) return identityPromise;
   identityPromise = new Promise((resolve, reject) => {
@@ -44,15 +50,28 @@ export async function licenseHeaders(): Promise<Record<string, string>> {
   if (typeof window === 'undefined') return {};
   if (localStorage.getItem(LICENSE_REMOVED) === '1') throw new Error('Enter a license key to continue');
   const id = localStorage.getItem(LICENSE_STORAGE);
-  if (!id) return {};
+  if (!id) return managerHeaders();
   const proof = await deviceProof(id);
-  return { 'x-app-license': JSON.stringify(proof) };
+  return { ...managerHeaders(), 'x-app-license': JSON.stringify(proof) };
 }
 export async function licensingRequest<T>(data: unknown): Promise<T> {
-  const response = await fetch('/api/public/licensing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
-  const result = await response.json() as T & { error?: string };
-  if (!response.ok) throw new Error(result.error || 'License service unavailable');
-  return result;
+  const action = typeof data === 'object' && data !== null && 'action' in data ? data.action : null;
+  try {
+    const response = await fetch('/api/public/licensing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...managerHeaders() }, body: JSON.stringify(data) });
+    const result = await response.json() as T & { error?: string; managerToken?: string; signedOut?: boolean };
+    if (response.status === 401) forgetManagerSession();
+    if (!response.ok) throw new Error(result.error || 'License service unavailable');
+    if (action === 'login') {
+      if (!result.managerToken || !/^v2\.[a-f0-9]{64}$/.test(result.managerToken)) throw new Error('Manager sign-in unavailable');
+      managerToken = result.managerToken;
+      // Also discard authority when the document enters the back/forward cache.
+      window.addEventListener('pagehide', forgetManagerSession, { once: true });
+    }
+    if (result.signedOut) forgetManagerSession();
+    return result;
+  } finally {
+    if (action === 'logout' || action === 'remove-current-device') forgetManagerSession();
+  }
 }
 export async function checkAccess() {
   if (localStorage.getItem(LICENSE_REMOVED) === '1') return { allowed: false, error: 'Enter another license key to continue' };
@@ -77,7 +96,7 @@ export async function removeDeviceLicense() {
   localStorage.removeItem('mt5sim:adminCode');
   sessionStorage.removeItem('mt5sim:adminCode');
   clearClientAccount();
-  // A manager cookie must not reopen the owner terminal after local removal.
+  // Manager authority must not reopen the owner terminal after local removal.
   try { await licensingRequest({ action: 'logout' }); } catch { /* local lock remains enforced */ }
 }
 

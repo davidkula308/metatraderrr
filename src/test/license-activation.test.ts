@@ -25,7 +25,7 @@ async function proof(id = 'activate') {
   };
 }
 function request(body: unknown) {
-  return new Request('https://example.test/api/public/licensing', { method: 'POST', headers: { cookie: `mt5_license_manager=${'a'.repeat(64)}` }, body: JSON.stringify(body) });
+  return new Request('https://example.test/api/public/licensing', { method: 'POST', headers: { 'x-license-manager': `v2.${'a'.repeat(64)}` }, body: JSON.stringify(body) });
 }
 describe('device activation authority', () => {
   beforeEach(() => {
@@ -47,10 +47,10 @@ describe('device activation authority', () => {
     expect((await handleLicensing(request({ action: 'activate-current-device', id: account, proof: device }))).status).toBe(200);
     expect(fixture.rpc).toHaveBeenCalledWith('manager_activate_current_device', { p_account: account, p_device: device.deviceId, p_key: expect.objectContaining({ kty: 'EC' }) });
   });
-  it('an existing manager cookie does not turn an activated customer into the owner account', async () => {
+  it('a manager token does not turn an activated customer into the owner account', async () => {
     fixture.manager = true; const device = await proof(account);
     fixture.license = { status: 'active', apps: ['simulator'], expires_at: null, device_id: device.deviceId, account_access_version: 1 };
-    const req = new Request('https://example.test', { headers: { cookie: `mt5_license_manager=${'a'.repeat(64)}`, 'x-app-license': JSON.stringify(device) } });
+    const req = new Request('https://example.test', { headers: { 'x-license-manager': `v2.${'a'.repeat(64)}`, 'x-app-license': JSON.stringify(device) } });
     expect(await authorizeTerminal(req)).toBe(account);
   });
   it('license checking validates the selected license even while a manager is signed in', async () => {

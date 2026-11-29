@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { activateDevice, checkAccess, LICENSE_REMOVED } from '@/lib/licensing/client';
+import { activateDevice, checkAccess, LICENSE_REMOVED, LICENSE_STORAGE } from '@/lib/licensing/client';
 import { clearClientAccount } from '@/lib/trading/store';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
   const [allowed, setAllowedState] = useState(false);
-  const setAllowed = (v: boolean) => { if (!v) clearClientAccount(); setAllowedState(v); try { localStorage.setItem('mt5-license-ok', v ? '1' : '0'); } catch { /* ignore */ } };
+  const setAllowed = (v: boolean) => { if (!v) clearClientAccount(); setAllowedState(v); try { localStorage.setItem('mt5-license-ok', v && localStorage.getItem(LICENSE_STORAGE) ? '1' : '0'); } catch { /* ignore */ } };
   const [checking, setChecking] = useState(true);
   const [key, setKey] = useState('');
   const [customerId, setCustomerId] = useState('');
@@ -16,14 +16,14 @@ export function LicenseGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true, running = false;
     // A device that was licensed last time opens straight into the app; the check runs quietly.
-    try { if (localStorage.getItem(LICENSE_REMOVED) !== '1' && localStorage.getItem('mt5-license-ok') === '1') { setAllowedState(true); } } catch { /* ignore */ }
+    try { if (localStorage.getItem(LICENSE_STORAGE) && localStorage.getItem(LICENSE_REMOVED) !== '1' && localStorage.getItem('mt5-license-ok') === '1') { setAllowedState(true); } } catch { /* ignore */ }
     const check = async () => {
       if (running) return;
       running = true;
       try {
         const result = await checkAccess();
         if (live) { setAllowed(result.allowed); setError(result.allowed ? '' : result.error || ''); }
-      } catch { if (live && localStorage.getItem('mt5-license-ok') !== '1') { setAllowedState(false); setError('Unable to verify your license. Check your internet connection and try again.'); } }
+      } catch { if (live && (!localStorage.getItem(LICENSE_STORAGE) || localStorage.getItem('mt5-license-ok') !== '1')) { setAllowedState(false); setError('Unable to verify your license. Check your internet connection and try again.'); } }
       finally { running = false; if (live) setChecking(false); }
     };
     void check();
