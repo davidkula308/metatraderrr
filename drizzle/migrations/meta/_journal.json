@@ -85,6 +85,13 @@
       "when": 1795992378066,
       "tag": "0011_license_extra_devices_and_private_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795995439397,
+      "tag": "0012_replace_legacy_license_keys",
+      "breakpoints": true
     }
   ]
 }

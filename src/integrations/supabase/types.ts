@@ -572,6 +572,15 @@ export type Database = {
         Args: { p_account: string; p_device: string }
         Returns: boolean
       }
+      replace_legacy_license_key: {
+        Args: {
+          p_account: string
+          p_encrypted: string
+          p_hash: string
+          p_label: string
+        }
+        Returns: string
+      }
       reset_customer_devices: { Args: { p_account: string }; Returns: boolean }
       tenant_review_mapping: {
         Args: {
