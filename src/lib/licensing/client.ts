@@ -2,6 +2,7 @@ import { proofMessage, sha, signature64 } from './crypto';
 import { clearClientAccount } from '@/lib/trading/store';
 import { z } from 'zod';
 export const LICENSE_STORAGE = 'mt5:license:v1';
+export const LICENSE_REMOVED = 'mt5:license:removed';
 interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string }
 let identityPromise: Promise<Identity> | null = null;
 function deviceIdentity(): Promise<Identity> {
@@ -41,6 +42,7 @@ export async function deviceProof(id = 'activate') {
 }
 export async function licenseHeaders(): Promise<Record<string, string>> {
   if (typeof window === 'undefined') return {};
+  if (localStorage.getItem(LICENSE_REMOVED) === '1') throw new Error('Enter a license key to continue');
   const id = localStorage.getItem(LICENSE_STORAGE);
   if (!id) return {};
   const proof = await deviceProof(id);
@@ -53,8 +55,30 @@ export async function licensingRequest<T>(data: unknown): Promise<T> {
   return result;
 }
 export async function checkAccess() {
+  if (localStorage.getItem(LICENSE_REMOVED) === '1') return { allowed: false, error: 'Enter another license key to continue' };
   const id = localStorage.getItem(LICENSE_STORAGE);
   return licensingRequest<{ allowed: boolean; manager?: boolean; error?: string }>({ action: 'check', ...(id ? { proof: await deviceProof(id) } : {}) });
+}
+
+export interface CurrentDeviceLicense { keyLabel: string; customer: string; customerId: string; expiresAt: string | null }
+export async function currentDeviceLicense(): Promise<CurrentDeviceLicense | null> {
+  const id = localStorage.getItem(LICENSE_STORAGE);
+  if (!id || localStorage.getItem(LICENSE_REMOVED) === '1') return null;
+  return licensingRequest<CurrentDeviceLicense>({ action: 'current-device', proof: await deviceProof(id) });
+}
+/** Forget only this installation's saved authority; do not revoke or reset customer records. */
+export async function removeDeviceLicense() {
+  const id = localStorage.getItem(LICENSE_STORAGE);
+  if (id) await licensingRequest({ action: 'remove-current-device', proof: await deviceProof(id) });
+  localStorage.setItem(LICENSE_REMOVED, '1');
+  localStorage.removeItem(LICENSE_STORAGE);
+  localStorage.removeItem('mt5:customer-id');
+  localStorage.removeItem('mt5-license-ok');
+  localStorage.removeItem('mt5sim:adminCode');
+  sessionStorage.removeItem('mt5sim:adminCode');
+  clearClientAccount();
+  // A manager cookie must not reopen the owner terminal after local removal.
+  try { await licensingRequest({ action: 'logout' }); } catch { /* local lock remains enforced */ }
 }
 
 const activationResult = z.object({ id: z.uuid(), customerId: z.string().min(4) });
@@ -72,5 +96,6 @@ export async function activateDevice(request: { key: string; customerId: string 
   localStorage.setItem(LICENSE_STORAGE, result.id);
   localStorage.setItem('mt5:customer-id', result.customerId);
   localStorage.setItem('mt5-license-ok', '1');
+  localStorage.removeItem(LICENSE_REMOVED);
   return result;
 }

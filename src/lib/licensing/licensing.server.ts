@@ -16,6 +16,8 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('activate'), key: z.string().min(10).max(100), customerId: z.string().min(4).max(80).optional(), proof: proofSchema }),
   z.object({ action: z.literal('connect'), proof: proofSchema }),
   z.object({ action: z.literal('check'), proof: proofSchema.optional() }),
+  z.object({ action: z.literal('current-device'), proof: proofSchema }),
+  z.object({ action: z.literal('remove-current-device'), proof: proofSchema }),
   z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4) }),
   z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
   z.object({ action: z.literal('identifier'), current: credential, replacement: credential }),
@@ -123,6 +125,22 @@ export async function handleLicensing(request: Request): Promise<Response> {
       if (!data.proof) return respond({ allowed: false });
       try { return respond(await verifyLicense(data.proof)); }
       catch (error) { return respond({ allowed: false, error: error instanceof Error ? error.message : 'License unavailable' }); }
+    }
+    if (data.action === 'current-device') {
+      const access = await verifyLicense(data.proof, 'simulator');
+      const license = await db.from('app_licenses').select('key_label,customer').eq('id', access.accountId).single();
+      if (license.error || !license.data) throw new Error('License service unavailable');
+      return respond({ keyLabel: license.data.key_label, customer: license.data.customer, customerId: access.customerId, expiresAt: access.expiresAt });
+    }
+    if (data.action === 'remove-current-device') {
+      const proof = await validProof(data.proof);
+      if (proof.app !== 'simulator' || proof.id === 'activate') return respond({ error: 'Invalid device removal' }, 400);
+      const removed = await db.rpc('remove_current_simulator_license', { p_account: proof.id, p_device: proof.deviceId });
+      if (removed.error || !removed.data) throw new Error('Could not remove this device’s registration');
+      const token = cookieValue(request);
+      if (token) await db.from('license_manager_sessions').delete().eq('token_hash', await sha(token));
+      headers.set('Set-Cookie', sessionCookie('', 0, request));
+      return respond({ ok: true });
     }
     if (data.action === 'activate') {
       await throttle(request, 'license-activate', 30);

@@ -64,6 +64,13 @@
       "when": 1795953545704,
       "tag": "0008_add_binance_account_pairing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795955740558,
+      "tag": "0009_remove_current_simulator_license",
+      "breakpoints": true
     }
   ]
 }

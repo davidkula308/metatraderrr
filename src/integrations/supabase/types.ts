@@ -512,6 +512,10 @@ export type Database = {
         Args: { p_account: string; p_device: string; p_key: Json }
         Returns: Json
       }
+      remove_current_simulator_license: {
+        Args: { p_account: string; p_device: string }
+        Returns: boolean
+      }
       reset_customer_devices: { Args: { p_account: string }; Returns: boolean }
       tenant_review_mapping: {
         Args: {

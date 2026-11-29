@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { activateDevice, checkAccess } from '@/lib/licensing/client';
+import { activateDevice, checkAccess, LICENSE_REMOVED } from '@/lib/licensing/client';
 import { clearClientAccount } from '@/lib/trading/store';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
@@ -16,7 +16,7 @@ export function LicenseGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true, running = false;
     // A device that was licensed last time opens straight into the app; the check runs quietly.
-    try { if (localStorage.getItem('mt5-license-ok') === '1') { setAllowedState(true); } } catch { /* ignore */ }
+    try { if (localStorage.getItem(LICENSE_REMOVED) !== '1' && localStorage.getItem('mt5-license-ok') === '1') { setAllowedState(true); } } catch { /* ignore */ }
     const check = async () => {
       if (running) return;
       running = true;

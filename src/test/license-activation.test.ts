@@ -6,7 +6,7 @@ const fixture = vi.hoisted(() => ({ manager: false, rpc: vi.fn(), license: null 
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
   rpc: fixture.rpc,
   from(table: string) {
-    const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ error: null, data:
+    const query = { delete: () => query, select: () => query, eq: () => query, single: async () => ({ error: null, data: fixture.license }), maybeSingle: async () => ({ error: null, data:
       table === 'license_manager_sessions' ? (fixture.manager ? { expires_at: new Date(Date.now() + 60000).toISOString() } : null) :
       table === 'app_licenses' ? fixture.license : table === 'customer_labels' ? { customer_id: 'CUSTOMER-A' } : null,
     }) };
@@ -57,5 +57,27 @@ describe('device activation authority', () => {
     fixture.manager = true;
     const reply = await handleLicensing(request({ action: 'check', proof: await proof(account) }));
     expect(await reply.json()).toEqual({ allowed: false, error: 'Activate a license to continue' });
+  });
+  it('current-device display returns only the key suffix for the verified simulator device', async () => {
+    const device = await proof(account);
+    fixture.license = { key_label: 'TEST1234', customer: 'Test A', status: 'active', apps: ['simulator'], expires_at: null, device_id: device.deviceId, account_access_version: 1, key_hash: 'must-not-return' };
+    const reply = await handleLicensing(request({ action: 'current-device', proof: device }));
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toEqual({ keyLabel: 'TEST1234', customer: 'Test A', customerId: 'CUSTOMER-A', expiresAt: null });
+  });
+  it('a manager cannot display a different device’s key using an unrelated device proof', async () => {
+    fixture.manager = true;
+    fixture.license = { status: 'active', apps: ['simulator'], expires_at: null, device_id: 'b'.repeat(64), account_access_version: 1 };
+    expect((await handleLicensing(request({ action: 'current-device', proof: await proof(account) }))).status).toBe(403);
+  });
+  it('removal only releases the account and simulator device named in a fresh signed proof', async () => {
+    const device = await proof(account);
+    expect((await handleLicensing(request({ action: 'remove-current-device', proof: device }))).status).toBe(200);
+    expect(fixture.rpc).toHaveBeenCalledWith('remove_current_simulator_license', { p_account: account, p_device: device.deviceId });
+    expect(fixture.rpc).not.toHaveBeenCalledWith('reset_customer_devices', expect.anything());
+  });
+  it('failed registration removal is not reported as successful', async () => {
+    fixture.rpc.mockImplementation(async (name: string) => ({ error: null, data: name !== 'remove_current_simulator_license' }));
+    expect((await handleLicensing(request({ action: 'remove-current-device', proof: await proof(account) }))).status).toBe(403);
   });
 });

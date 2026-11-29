@@ -6,6 +6,7 @@ import { activateDevice, licensingRequest } from '@/lib/licensing/client';
 import { LICENSE_APPS, type LicenseApp } from '@/lib/licensing/rules';
 import { Page, Scroll, TopBar } from '../Shell';
 import type { Database } from '@/integrations/supabase/types';
+import { CurrentDeviceLicense } from '../CurrentDeviceLicense';
 
 type License = Omit<Database['public']['Tables']['app_licenses']['Row'], 'key_hash' | 'device_key'> & { customerId: string | null };
 const field = 'h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus:border-primary';
@@ -76,6 +77,7 @@ export function LicensesScreen() {
     return match && `${l.customer} ${l.customerId || ''} ${l.key_label} ${l.device_id || ''}`.toLowerCase().includes(search.toLowerCase());
   });
   return <Page nav={false}><TopBar back title="License management" /><Scroll><div className="mx-auto max-w-3xl">
+    <CurrentDeviceLicense />
     {loading ? <p role="status" className="p-5 text-muted-foreground">Checking manager session…</p> : !signedIn ? <form className="space-y-4 px-5 py-8" onSubmit={e => { e.preventDefault(); void run(async () => { await licensingRequest({ action: 'login', identifier }); setIdentifier(''); await refresh(); }); }}>
       <ShieldCheck className="mb-4 h-10 w-10 text-primary" /><h1 className="text-2xl font-semibold">License manager</h1>
       <label htmlFor="manager-identifier" className="block text-sm font-medium">Manager identifier</label><input id="manager-identifier" type="password" autoComplete="off" value={identifier} onChange={e => setIdentifier(e.target.value)} className={field} required minLength={8} maxLength={128} />
