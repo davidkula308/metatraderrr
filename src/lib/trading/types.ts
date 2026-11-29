@@ -82,6 +82,7 @@ export interface Duration {
 }
 
 export interface AdminConfig {
+  executionRevision?: number;
   symbol: string;
   trades: number;
   lot: number;
@@ -130,6 +131,8 @@ export interface Batch {
 }
 
 export interface EngineState {
+  /** Successful entries in this run; survives log retention and shared snapshots. */
+  entriesOpened?: number;
   status: "idle" | "scheduled" | "running" | "stopping" | "finished";
   startAt: number | null;
   endAt: number | null;

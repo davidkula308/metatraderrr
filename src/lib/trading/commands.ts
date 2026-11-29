@@ -233,13 +233,21 @@ export function toShared(s: TerminalState): SharedState {
 /** Rebuild a full working state from the shared record (history lists start empty). */
 export function fromShared(sh: Partial<SharedState>, now: number): TerminalState {
   const base = initialState(now);
+  const migrateConfig = (config: Partial<AdminConfig> | undefined): AdminConfig => {
+    const merged = { ...base.admin, ...config };
+    if ((config?.executionRevision ?? 0) < 2) {
+      if (merged.holdSeconds === 20 && sh.remote?.config.holdSec === undefined) merged.holdSeconds = 4;
+      if (merged.openingIntervalSeconds === 3 && sh.remote?.config.groupIntervalSec === undefined) merged.openingIntervalSeconds = 1.5;
+    }
+    return { ...merged, executionRevision: 2 };
+  };
   const { deposit: _deposit, withdrawal: _withdrawal, ...legacyAccount } = base.account;
   return {
     ...base,
     ...sh,
-    admin: { ...base.admin, ...(sh.admin ?? {}) },
+    admin: migrateConfig(sh.admin),
     account: { ...(sh.account ? legacyAccount : base.account), ...(sh.account ?? {}) },
-    engine: { ...base.engine, ...(sh.engine ?? {}), config: { ...base.admin, ...(sh.engine?.config ?? {}) } },
+    engine: { ...base.engine, ...(sh.engine ?? {}), config: migrateConfig(sh.engine?.config) },
     hydrated: true,
     deals: [],
     orders: [],

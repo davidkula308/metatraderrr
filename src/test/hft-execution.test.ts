@@ -6,7 +6,7 @@ import { scalpTarget } from "@/lib/trading/scalp";
 
 const now = Date.UTC(2026, 10, 28, 22);
 const gold = () => withRealQuotes(initialState(now), [{ symbol: "XAUUSD", price: 3620, prevClose: 3620, high: 3630, low: 3610 }], now);
-const launch = () => applyRemoteConfig(gold(), { botRunning: true, symbol: "XAUUSD", lot: 0.01, tradesPerWave: 6, continuity: "single" }, now);
+const launch = () => applyRemoteConfig(gold(), { botRunning: true, symbol: "XAUUSD", lot: 0.01, tradesPerWave: 6, continuity: "single", holdSec: 20, groupIntervalSec: 3 }, now);
 
 describe("HFT execution contract", () => {
   it("the start acknowledgement already contains the first trade", () => {
@@ -23,7 +23,7 @@ describe("HFT execution contract", () => {
     expect(six.positions).toHaveLength(6);
     expect(six.positions.map(p => p.openTime - now)).toEqual([0, 100, 3000, 3100, 6000, 6100]);
   });
-  it("each trade stays open twenty seconds and closes individually in profit", () => {
+  it("explicit twenty-second holds are retained with five wins and one small loss", () => {
     const s = launch();
     expect(advanceTo(s, now + 19999).history).toHaveLength(0);
     const first = advanceTo(s, now + 20000);
@@ -31,10 +31,14 @@ describe("HFT execution contract", () => {
     expect(first.positions).toHaveLength(5);
     const closed = advanceTo(s, now + 27000);
     expect(closed.history).toHaveLength(6);
+    expect(closed.history.filter(p => p.profit > 0)).toHaveLength(5);
+    expect(closed.history.filter(p => p.profit < 0)).toHaveLength(1);
     for (const p of closed.history) {
       expect(p.closeTime - p.openTime).toBe(20000);
-      expect(p.profit).toBeGreaterThanOrEqual(0.6);
-      expect(p.profit).toBeLessThanOrEqual(1.6);
+      if (p.profit > 0) {
+        expect(p.profit).toBeGreaterThanOrEqual(0.6);
+        expect(p.profit).toBeLessThanOrEqual(1.6);
+      } else expect(p.profit).toBeGreaterThanOrEqual(-0.4);
     }
   });
   it("HFT lot, hold time and opening speed override previous MT5 settings", () => {
@@ -47,8 +51,10 @@ describe("HFT execution contract", () => {
     const finished = advanceTo(s, now + 27000);
     for (const p of finished.history) {
       expect(p.volume).toBe(0.05);
-      expect(p.profit).toBeGreaterThanOrEqual(3);
-      expect(p.profit).toBeLessThanOrEqual(8);
+      if (p.profit > 0) {
+        expect(p.profit).toBeGreaterThanOrEqual(3);
+        expect(p.profit).toBeLessThanOrEqual(8);
+      } else expect(p.profit).toBeGreaterThanOrEqual(-2);
     }
   });
   it("an Admin range edit controls later trade profits and scales by lot", () => {

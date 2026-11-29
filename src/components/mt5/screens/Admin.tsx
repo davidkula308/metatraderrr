@@ -183,7 +183,7 @@ const STATUS_LABEL: Record<string, string> = {
   idle: "Not running",
   scheduled: "Scheduled",
   running: "Running",
-  stopping: "Pausing after this batch",
+  stopping: "Finishing open trades",
   finished: "Finished",
 };
 
@@ -264,8 +264,8 @@ function AdminPanel() {
           {e.endAt && live && <div className="font-num text-[13px] text-muted-foreground">Automation ends in {fmtCountdown(e.endAt - now)}</div>}
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
-              <div className="font-num text-[20px]">{e.batchesDone}</div>
-              <div className="text-[12px] text-muted-foreground">Batches</div>
+              <div className="font-num text-[20px]">{a.mode === "auto" ? e.entriesOpened ?? 0 : e.batchesDone}</div>
+              <div className="text-[12px] text-muted-foreground">{a.mode === "auto" ? "Trades" : "Batches"}</div>
             </div>
             <div>
               <div className={cn("font-num text-[20px]", floating < 0 ? "text-down" : "text-up")}>{fmtMoney(floating)}</div>
@@ -399,9 +399,9 @@ function AdminPanel() {
 
         <Section title="Trades">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Number of trades">
+            {a.mode === "once" && <Field label="Trades in single run">
               <NumInput value={a.trades} min={1} onChange={(v) => patchAdmin({ trades: Math.max(1, Math.round(v)) })} />
-            </Field>
+            </Field>}
             <Field label="Lot size">
               <NumInput value={a.lot} step={0.01} min={0.01} onChange={(v) => patchAdmin({ lot: Math.max(0.01, Math.round(v * 100) / 100) })} />
             </Field>
@@ -438,10 +438,10 @@ function AdminPanel() {
 
         <Section title="Close rules">
           <Field label="Trade hold time (seconds)">
-            <NumInput value={a.holdSeconds ?? 20} min={0} onChange={(v) => patchAdmin({ holdSeconds: v })} />
+            <NumInput value={a.holdSeconds ?? 4} min={0} onChange={(v) => patchAdmin({ holdSeconds: v })} />
           </Field>
           <Field label="Interval between pairs of trades (seconds)">
-            <NumInput value={a.openingIntervalSeconds ?? 3} step={0.1} min={0.2} onChange={(v) => patchAdmin({ openingIntervalSeconds: v })} />
+            <NumInput value={a.openingIntervalSeconds ?? 1.5} step={0.1} min={0.2} onChange={(v) => patchAdmin({ openingIntervalSeconds: v })} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Minimum profit / 0.01 lot (USD)">
@@ -522,9 +522,6 @@ function AdminPanel() {
                   <DurationInput value={a.runDuration} onChange={(d) => patchAdmin({ runDuration: d })} />
                 </Field>
               )}
-              <Field label="Delay before the next batch">
-                <DurationInput value={a.batchDelay} onChange={(d) => patchAdmin({ batchDelay: d })} />
-              </Field>
             </>
           )}
         </Section>

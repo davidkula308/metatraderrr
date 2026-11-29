@@ -25,17 +25,26 @@ function checkRules(s: TerminalState) {
   const batch = s.history.slice(0, 6);
   expect(batch.length).toBe(6);
   for (const h of batch) {
-    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(20000);
-    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(20000);
-    expect(h.profit).toBeGreaterThanOrEqual(0.6);
-    expect(h.profit).toBeLessThanOrEqual(1.6);
+    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(3400);
+    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(4600);
+    if (h.profit > 0) {
+      expect(h.profit).toBeGreaterThanOrEqual(0.6);
+      expect(h.profit).toBeLessThanOrEqual(1.6);
+    } else expect(h.profit).toBeGreaterThanOrEqual(-0.4);
   }
+  expect(batch.filter(h => h.profit > 0)).toHaveLength(5);
+  expect(batch.filter(h => h.profit < 0)).toHaveLength(1);
   const byOpen = [...batch].sort((a, b) => a.openTime - b.openTime);
   for (let i = 1; i < byOpen.length; i++) {
     const current = byOpen[i];
     const previous = byOpen[i - 1];
     if (!current || !previous) throw new Error("Missing trade");
-    expect(current.openTime - previous.openTime).toBe(i % 2 === 1 ? 100 : 2900);
+    const gap = current.openTime - previous.openTime;
+    if (i % 2 === 1) expect(gap).toBe(100);
+    else {
+      expect(gap).toBeGreaterThanOrEqual(1000);
+      expect(gap).toBeLessThanOrEqual(1800);
+    }
   }
   expect(new Set(batch.map((h) => h.openTime)).size).toBe(6);
   expect(new Set(batch.map((h) => h.closeTime)).size).toBeGreaterThan(1);

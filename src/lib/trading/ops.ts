@@ -4,11 +4,12 @@ import type { AdminConfig, Position, Quote, TerminalState } from "./types";
 import { accountFunding } from "./funding";
 
 export const DEFAULT_ADMIN: AdminConfig = {
+  executionRevision: 2,
   symbol: "XAUUSD",
   trades: 6,
   lot: 0.01,
-  holdSeconds: 20,
-  openingIntervalSeconds: 3,
+  holdSeconds: 4,
+  openingIntervalSeconds: 1.5,
   profitMin: 0.6,
   profitMax: 1.6,
   direction: "random",

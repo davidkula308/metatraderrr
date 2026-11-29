@@ -4,7 +4,7 @@ import { rateToUSD } from "./calc";
 import { applyAccountTarget, startEngine } from "./engine";
 import { balanceOperation, closePositions, log, setAccountDeposit } from "./ops";
 import { accountFunding } from "./funding";
-import { scalpStep, scalpOpen, openGap } from "./scalp";
+import { scalpStep, scalpOpen, openGap, tradeWins } from "./scalp";
 import type { RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
 
@@ -120,10 +120,12 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
     }
     if (now < (s.engine.nextBatchAt ?? now) || !s.display[execution.symbol]) return s;
     batch = {
-      id: s.engine.batchesDone + 1, symbol: execution.symbol, side: "buy", toOpen: Math.max(1, Math.min(100, Math.round(execution.trades))),
+      id: s.engine.batchesDone + 1, symbol: execution.symbol, side: "buy", toOpen: execution.mode === "auto" ? 2 : Math.max(1, Math.min(100, Math.round(execution.trades))),
       tickets: [], openedAt: now, firstEndsAt: now, phase: "opening", F: 0, target: 0, depth: 0, nextOpenAt: now,
     };
   }
+  if (s.engine.status === "stopping") batch = { ...batch, toOpen: 0 };
+  else if (execution.mode === "auto" && batch.toOpen === 0) batch = { ...batch, toOpen: 2, tickets: batch.tickets.filter(t => s.positions.some(p => p.ticket === t)) };
   if (batch.toOpen > 0) {
     let sequence = s.remote?.tradeSequence ?? 0;
     let at = batch.nextOpenAt ?? now;
@@ -132,13 +134,13 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
     while (left > 0 && at <= now) {
       const mode = cfg.execMode ?? "buy";
       const side = mode === "sell" ? "sell" : mode === "buy" ? "buy" : mode === "candle" ? ((s.display[execution.symbol]?.dir ?? 1) < 0 ? "sell" : "buy") : sequence % 2 === 0 ? "buy" : "sell";
-      const res = scalpOpen(s, execution.symbol, side, execution.lot, at, Math.random, true, {
+      const res = scalpOpen(s, execution.symbol, side, execution.lot, at, Math.random, tradeWins(sequence), {
         remoteSequence: sequence, swap: cfg.swap ?? 0, commission: cfg.commission ?? 0,
       });
       s = res.state;
       if (res.ticket !== null) { sequence++; tickets.push(res.ticket); }
       left--;
-      at += openGap(Math.random, Math.max(1, Math.min(100, Math.round(execution.trades))) - left, execution.openingIntervalSeconds ?? 3);
+      at += openGap(Math.random, sequence, execution.openingIntervalSeconds ?? 1.5);
     }
     return { ...s, engine: { ...s.engine, batch: { ...batch, toOpen: left, tickets, nextOpenAt: at } }, remote: s.remote ? { ...s.remote, tradeSequence: sequence } : s.remote };
   }

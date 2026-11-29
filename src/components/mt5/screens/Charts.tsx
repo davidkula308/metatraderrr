@@ -10,8 +10,11 @@ import { BottomSheet, IconBtn, Page, TopBar } from "../Shell";
 import { IndicatorIcon, OneClickIcon, SymbolsIcon } from "../icons";
 import { SymbolIcon } from "../SymbolIcon";
 import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import { useAppInterface } from "@/lib/interface";
 
 export function ChartsScreen() {
+  const android = useAppInterface() === "android";
   const s = useTerminal();
   const { symbol, tf, lot } = s.chart;
   const spec = getSpec(symbol);
@@ -65,11 +68,11 @@ export function ChartsScreen() {
         }
       />
       {panel && (
-        <div className="grid h-[68px] shrink-0 grid-cols-[1fr_1fr_1fr] border-y border-border">
-          <button onClick={() => trade("sell")} className="flex flex-col items-start bg-primary px-2 pt-1 text-primary-foreground active:opacity-80">
+        <div className={cn("grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] border-y border-border", android ? "h-[54px]" : "h-[68px]")}>
+          <Button onClick={() => trade("sell")} className="h-full min-w-0 flex-col items-start justify-between gap-0 rounded-none bg-primary px-2 py-1 text-primary-foreground active:opacity-80">
             <span className="text-[13px] font-medium">SELL</span>
-            {q && <BigPrice price={q.bid} digits={spec.digits} className="ml-auto text-[28px] font-medium" />}
-          </button>
+            {q && <BigPrice price={q.bid} digits={spec.digits} className={cn("ml-auto font-medium", android ? "text-[22px]" : "text-[28px]")} />}
+          </Button>
           <div className="flex items-center justify-between bg-background px-1">
             <button aria-label="Decrease volume" onClick={() => setLot(lot - 0.01)} className="grid h-11 w-9 place-items-center press">
               <ChevronDown className="h-6 w-6 text-icon" />
@@ -79,10 +82,10 @@ export function ChartsScreen() {
               <ChevronUp className="h-6 w-6 text-icon" />
             </button>
           </div>
-          <button onClick={() => trade("buy")} className="flex flex-col items-start bg-primary px-2 pt-1 text-primary-foreground active:opacity-80">
+          <Button onClick={() => trade("buy")} className="h-full min-w-0 flex-col items-start justify-between gap-0 rounded-none bg-primary px-2 py-1 text-primary-foreground active:opacity-80">
             <span className="text-[13px] font-medium">BUY</span>
-            {q && <BigPrice price={q.ask} digits={spec.digits} className="ml-auto text-[28px] font-medium" />}
-          </button>
+            {q && <BigPrice price={q.ask} digits={spec.digits} className={cn("ml-auto font-medium", android ? "text-[22px]" : "text-[28px]")} />}
+          </Button>
         </div>
       )}
       <div className="relative min-h-0 flex-1">

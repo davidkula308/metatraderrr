@@ -2,7 +2,7 @@ import { getSpec, point } from "@/lib/market/symbols";
 import { unitMs, zonedToUtc } from "@/lib/time";
 import { closePrice, positionProfit, summarize } from "./calc";
 import { closePositions, computeDisplay, log } from "./ops";
-import { openGap, scalpOpen, scalpStep } from "./scalp";
+import { openGap, scalpOpen, scalpStep, tradeWins } from "./scalp";
 import type { AdminConfig, Batch, TerminalState } from "./types";
 
 /** Optional accumulated account target, not a batch or position target. */
@@ -36,6 +36,7 @@ export function startEngine(s: TerminalState, now: number): TerminalState {
       nextBatchAt: null,
       batch: null,
       batchesDone: 0,
+      entriesOpened: 0,
       totalProfit: 0,
       startEquity: summarize(s.account.balance, s.positions, s.display, s.account.leverage).equity,
       config: cfg,
@@ -121,6 +122,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   const stepped = scalpStep(s, now, rnd);
   s = stepped.state;
   s = applyAccountTarget(s);
+  if (s.engine.endAt !== null && now >= s.engine.endAt) s = { ...s, engine: { ...s.engine, status: "stopping" } };
   const b = s.engine.batch;
   if (!b) {
     const expired = s.engine.endAt !== null && now >= s.engine.endAt;
@@ -136,7 +138,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
       id: s.engine.batchesDone + 1,
       symbol: cfg.symbol,
       side: cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : cfg.direction,
-      toOpen: Math.max(1, Math.min(100, Math.round(cfg.trades))),
+      toOpen: cfg.mode === "auto" ? 2 : Math.max(1, Math.min(100, Math.round(cfg.trades))),
       tickets: [],
       openedAt: now,
       firstEndsAt: now,
@@ -150,16 +152,20 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   }
   let nb = s.engine.batch;
   if (!nb) return s;
+  if (s.engine.status === "stopping") nb = { ...nb, toOpen: 0 };
+  else if (cfg.mode === "auto" && nb.toOpen === 0) nb = { ...nb, toOpen: 2, tickets: nb.tickets.filter(t => s.positions.some(p => p.ticket === t)) };
   let at = nb.nextOpenAt ?? now;
+  let sequence = s.engine.entriesOpened ?? 0;
   while (nb.toOpen > 0 && at <= now) {
     const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : nb.side;
-    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, true);
+    const res = scalpOpen(s, nb.symbol, side, Math.max(0.01, cfg.lot), at, rnd, tradeWins(sequence));
     s = res.state;
+    if (res.ticket !== null) sequence++;
     nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };
-    at += openGap(rnd, Math.max(1, Math.min(100, Math.round(cfg.trades))) - nb.toOpen, cfg.openingIntervalSeconds ?? 3);
+    at += openGap(rnd, sequence, cfg.openingIntervalSeconds ?? 1.5);
   }
   nb = { ...nb, nextOpenAt: at };
-  s = { ...s, engine: { ...s.engine, batch: nb } };
+  s = { ...s, engine: { ...s.engine, batch: nb, entriesOpened: sequence } };
   if (nb.toOpen <= 0 && !s.positions.some((p) => nb.tickets.includes(p.ticket))) {
     s = log(s, `Batch #${nb.id} closed`, "Admin", now);
     s = { ...s, engine: { ...s.engine, batchesDone: s.engine.batchesDone + 1 } };

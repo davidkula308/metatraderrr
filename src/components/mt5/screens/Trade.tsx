@@ -12,6 +12,7 @@ import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../S
 import { useAppInterface } from "@/lib/interface";
 import { AccountCardIcon, IosAccountCardIcon, IosTradeWatermark, NewOrderIcon, TradeSortIcon } from "../icons";
 import { IosBalanceDialog } from "../IosBalanceDialog";
+import { AndroidBalanceSheet } from "../AndroidBalanceSheet";
 
 type SortKey = "open" | "symbol" | "profit";
 
@@ -243,7 +244,7 @@ export function TradeScreen() {
         title="Trade"
         actions={
           <>
-            <IconBtn label="Account funds" onClick={() => navigate({ to: "/accounts" })}>
+            <IconBtn label="Account funds" onClick={() => setBalanceMenu(true)}>
               <AccountCardIcon className="h-7 w-7" />
             </IconBtn>
             <IconBtn label="Sort" onClick={() => setSortMenu(true)}>
@@ -261,6 +262,7 @@ export function TradeScreen() {
         {ios && !has && <div aria-hidden="true" className="ios-trade-watermark pointer-events-none absolute inset-x-0 top-[45%] flex justify-center"><IosTradeWatermark /></div>}
       </Scroll>
       {ios && <IosBalanceDialog open={balanceMenu} onOpenChange={setBalanceMenu} />}
+      {!ios && balanceMenu && <AndroidBalanceSheet onClose={() => setBalanceMenu(false)} />}
       {sortMenu && (
         <PopupMenu
           title="Sort by"
