@@ -29,6 +29,7 @@ import { Route as OrderRouteImport } from './routes/order'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SymbolsRouteImport } from './routes/symbols'
 import { Route as TradeRouteImport } from './routes/trade'
+import { Route as ApiPublicAccountIdentityRouteImport } from './routes/api/public/account-identity'
 import { Route as ApiPublicAccountPairingRouteImport } from './routes/api/public/account-pairing'
 import { Route as ApiPublicAppIconRouteImport } from './routes/api/public/app-icon'
 import { Route as ApiPublicBrokerRouteImport } from './routes/api/public/broker'
@@ -36,6 +37,7 @@ import { Route as ApiPublicLicensingRouteImport } from './routes/api/public/lice
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicRemoteConfigRouteImport } from './routes/api/public/remote-config'
 import { Route as ApiPublicTickRouteImport } from './routes/api/public/tick'
+import { Route as ApiPublicAccountIdentityVerifyRouteImport } from './routes/api/public/account-identity/verify'
 import { Route as ApiPublicCryptoTransfersTransferIdRouteImport } from './routes/api/public/crypto-transfers/$transferId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -138,6 +140,12 @@ const TradeRoute = TradeRouteImport.update({
   path: '/trade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAccountIdentityRoute =
+  ApiPublicAccountIdentityRouteImport.update({
+    id: '/api/public/account-identity',
+    path: '/api/public/account-identity',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicAccountPairingRoute = ApiPublicAccountPairingRouteImport.update({
   id: '/api/public/account-pairing',
   path: '/api/public/account-pairing',
@@ -173,6 +181,12 @@ const ApiPublicTickRoute = ApiPublicTickRouteImport.update({
   path: '/api/public/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAccountIdentityVerifyRoute =
+  ApiPublicAccountIdentityVerifyRouteImport.update({
+    id: '/verify',
+    path: '/verify',
+    getParentRoute: () => ApiPublicAccountIdentityRoute,
+  } as any)
 const ApiPublicCryptoTransfersTransferIdRoute =
   ApiPublicCryptoTransfersTransferIdRouteImport.update({
     id: '/api/public/crypto-transfers/$transferId',
@@ -201,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/account-identity': typeof ApiPublicAccountIdentityRouteWithChildren
   '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
@@ -208,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
+  '/api/public/account-identity/verify': typeof ApiPublicAccountIdentityVerifyRoute
   '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
 }
 export interface FileRoutesByTo {
@@ -231,6 +247,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/account-identity': typeof ApiPublicAccountIdentityRouteWithChildren
   '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
@@ -238,6 +255,7 @@ export interface FileRoutesByTo {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
+  '/api/public/account-identity/verify': typeof ApiPublicAccountIdentityVerifyRoute
   '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
 }
 export interface FileRoutesById {
@@ -262,6 +280,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/account-identity': typeof ApiPublicAccountIdentityRouteWithChildren
   '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
@@ -269,6 +288,7 @@ export interface FileRoutesById {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/remote-config': typeof ApiPublicRemoteConfigRoute
   '/api/public/tick': typeof ApiPublicTickRoute
+  '/api/public/account-identity/verify': typeof ApiPublicAccountIdentityVerifyRoute
   '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
 }
 export interface FileRouteTypes {
@@ -294,6 +314,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/account-identity'
     | '/api/public/account-pairing'
     | '/api/public/app-icon'
     | '/api/public/broker'
@@ -301,6 +322,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
+    | '/api/public/account-identity/verify'
     | '/api/public/crypto-transfers/$transferId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -324,6 +346,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/account-identity'
     | '/api/public/account-pairing'
     | '/api/public/app-icon'
     | '/api/public/broker'
@@ -331,6 +354,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
+    | '/api/public/account-identity/verify'
     | '/api/public/crypto-transfers/$transferId'
   id:
     | '__root__'
@@ -354,6 +378,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/account-identity'
     | '/api/public/account-pairing'
     | '/api/public/app-icon'
     | '/api/public/broker'
@@ -361,6 +386,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/remote-config'
     | '/api/public/tick'
+    | '/api/public/account-identity/verify'
     | '/api/public/crypto-transfers/$transferId'
   fileRoutesById: FileRoutesById
 }
@@ -385,6 +411,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SymbolsRoute: typeof SymbolsRoute
   TradeRoute: typeof TradeRoute
+  ApiPublicAccountIdentityRoute: typeof ApiPublicAccountIdentityRouteWithChildren
   ApiPublicAccountPairingRoute: typeof ApiPublicAccountPairingRoute
   ApiPublicAppIconRoute: typeof ApiPublicAppIconRoute
   ApiPublicBrokerRoute: typeof ApiPublicBrokerRoute
@@ -537,6 +564,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/account-identity': {
+      id: '/api/public/account-identity'
+      path: '/api/public/account-identity'
+      fullPath: '/api/public/account-identity'
+      preLoaderRoute: typeof ApiPublicAccountIdentityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/account-pairing': {
       id: '/api/public/account-pairing'
       path: '/api/public/account-pairing'
@@ -586,6 +620,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/account-identity/verify': {
+      id: '/api/public/account-identity/verify'
+      path: '/verify'
+      fullPath: '/api/public/account-identity/verify'
+      preLoaderRoute: typeof ApiPublicAccountIdentityVerifyRouteImport
+      parentRoute: typeof ApiPublicAccountIdentityRoute
+    }
     '/api/public/crypto-transfers/$transferId': {
       id: '/api/public/crypto-transfers/$transferId'
       path: '/api/public/crypto-transfers/$transferId'
@@ -595,6 +636,20 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface ApiPublicAccountIdentityRouteChildren {
+  ApiPublicAccountIdentityVerifyRoute: typeof ApiPublicAccountIdentityVerifyRoute
+}
+
+const ApiPublicAccountIdentityRouteChildren: ApiPublicAccountIdentityRouteChildren =
+  {
+    ApiPublicAccountIdentityVerifyRoute: ApiPublicAccountIdentityVerifyRoute,
+  }
+
+const ApiPublicAccountIdentityRouteWithChildren =
+  ApiPublicAccountIdentityRoute._addFileChildren(
+    ApiPublicAccountIdentityRouteChildren,
+  )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -617,6 +672,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SymbolsRoute: SymbolsRoute,
   TradeRoute: TradeRoute,
+  ApiPublicAccountIdentityRoute: ApiPublicAccountIdentityRouteWithChildren,
   ApiPublicAccountPairingRoute: ApiPublicAccountPairingRoute,
   ApiPublicAppIconRoute: ApiPublicAppIconRoute,
   ApiPublicBrokerRoute: ApiPublicBrokerRoute,

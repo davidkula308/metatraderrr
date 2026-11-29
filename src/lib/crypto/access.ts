@@ -2,12 +2,14 @@ export class CryptoAccessError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
 
-export interface CryptoAccount {
-  accountId: string;
-  tenantId: string;
-  sourceAccount: string;
-  subject: string;
-  installation: string;
+import type { IdentityAuthority } from '@/lib/licensing/identity-proof';
+export type CryptoAccount = IdentityAuthority & { accountId: string };
+
+/** Binance must confirm the signed MT5 environment, never an independently supplied tenant label. */
+export function assertBinanceEnvironment(body: unknown, environmentId: string) {
+  const value = body as { environmentId?: unknown } | null;
+  if (typeof value?.environmentId !== 'string') throw new CryptoAccessError(503, 'destination_customer_identity_missing');
+  if (value.environmentId !== environmentId) throw new CryptoAccessError(403, 'destination_customer_mismatch');
 }
 
 export function assertCustomerConnection(

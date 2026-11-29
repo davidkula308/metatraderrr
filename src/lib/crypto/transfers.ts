@@ -70,7 +70,7 @@ export function publicTransfer(t: Transfer) {
 
 export function verificationView(t: Transfer) {
   return {
-    transferId: t.transferId, status: t.status, sourceAccount: t.sourceAccount, asset: "USDT", network: "TRC20",
+    transferId: t.transferId, status: t.status, delivery: t.delivery, sourceAccount: t.sourceAccount, asset: "USDT", network: "TRC20",
     debitUsd: t.debitUsd, creditUsdt: t.creditUsdt, destination: { address: t.address, walletId: t.walletId }, createdAt: t.createdAt,
   };
 }
@@ -90,19 +90,13 @@ export async function deliver(t: Transfer, store: TransferStore, client: Binance
   let res: SendResult;
   try { res = await client.sendReceipt(receiptBody(t)); } catch (e) { res = { status: 0, error: e instanceof Error ? e.message : "network error" }; }
   const body = "body" in res ? (res.body as { ok?: unknown; status?: unknown } | null) : null;
-  if (res.status === 200 && body?.ok === true && body.status === "credited") {
+  if (res.status === 200 && body?.ok !== false && body?.status === "credited") {
     await store.updateDelivery(t.transferId, { delivery: "delivered", attempts, lastError: null, nextAttemptAt: null, deliveredAt: new Date(now).toISOString() });
     return "delivered";
   }
   const error = `HTTP ${res.status}`;
-  const conflictBody = "body" in res ? res.body as { error?: unknown; retryable?: unknown } | null : null;
-  const parameterConflict = res.status === 409 && (conflictBody?.error === "request_id_conflict" || conflictBody?.error === "verification_mismatch" || conflictBody?.error === "wallet_mismatch");
-  const permanent = parameterConflict || (res.status >= 400 && res.status < 500 && res.status !== 409) || now - Date.parse(t.createdAt) >= MAX_DELIVERY_WINDOW_MS;
-  if (permanent) {
-    console.error(`[crypto-transfer] ${t.transferId} delivery failed permanently: ${error}`);
-    await store.updateDelivery(t.transferId, { delivery: "failed_permanent", attempts, lastError: error, nextAttemptAt: null, deliveredAt: null });
-    return "failed_permanent";
-  }
+  // A new debited receipt remains pending until an explicit credited acknowledgement.
+  // Existing settled/failed rows are not reclassified or replayed.
   await store.updateDelivery(t.transferId, { delivery: "pending", attempts, lastError: error, nextAttemptAt: new Date(now + nextDelay(attempts)).toISOString(), deliveredAt: null });
   return "pending";
 }

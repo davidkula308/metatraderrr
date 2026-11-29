@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withRealQuotes } from "@/lib/trading/commands";
 import type { TerminalState } from "@/lib/trading/types";
 import { initialState } from "@/lib/trading/ops";
-import { cryptoRequestIdSchema, debitState, deliverDue, withdrawCrypto, type BinanceeClient, type Transfer, type TransferStore } from "@/lib/crypto/transfers";
+import { cryptoRequestIdSchema, debitState, deliverDue, verificationView, withdrawCrypto, type BinanceeClient, type Transfer, type TransferStore } from "@/lib/crypto/transfers";
 import { brokerActionSchema } from "@/lib/trading/broker-feed.server";
 
 const now = Date.UTC(2026, 10, 25, 9, 0);
@@ -45,6 +45,29 @@ function client(opts: { up?: () => boolean } = {}): BinanceeClient & { receipts:
 }
 
 describe("crypto transfers", () => {
+  it('verification exposes pending until a 200 credited acknowledgement, including status-only replies', async () => {
+    const m = memStore(fresh()), c = client();
+    c.sendReceipt = async () => ({ status: 200, body: { status: 'approved' } });
+    await withdrawCrypto({ amount: 26.55, requestId: id, destination: dest() }, m.store, c, now);
+    const pending = m.rows.get(id);
+    if (!pending) throw new Error('Missing pending transfer');
+    expect(verificationView(pending).delivery).toBe('pending');
+    c.sendReceipt = async () => ({ status: 200, body: { status: 'credited' } });
+    await deliverDue(m.store, c, now + 10_000);
+    const delivered = m.rows.get(id);
+    if (!delivered) throw new Error('Missing delivered transfer');
+    expect(verificationView(delivered).delivery).toBe('delivered');
+    expect(m.debits()).toBe(1);
+  });
+  it('temporary identity/permission failures keep receipts pending without a second debit', async () => {
+    const m = memStore(fresh()), c = client();
+    c.sendReceipt = async () => ({ status: 403, body: { error: 'administrator_review_required' } });
+    const response = await withdrawCrypto({ amount: 26.55, requestId: id, destination: dest() }, m.store, c, now);
+    expect(response.body['transfer']).toMatchObject({ delivery: 'pending' });
+    await deliverDue(m.store, c, now + 10_000);
+    expect(m.rows.get(id)?.delivery).toBe('pending');
+    expect(m.debits()).toBe(1);
+  });
   it("does not debit an unauthorized customer", async () => {
     const m = memStore(fresh()); const before = m.balance(); const c = client();
     c.authorize = async () => ({ ok: false, status: 403, error: "customer_mismatch" });
@@ -79,13 +102,13 @@ describe("crypto transfers", () => {
     expect(m.rows.get(id)?.delivery).toBe("delivered");
     expect(m.debits()).toBe(1);
   });
-  it("Binance parameter conflicts stop receipt retries without reversing the debit", async () => {
+  it("Binance parameter conflicts remain pending without reversing or repeating the debit", async () => {
     const m = memStore(fresh()); const c = client();
     c.sendReceipt = async () => ({ status: 409, body: { ok: false, error: "verification_mismatch" } });
     const r = await withdrawCrypto({ amount: 100, requestId: id, destination: dest() }, m.store, c, now);
-    expect(r.body["transfer"]).toMatchObject({ delivery: "failed_permanent", status: "debited" });
-    await deliverDue(m.store, client(), now + 10_000);
-    expect(m.rows.get(id)?.delivery).toBe("failed_permanent");
+    expect(r.body["transfer"]).toMatchObject({ delivery: "pending", status: "debited" });
+    await deliverDue(m.store, c, now + 10_000);
+    expect(m.rows.get(id)?.delivery).toBe("pending");
     expect(m.debits()).toBe(1);
   });
   it("accepts the unchanged Exness intent ID in broker actions and verification", async () => {

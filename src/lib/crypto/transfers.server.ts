@@ -2,7 +2,9 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { advanceTo, collectLogs, fromShared, toShared, type SharedState } from "@/lib/trading/commands";
 import { debitState, type BinanceeClient, type Transfer, type TransferStore } from "./transfers";
-import { CryptoAccessError, type CryptoAccount } from "./access";
+import { assertBinanceEnvironment, CryptoAccessError, type CryptoAccount } from "./access";
+import { identityAuthorityForHash } from '@/lib/licensing/accounts.server';
+import { proofForIdentity, requireCurrentIdentity } from '@/lib/licensing/identity.server';
 import { fundingFromDeals } from "@/lib/trading/funding";
 import type { Deal } from "@/lib/trading/types";
 
@@ -53,7 +55,7 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
   return {
     ...dbTransferStore,
     async find(id) {
-      const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("transfer_id", id).eq("account_id", account.accountId).eq("tenant_id", account.tenantId).maybeSingle();
+      const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("transfer_id", id).eq("account_id", account.accountId).maybeSingle();
       if (error) throw new Error("Transfer lookup unavailable");
       if (!data) return null;
       const transfer = toTransfer(data as Row);
@@ -62,6 +64,7 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
     },
     async debit(input) {
       for (let attempt = 0; attempt < 5; attempt++) {
+        await requireCurrentIdentity(account);
         const now = Date.now();
         const { data: row, error } = await supabaseAdmin.from("trading_accounts").select("state,version").eq("id", account.accountId).maybeSingle();
         if (error || !row) throw new CryptoAccessError(503, "customer_account_unavailable");
@@ -81,7 +84,7 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
         state = advanceTo(state, now);
         const debit = debitState(state, input.amount, now);
         if (!debit) return { kind: "insufficient" };
-        const transfer = { transfer_id: input.transferId, account_id: account.accountId, tenant_id: account.tenantId, source_account: account.sourceAccount, destination_address: input.address, wallet_id: input.walletId, debit_usd: input.amount, credit_usdt: input.amount, created_at: new Date(now).toISOString() };
+        const transfer = { transfer_id: input.transferId, account_id: account.accountId, source_account: account.sourceAccount, destination_address: input.address, wallet_id: input.walletId, debit_usd: input.amount, credit_usdt: input.amount, created_at: new Date(now).toISOString() };
         const result = await supabaseAdmin.rpc("account_crypto_debit", { p_account: account.accountId, p_expected: row.version, p_state: toShared(debit.state) as unknown as Json, p_logs: collectLogs(debit.state) as unknown as Json, p_transfer: transfer as unknown as Json });
         if (result.error) throw new CryptoAccessError(503, "crypto_commit_unavailable");
         if (result.data === "foreign_request") throw new CryptoAccessError(409, "request_id_conflict");
@@ -94,7 +97,7 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
       throw new CryptoAccessError(503, "account_busy");
     },
     async duePending(nowIso) {
-      const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", account.accountId).eq("tenant_id", account.tenantId).eq("status", "debited").eq("delivery_status", "pending").lte("next_attempt_at", nowIso).limit(25);
+      const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", account.accountId).eq("status", "debited").eq("delivery_status", "pending").lte("next_attempt_at", nowIso).limit(25);
       if (error) throw new Error("Transfer lookup unavailable");
       return (data ?? []).map((r) => toTransfer(r as Row));
     },
@@ -109,34 +112,39 @@ export function binanceeClient(account?: CryptoAccount): BinanceeClient {
   const base = (process.env["BINANCEE_URL"] ?? "").replace(/\/+$/, "");
   const key = process.env["BINANCEE_LINK_KEY"];
   if (!base || !key) throw new Error("Binancee link is not configured");
-  const post = (path: string, body: unknown) => fetch(`${base}${path}`, {
-    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000), redirect: "manual",
-  });
+  const post = async (path: string, body: unknown, authority: CryptoAccount) => {
+    const { proof } = await proofForIdentity(authority);
+    return fetch(`${base}${path}`, {
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", 'X-MT5-Identity-Proof': proof }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000), redirect: "manual",
+    });
+  };
   return {
     async authorize(input) {
       if (!account) return { ok: false, status: 401, error: "customer_connection_required" };
       try {
         // Existing Binance upsert checks all immutable intent fields before
         // returning its decision; never infer approval from a notification.
-        const r = await post("/api/public/binancee/withdrawal-intent", { requestId: input.requestId, sourceApp: "exness", sourceAccount: account.sourceAccount, address: input.address, asset: "USDT", network: "TRC20", amount: input.amount });
+        const r = await post("/api/public/binancee/withdrawal-intent", { requestId: input.requestId, sourceApp: "exness", sourceAccount: account.sourceAccount, address: input.address, asset: "USDT", network: "TRC20", amount: input.amount }, account);
+        const j = await r.json().catch(() => null) as { ok?: boolean; status?: string; requestId?: string; environmentId?: unknown; error?: string } | null;
+        if (r.status === 403 && j?.error === 'administrator_review_required') return { ok: false, status: 409, error: 'withdrawal_awaiting_approval' };
         if (!r.ok) return { ok: false, status: r.status === 401 || r.status === 409 ? r.status : 503, error: r.status === 409 ? "approved_parameters_conflict" : "approval_unavailable" };
-        const j = await r.json() as { ok?: boolean; status?: string; requestId?: string };
-        if (j.ok !== true || j.requestId !== input.requestId) return { ok: false, status: 503, error: "approval_unavailable" };
+        if (j?.ok !== true || j.requestId !== input.requestId) return { ok: false, status: 503, error: "approval_unavailable" };
+        assertBinanceEnvironment(j, account.environmentId);
         if (j.status !== "approved") return { ok: false, status: 409, error: j.status === "declined" ? "withdrawal_declined" : "withdrawal_awaiting_approval" };
         return { ok: true };
-      } catch { return { ok: false, status: 503, error: "approval_unavailable" }; }
+      } catch (error) { return { ok: false, status: error instanceof CryptoAccessError ? error.status : 503, error: error instanceof CryptoAccessError ? error.message : 'approval_unavailable' }; }
     },
     async resolve(address) {
       if (!account) throw new CryptoAccessError(401, "customer_connection_required");
       try {
-        const r = await post("/api/public/binancee/resolve-address", { address, network: "TRC20", asset: "USDT" });
+        const r = await post("/api/public/binancee/resolve-address", { address, network: "TRC20", asset: "USDT" }, account);
         if (r.status === 401) throw new CryptoAccessError(401, "binancee_link_unauthorized");
         if (r.status === 409) throw new CryptoAccessError(409, "destination_conflict");
         if (r.status === 404 || r.status === 422) return { kind: "rejected" };
-        const j = (await r.json().catch(() => null)) as { ok?: boolean; walletId?: unknown; tenantId?: unknown } | null;
+        const j = (await r.json().catch(() => null)) as { ok?: boolean; walletId?: unknown; environmentId?: unknown; error?: unknown } | null;
+        if (r.status === 403 && j?.error === 'administrator_review_required') throw new CryptoAccessError(409, 'withdrawal_awaiting_approval');
         if (r.status === 200 && j?.ok === true) {
-          if (typeof j.tenantId !== "string") throw new CryptoAccessError(503, "destination_customer_identity_missing");
-          if (j.tenantId !== account.tenantId) throw new CryptoAccessError(403, "destination_customer_mismatch");
+          assertBinanceEnvironment(j, account.environmentId);
           if (typeof j.walletId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(j.walletId)) return { kind: "ok", walletId: j.walletId };
         }
         return r.status >= 400 && r.status < 500 ? { kind: "rejected" } : { kind: "unavailable" };
@@ -144,7 +152,20 @@ export function binanceeClient(account?: CryptoAccount): BinanceeClient {
     },
     async sendReceipt(body) {
       try {
-        const r = await post("/api/public/binancee/receipt", body);
+        // Scheduled retries recover the transfer's account, never a global customer.
+        const value = body as { transferId?: unknown; sourceAccount?: unknown } | null;
+        if (typeof value?.transferId !== 'string' || typeof value.sourceAccount !== 'string') throw new CryptoAccessError(403, 'transfer_not_owned');
+        const transfer = await supabaseAdmin.from('crypto_transfers').select('account_id,source_account').eq('transfer_id', value.transferId).maybeSingle();
+        if (transfer.error || !transfer.data || transfer.data.source_account !== value.sourceAccount || (account && transfer.data.account_id !== account.accountId)) throw new CryptoAccessError(403, 'transfer_not_owned');
+        let authority = account;
+        if (!authority) {
+          const connection = await supabaseAdmin.from('account_connections').select('token_hash').eq('account_id', transfer.data.account_id).eq('scope', 'broker-write').maybeSingle();
+          if (connection.error || !connection.data) throw new CryptoAccessError(403, 'customer_connection_required');
+          const identity = await identityAuthorityForHash(connection.data.token_hash, ['broker-write'], 'exness');
+          authority = { ...identity, accountId: identity.environmentId };
+        }
+        if (authority.sourceAccount !== value.sourceAccount) throw new CryptoAccessError(409, 'source_account_changed');
+        const r = await post("/api/public/binancee/receipt", body, authority);
         return { status: r.status, body: await r.json().catch(() => null) };
       } catch (e) { return { status: 0, error: e instanceof Error ? e.message : "network error" }; }
     },
