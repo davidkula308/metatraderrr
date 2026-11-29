@@ -29,6 +29,7 @@ import { Route as OrderRouteImport } from './routes/order'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SymbolsRouteImport } from './routes/symbols'
 import { Route as TradeRouteImport } from './routes/trade'
+import { Route as ApiPublicAccountPairingRouteImport } from './routes/api/public/account-pairing'
 import { Route as ApiPublicAppIconRouteImport } from './routes/api/public/app-icon'
 import { Route as ApiPublicBrokerRouteImport } from './routes/api/public/broker'
 import { Route as ApiPublicLicensingRouteImport } from './routes/api/public/licensing'
@@ -137,6 +138,11 @@ const TradeRoute = TradeRouteImport.update({
   path: '/trade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAccountPairingRoute = ApiPublicAccountPairingRouteImport.update({
+  id: '/api/public/account-pairing',
+  path: '/api/public/account-pairing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAppIconRoute = ApiPublicAppIconRouteImport.update({
   id: '/api/public/app-icon',
   path: '/api/public/app-icon',
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
   '/api/public/licensing': typeof ApiPublicLicensingRoute
@@ -224,6 +231,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
   '/api/public/licensing': typeof ApiPublicLicensingRoute
@@ -254,6 +262,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
   '/api/public/broker': typeof ApiPublicBrokerRoute
   '/api/public/licensing': typeof ApiPublicLicensingRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/account-pairing'
     | '/api/public/app-icon'
     | '/api/public/broker'
     | '/api/public/licensing'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/account-pairing'
     | '/api/public/app-icon'
     | '/api/public/broker'
     | '/api/public/licensing'
@@ -343,6 +354,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/public/account-pairing'
     | '/api/public/app-icon'
     | '/api/public/broker'
     | '/api/public/licensing'
@@ -373,6 +385,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SymbolsRoute: typeof SymbolsRoute
   TradeRoute: typeof TradeRoute
+  ApiPublicAccountPairingRoute: typeof ApiPublicAccountPairingRoute
   ApiPublicAppIconRoute: typeof ApiPublicAppIconRoute
   ApiPublicBrokerRoute: typeof ApiPublicBrokerRoute
   ApiPublicLicensingRoute: typeof ApiPublicLicensingRoute
@@ -524,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/account-pairing': {
+      id: '/api/public/account-pairing'
+      path: '/api/public/account-pairing'
+      fullPath: '/api/public/account-pairing'
+      preLoaderRoute: typeof ApiPublicAccountPairingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/app-icon': {
       id: '/api/public/app-icon'
       path: '/api/public/app-icon'
@@ -597,6 +617,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SymbolsRoute: SymbolsRoute,
   TradeRoute: TradeRoute,
+  ApiPublicAccountPairingRoute: ApiPublicAccountPairingRoute,
   ApiPublicAppIconRoute: ApiPublicAppIconRoute,
   ApiPublicBrokerRoute: ApiPublicBrokerRoute,
   ApiPublicLicensingRoute: ApiPublicLicensingRoute,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Copy, KeyRound, LockKeyhole, LogOut, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Copy, KeyRound, Link2, LockKeyhole, LogOut, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { licensingRequest } from '@/lib/licensing/client';
 import { LICENSE_APPS, type LicenseApp } from '@/lib/licensing/rules';
@@ -35,8 +35,26 @@ function LicenseItem({ license, refresh, run, busy }: { license: License; refres
         <Button variant="outline" disabled={busy || !license.device_id} onClick={() => { if (window.confirm('Unregister this device? It will be locked. The same key can then register a new device.')) void change({ change: 'device' }); }}>Reset device</Button>
         <Button variant="destructive" disabled={busy} onClick={() => { if (window.confirm('Permanently revoke this license? A revoked key cannot be restored.')) void change({ change: 'revoke' }); }}>Revoke</Button>
       </div>
+      <AppConnections license={license} run={run} busy={busy} />
     </div>}
   </article>;
+}
+function AppConnections({ license, run, busy }: { license: License; run: (job: () => Promise<void>) => Promise<void>; busy: boolean }) {
+  const [target, setTarget] = useState<'remote' | 'exness'>('remote');
+  const [link, setLink] = useState<{ code: string; expiresAt: string } | null>(null);
+  return <div className="space-y-2 border-t border-border pt-3">
+    <h4 className="flex items-center gap-2 text-sm font-semibold"><Link2 size={16} />Private app connections</h4>
+    <select aria-label="App to connect" className={field} value={target} onChange={e => { setTarget(e.target.value as 'remote' | 'exness'); setLink(null); }}>
+      <option value="remote">Remote / High Frequency Bot</option>
+      <option value="exness">Exness broker</option>
+    </select>
+    <Button variant="outline" className="w-full" disabled={busy || !license.device_id} onClick={() => void run(async () => { setLink(await licensingRequest<{ code: string; expiresAt: string }>({ action: 'pair', id: license.id, target })); })}>Generate one-time link code</Button>
+    {!license.device_id && <p className="text-xs text-muted-foreground">Activate this license in MT5 first.</p>}
+    {link && <div className="space-y-1" aria-live="polite">
+      <div className="flex items-center gap-2"><input aria-label="One-time link code" readOnly value={link.code} className={`${field} font-mono`} /><Button variant="ghost" size="icon" title="Copy link code" aria-label="Copy link code" onClick={() => void run(async () => { await navigator.clipboard.writeText(link.code); })}><Copy /></Button></div>
+      <p className="text-xs text-muted-foreground">Single use · expires {new Date(link.expiresAt).toLocaleTimeString()} · paste it in the other app</p>
+    </div>}
+  </div>;
 }
 export function LicensesScreen() {
   const [signedIn, setSignedIn] = useState(false), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);

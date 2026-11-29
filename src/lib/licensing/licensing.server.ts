@@ -19,6 +19,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4) }),
   z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
   z.object({ action: z.literal('identifier'), current: credential, replacement: credential }),
+  z.object({ action: z.literal('pair'), id: z.uuid(), target: z.enum(['remote', 'exness']) }),
 ]);
 const SESSION_COOKIE = 'mt5_license_manager';
 const cookieValue = (request: Request) => request.headers.get('cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
@@ -163,6 +164,21 @@ export async function handleLicensing(request: Request): Promise<Response> {
       const label = await db.from('customer_labels').select('customer_id').eq('account_id', created.data.id).single();
       if (label.error) throw new Error('Could not load Customer ID');
       return respond({ key, id: created.data.id, customerId: label.data.customer_id });
+    }
+    if (data.action === 'pair') {
+      const license = await db.from('app_licenses').select('status,apps,device_id,expires_at,account_access_version').eq('id', data.id).single();
+      if (license.error) throw new Error('License not found');
+      const app = data.target === 'remote' ? 'remote' : 'broker';
+      if (license.data.status !== 'active' || (license.data.expires_at && Date.parse(license.data.expires_at) <= Date.now())) return respond({ error: 'This license is not active' }, 409);
+      if (!license.data.device_id) return respond({ error: 'Activate this license in MT5 first' }, 409);
+      if (!license.data.apps.includes(app)) return respond({ error: `Allow ${data.target === 'remote' ? 'Remote' : 'Broker'} on this license first, then save apps` }, 409);
+      const code = `MT5-LINK-${hex(crypto.getRandomValues(new Uint8Array(16)).buffer).toUpperCase()}`;
+      const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
+      const cleared = await db.from('account_pairings').delete().eq('account_id', data.id).eq('target', data.target).is('consumed_at', null);
+      if (cleared.error) throw new Error('Could not create link code');
+      const saved = await db.from('account_pairings').insert({ code_hash: await sha(code), account_id: data.id, target: data.target, license_version: license.data.account_access_version, expires_at: expiresAt });
+      if (saved.error) throw new Error('Could not create link code');
+      return respond({ code, expiresAt });
     }
     if (data.action === 'identifier') {
       if (!await passwordMatches(data.current, await managerCredential())) return respond({ error: 'Incorrect current identifier' }, 401);
