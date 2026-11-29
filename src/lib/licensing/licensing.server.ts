@@ -20,6 +20,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
   z.object({ action: z.literal('identifier'), current: credential, replacement: credential }),
   z.object({ action: z.literal('pair'), id: z.uuid(), target: z.enum(['remote', 'exness']) }),
+  z.object({ action: z.literal('activate-current-device'), id: z.uuid(), proof: proofSchema }),
 ]);
 const SESSION_COOKIE = 'mt5_license_manager';
 const cookieValue = (request: Request) => request.headers.get('cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
@@ -92,8 +93,8 @@ async function verifyLicense(raw: unknown, requiredApp?: string) {
   return { allowed: true, accountId: proof.id, customerId: label.data.customer_id, expiresAt: data.expires_at, deviceId: registeredDevice, licenseVersion: data.account_access_version, app: proof.app };
 }
 export async function authorizeTerminal(request: Request) {
-  if (await isManager(request)) return OWNER_ACCOUNT;
   const header = request.headers.get('x-app-license');
+  if (!header && await isManager(request)) return OWNER_ACCOUNT;
   if (!header || header.length > 3000) throw new Error('Activate a license to continue');
   const access = await verifyLicense(JSON.parse(header), 'simulator');
   return access.accountId;
@@ -118,7 +119,7 @@ export async function handleLicensing(request: Request): Promise<Response> {
       return respond({ ok: true });
     }
     if (data.action === 'check') {
-      if (await isManager(request)) return respond({ allowed: true, manager: true });
+      if (!data.proof && await isManager(request)) return respond({ allowed: true, manager: true });
       if (!data.proof) return respond({ allowed: false });
       try { return respond(await verifyLicense(data.proof)); }
       catch (error) { return respond({ allowed: false, error: error instanceof Error ? error.message : 'License unavailable' }); }
@@ -144,6 +145,15 @@ export async function handleLicensing(request: Request): Promise<Response> {
       return respond({ accountToken: token, customerId: access.customerId, scope });
     }
     if (!await isManager(request)) return respond({ error: 'Manager sign-in required' }, 401);
+    if (data.action === 'activate-current-device') {
+      const proof = await validProof(data.proof);
+      if (proof.id !== 'activate' || proof.app !== 'simulator') return respond({ error: 'Invalid activation' }, 400);
+      const bound = await db.rpc('manager_activate_current_device', { p_account: data.id, p_device: proof.deviceId, p_key: proof.publicKey as Json });
+      if (bound.error) throw new Error('Could not activate this device. No registration was changed.');
+      const result = bound.data as { id?: string; error?: string };
+      if (result.error) return respond({ error: result.error }, 403);
+      return respond(result);
+    }
     if (data.action === 'logout') {
       const token = cookieValue(request);
       if (token) await db.from('license_manager_sessions').delete().eq('token_hash', await sha(token));

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { checkAccess, deviceProof, licensingRequest, LICENSE_STORAGE } from '@/lib/licensing/client';
+import { activateDevice, checkAccess } from '@/lib/licensing/client';
 import { clearClientAccount } from '@/lib/trading/store';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
@@ -43,11 +43,8 @@ export function LicenseGate({ children }: { children: ReactNode }) {
         <form className="mt-7 space-y-4" onSubmit={async e => {
           e.preventDefault(); setBusy(true); setError('');
           try {
-            const result = await licensingRequest<{ id: string; customerId: string }>({ action: 'activate', key: key.trim(), customerId: customerId.trim(), proof: await deviceProof() });
-            localStorage.setItem(LICENSE_STORAGE, result.id);
-            localStorage.setItem('mt5:customer-id', result.customerId);
-            const access = await checkAccess();
-            setAllowed(access.allowed); if (!access.allowed) setError(access.error || 'Activation could not be verified');
+            await activateDevice({ key, customerId });
+            setAllowed(true);
             setKey('');
           } catch (err) { setError(err instanceof Error ? err.message : 'Activation failed'); }
           finally { setBusy(false); }

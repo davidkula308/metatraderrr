@@ -66,6 +66,7 @@ export function brokerView(snap: TerminalSnapshot) {
 export function remoteAccountView(snap: TerminalSnapshot) {
   const view = brokerView(snap);
   return { ...view, config: { ...snap.shared.remote?.config,
+    botRunning: Boolean(snap.shared.remote?.active && ['scheduled', 'running'].includes(snap.shared.engine.status)),
     balance: view.account.balance, historyDeposit: view.account.deposit, charge: view.account.withdrawal,
   }, deposit: view.account.deposit, withdrawal: view.account.withdrawal,
     historyDeposit: view.account.deposit, charge: view.account.withdrawal,

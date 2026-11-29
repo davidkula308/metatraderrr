@@ -50,6 +50,13 @@
       "when": 1795931930547,
       "tag": "0006_customer_license_registration_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795939794677,
+      "tag": "0007_manager_activate_current_device",
+      "breakpoints": true
     }
   ]
 }

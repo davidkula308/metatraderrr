@@ -1,4 +1,6 @@
 import { proofMessage, sha, signature64 } from './crypto';
+import { clearClientAccount } from '@/lib/trading/store';
+import { z } from 'zod';
 export const LICENSE_STORAGE = 'mt5:license:v1';
 interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string }
 let identityPromise: Promise<Identity> | null = null;
@@ -53,4 +55,22 @@ export async function licensingRequest<T>(data: unknown): Promise<T> {
 export async function checkAccess() {
   const id = localStorage.getItem(LICENSE_STORAGE);
   return licensingRequest<{ allowed: boolean; manager?: boolean; error?: string }>({ action: 'check', ...(id ? { proof: await deviceProof(id) } : {}) });
+}
+
+const activationResult = z.object({ id: z.uuid(), customerId: z.string().min(4) });
+/** Verify before replacing local authority; failed activation preserves the old license. */
+export async function activateDevice(request: { key: string; customerId: string } | { id: string }) {
+  const proof = await deviceProof();
+  const result = activationResult.parse(await licensingRequest(
+    'id' in request
+      ? { action: 'activate-current-device', id: request.id, proof }
+      : { action: 'activate', key: request.key.trim().toUpperCase(), customerId: request.customerId.trim().toUpperCase(), proof },
+  ));
+  const access = await licensingRequest<{ allowed: boolean; error?: string }>({ action: 'check', proof: await deviceProof(result.id) });
+  if (!access.allowed) throw new Error(access.error || 'Activation could not be verified');
+  clearClientAccount();
+  localStorage.setItem(LICENSE_STORAGE, result.id);
+  localStorage.setItem('mt5:customer-id', result.customerId);
+  localStorage.setItem('mt5-license-ok', '1');
+  return result;
 }

@@ -1,0 +1,4 @@
+# Licensing rules
+- Current-device replacement requires a verified manager session, a fresh device proof, and the atomic registration RPC; never reset funds or history. Why: switching a device must not move a customer's records.
+- Explicit customer proofs take precedence over manager fallback for terminal access and checks. Why: a signed-in manager activating a customer must see that customer, not the owner's account.
+- Verify activation before committing local license identity and clear cached account state on a successful switch. Why: failed activation must not install invalid local authority or display another customer's data.
