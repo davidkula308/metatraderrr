@@ -78,6 +78,13 @@
       "when": 1795958486956,
       "tag": "0010_fix_account_crypto_debit",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795992378066,
+      "tag": "0011_license_extra_devices_and_private_keys",
+      "breakpoints": true
     }
   ]
 }

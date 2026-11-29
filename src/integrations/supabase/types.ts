@@ -277,6 +277,61 @@ export type Database = {
         }
         Relationships: []
       }
+      license_device_options: {
+        Row: {
+          account_id: string
+          device_limit: number
+          encrypted_key: string | null
+        }
+        Insert: {
+          account_id: string
+          device_limit?: number
+          encrypted_key?: string | null
+        }
+        Update: {
+          account_id?: string
+          device_limit?: number
+          encrypted_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "license_device_options_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "app_licenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      license_extra_devices: {
+        Row: {
+          account_id: string
+          created_at: string
+          device_id: string
+          device_key: Json
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          device_id: string
+          device_key: Json
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          device_id?: string
+          device_key?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "license_extra_devices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "app_licenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       license_manager_config: {
         Row: {
           credential_hash: string
@@ -480,6 +535,7 @@ export type Database = {
         }
         Returns: number
       }
+      add_license_device_slot: { Args: { p_account: string }; Returns: number }
       crypto_transfer_debit: {
         Args: {
           p_expected: number

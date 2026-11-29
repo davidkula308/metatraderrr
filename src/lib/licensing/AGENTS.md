@@ -4,3 +4,5 @@
 - Explicit customer proofs take precedence over manager fallback for terminal access and checks. Why: a signed-in manager activating a customer must see that customer, not the owner's account.
 - Verify activation before committing local license identity and clear cached account state on a successful switch. Why: failed activation must not install invalid local authority or display another customer's data.
 - Current-device display reveals only the verified key suffix; removal releases only the signed simulator registration atomically, clears authority/cache and blocks manager fallback until verified activation. Why: another key must activate without deleting customer records or other app registrations.
+- Extra MT5 devices use atomic per-license allowances and separate registrations, preserving primary app connections. Why: extra phones must share only their customer's account.
+- Full keys use account-bound AES-GCM encryption with an app-only secret and manager-only reveal; old hash-only keys cannot be recovered. Why: private key retrieval must not leak credentials into ordinary license reads.

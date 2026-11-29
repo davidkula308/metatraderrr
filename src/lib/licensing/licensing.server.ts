@@ -4,6 +4,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { encode, hex, proofMessage, sha, signatureBytes } from './crypto';
 import { expiryFor, licenseError, LICENSE_APPS } from './rules';
 import { OWNER_ACCOUNT, connectionScope } from './accounts';
+import { encryptLicenseKey, decryptLicenseKey } from './key-vault.server';
 
 const credential = z.string().min(8).max(128);
 const publicKey = z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string().regex(/^[A-Za-z0-9_-]{43}$/), y: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
@@ -13,6 +14,8 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('login'), identifier: credential }),
   z.object({ action: z.literal('logout') }),
   z.object({ action: z.literal('list') }),
+  z.object({ action: z.literal('reveal-key'), id: z.uuid() }),
+  z.object({ action: z.literal('add-device'), id: z.uuid() }),
   z.object({ action: z.literal('activate'), key: z.string().min(10).max(100), customerId: z.string().min(4).max(80).optional(), proof: proofSchema }),
   z.object({ action: z.literal('connect'), proof: proofSchema }),
   z.object({ action: z.literal('check'), proof: proofSchema.optional() }),
@@ -88,7 +91,12 @@ async function verifyLicense(raw: unknown, requiredApp?: string) {
   if (!data) throw new Error('Activate a license to continue');
   const device = await db.from('customer_app_devices').select('device_id').eq('account_id', proof.id).eq('app', proof.app).maybeSingle();
   if (device.error) throw new Error('License service unavailable');
-  const registeredDevice = device.data?.device_id ?? (proof.app === 'simulator' ? data.device_id : null);
+  let registeredDevice = device.data?.device_id ?? (proof.app === 'simulator' ? data.device_id : null);
+  if (proof.app === 'simulator' && registeredDevice !== proof.deviceId) {
+    const extra = await db.from('license_extra_devices').select('device_id').eq('account_id', proof.id).eq('device_id', proof.deviceId).maybeSingle();
+    if (extra.error) throw new Error('License service unavailable');
+    if (extra.data) registeredDevice = extra.data.device_id;
+  }
   const denied = licenseError({ ...data, device_id: registeredDevice }, proof.deviceId, proof.app, Date.now());
   if (denied) throw new Error(denied);
   const label = await db.from('customer_labels').select('customer_id').eq('account_id', proof.id).maybeSingle();
@@ -171,6 +179,17 @@ export async function handleLicensing(request: Request): Promise<Response> {
       return respond({ accountToken: token, customerId: access.customerId, scope });
     }
     if (!await isManager(request)) return respond({ error: 'Manager sign-in required' }, 401);
+    if (data.action === 'add-device') {
+      const added = await db.rpc('add_license_device_slot', { p_account: data.id });
+      if (added.error || !added.data) throw new Error('Could not add an extra device');
+      return respond({ deviceLimit: added.data });
+    }
+    if (data.action === 'reveal-key') {
+      const stored = await db.from('license_device_options').select('encrypted_key').eq('account_id', data.id).maybeSingle();
+      if (stored.error) throw new Error('Private key storage unavailable');
+      if (!stored.data?.encrypted_key) return respond({ error: 'This older key was stored only as a secure hash and cannot be recovered. Use your original saved copy.' }, 409);
+      return respond({ key: await decryptLicenseKey(stored.data.encrypted_key, data.id) });
+    }
     if (data.action === 'activate-current-device') {
       const proof = await validProof(data.proof);
       if (proof.id !== 'activate' || proof.app !== 'simulator') return respond({ error: 'Invalid activation' }, 400);
@@ -185,12 +204,22 @@ export async function handleLicensing(request: Request): Promise<Response> {
       if (list.error) throw new Error('License service unavailable');
       const labels = await db.from('customer_labels').select('account_id,customer_id');
       if (labels.error) throw new Error('Could not load Customer IDs');
-      return respond({ licenses: list.data.map(license => ({ ...license, customerId: labels.data.find(label => label.account_id === license.id)?.customer_id ?? null })) });
+      const options = await db.from('license_device_options').select('account_id,device_limit');
+      const devices = await db.from('license_extra_devices').select('account_id,device_id');
+      if (options.error || devices.error) throw new Error('Could not load registered devices');
+      return respond({ licenses: list.data.map(license => ({ ...license, customerId: labels.data.find(label => label.account_id === license.id)?.customer_id ?? null, deviceLimit: options.data.find(option => option.account_id === license.id)?.device_limit ?? 1, extraDevices: devices.data.filter(device => device.account_id === license.id).map(device => device.device_id) })) });
     }
     if (data.action === 'generate') {
       const key = `MT5-${hex(crypto.getRandomValues(new Uint8Array(16)).buffer).toUpperCase().match(/.{1,8}/g)?.join('-')}`;
-      const created = await db.from('app_licenses').insert({ key_hash: await sha(key), key_label: key.slice(-8), customer: data.customer.trim(), apps: data.apps, duration_days: data.days }).select('id').single();
+      const id = crypto.randomUUID();
+      const encryptedKey = await encryptLicenseKey(key, id);
+      const created = await db.from('app_licenses').insert({ id, key_hash: await sha(key), key_label: key.slice(-8), customer: data.customer.trim(), apps: data.apps, duration_days: data.days }).select('id').single();
       if (created.error) throw new Error('Could not generate license');
+      const stored = await db.from('license_device_options').insert({ account_id: created.data.id, encrypted_key: encryptedKey });
+      if (stored.error) {
+        await db.from('app_licenses').delete().eq('id', created.data.id);
+        throw new Error('Could not save generated key privately');
+      }
       const label = await db.from('customer_labels').select('customer_id').eq('account_id', created.data.id).single();
       if (label.error) throw new Error('Could not load Customer ID');
       return respond({ key, id: created.data.id, customerId: label.data.customer_id });
