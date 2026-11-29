@@ -64,17 +64,31 @@ describe("continuous overlapping simulations", () => {
       else expect(profit).toBeGreaterThan(0);
     }
   });
-  it.each(["admin", "remote"])("%s settles five wins and one small loss per six entries", source => {
+  it.each(["admin", "remote"])("%s settles six wins then two small losses per eight entries", source => {
     const base = gold();
     const start = source === "admin"
-      ? applyCommand({ ...base, admin: { ...base.admin, mode: "once", trades: 12 } }, { t: "start" }, now).state
-      : applyRemoteConfig(base, { botRunning: true, continuity: "single", tradesPerWave: 12 }, now);
+      ? applyCommand({ ...base, admin: { ...base.admin, mode: "once", trades: 8 } }, { t: "start" }, now).state
+      : applyRemoteConfig(base, { botRunning: true, continuity: "single", tradesPerWave: 8 }, now);
     const closed = advanceTo(start, now + 30000, () => 0.5);
-    expect(closed.history).toHaveLength(12);
-    expect(closed.history.filter(p => p.profit > 0)).toHaveLength(10);
+    expect(closed.history).toHaveLength(8);
+    const byOpen = [...closed.history].sort((a, b) => a.openTime - b.openTime);
+    expect(byOpen.slice(0, 6).every(p => p.profit > 0)).toBe(true);
+    expect(byOpen.slice(6).every(p => p.profit < 0)).toBe(true);
+    expect(closed.history.filter(p => p.profit > 0)).toHaveLength(6);
     expect(closed.history.filter(p => p.profit < 0)).toHaveLength(2);
     for (const loss of closed.history.filter(p => p.profit < 0)) expect(loss.profit).toBeGreaterThanOrEqual(-0.4);
     expect(new Set(closed.history.map(p => p.closeTime)).size).toBeGreaterThan(6);
+  });
+  it("manual early closes and stops preserve designated winning outcomes", () => {
+    const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5);
+    if (opened.ticket === null) throw new Error("Trade did not open");
+    const early = applyCommand(opened.state, { t: "close", tickets: [opened.ticket] }, now + 100).state;
+    expect(early.history[0]?.profit).toBeGreaterThan(0);
+    const running = advanceTo(applyCommand(gold(), { t: "start" }, now).state, now + 100, () => 0.5);
+    expect(running.positions).toHaveLength(2);
+    const stopped = applyCommand(running, { t: "stop" }, now + 100).state;
+    expect(stopped.history).toHaveLength(2);
+    expect(stopped.history.every(p => p.profit > 0)).toBe(true);
   });
   it("varies paired-opening intervals", () => {
     expect(openGap(() => 0, 2)).toBe(1000);

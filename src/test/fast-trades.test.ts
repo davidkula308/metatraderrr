@@ -22,8 +22,8 @@ function run(start: TerminalState, ms: number) {
 }
 
 function checkRules(s: TerminalState) {
-  const batch = s.history.slice(0, 6);
-  expect(batch.length).toBe(6);
+  const batch = s.history.slice(0, 8);
+  expect(batch.length).toBe(8);
   for (const h of batch) {
     expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(3400);
     expect(h.closeTime - h.openTime).toBeLessThanOrEqual(4600);
@@ -32,8 +32,8 @@ function checkRules(s: TerminalState) {
       expect(h.profit).toBeLessThanOrEqual(1.6);
     } else expect(h.profit).toBeGreaterThanOrEqual(-0.4);
   }
-  expect(batch.filter(h => h.profit > 0)).toHaveLength(5);
-  expect(batch.filter(h => h.profit < 0)).toHaveLength(1);
+  expect(batch.filter(h => h.profit > 0)).toHaveLength(6);
+  expect(batch.filter(h => h.profit < 0)).toHaveLength(2);
   const byOpen = [...batch].sort((a, b) => a.openTime - b.openTime);
   for (let i = 1; i < byOpen.length; i++) {
     const current = byOpen[i];
@@ -46,22 +46,22 @@ function checkRules(s: TerminalState) {
       expect(gap).toBeLessThanOrEqual(1800);
     }
   }
-  expect(new Set(batch.map((h) => h.openTime)).size).toBe(6);
+  expect(new Set(batch.map((h) => h.openTime)).size).toBe(8);
   expect(new Set(batch.map((h) => h.closeTime)).size).toBeGreaterThan(1);
   expect(new Set(batch.map((h) => h.openPrice)).size).toBeGreaterThan(1);
   expect(new Set(batch.map((h) => h.profit)).size).toBeGreaterThan(1);
 }
 
 describe("fast simulated trades", () => {
-  it("admin bot: six staggered trades close after a few profitable seconds", () => {
+  it("admin bot: eight staggered trades close with six wins then two losses", () => {
     const base = gold();
-    const s0 = startEngine({ ...base, admin: { ...base.admin, symbol: "XAUUSD", trades: 6, lot: 0.01, mode: "once", closeOn: "profit", startMode: "now" }, lastTick: now }, now);
+    const s0 = startEngine({ ...base, admin: { ...base.admin, symbol: "XAUUSD", trades: 8, lot: 0.01, mode: "once", closeOn: "profit", startMode: "now" }, lastTick: now }, now);
     const { s, overlap } = run(s0, 30000);
     checkRules(s);
     expect(overlap).toBe(true);
   });
   it("remote control: same rules", () => {
-    const s0 = { ...applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 6, symbol: "XAUUSD", lot: 0.01, continuity: "single", outcome: "win" }, now), lastTick: now };
+    const s0 = { ...applyRemoteConfig(gold(), { botRunning: true, tradesPerWave: 8, symbol: "XAUUSD", lot: 0.01, continuity: "single", outcome: "win" }, now), lastTick: now };
     const { s, overlap } = run(s0, 30000);
     checkRules(s);
     expect(overlap).toBe(true);

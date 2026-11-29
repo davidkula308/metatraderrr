@@ -1,6 +1,5 @@
 import { getSpec, point } from "@/lib/market/symbols";
-import { rateToUSD } from "./calc";
-import { closePositions, openPosition } from "./ops";
+import { closePositions, openPosition, targetClosePrice } from "./ops";
 import type { Side } from "./calc";
 import type { Position, TerminalState } from "./types";
 
@@ -27,16 +26,8 @@ export function rollingGroupSize(rnd: () => number = Math.random): number { retu
 export function rollingGap(rnd: () => number = Math.random): number { return 500 + Math.round(rnd() * 500); }
 export function rollingLife(rnd: () => number = Math.random): number { return 1500 + Math.round(rnd() * 500); }
 
-/** Five profitable fills followed by one smaller loss, independent of batch boundaries. */
-export function tradeWins(sequence: number): boolean { return sequence % 6 !== 5; }
-
-function priceFor(s: TerminalState, p: Position, profit: number, digits?: number): number {
-  const spec = getSpec(p.symbol);
-  const units = p.volume * spec.contract * rateToUSD(spec.quote, s.display);
-  const dir = p.type === "buy" ? 1 : -1;
-  const price = p.openPrice + (dir * (profit - p.swap - p.commission)) / Math.max(1e-9, units);
-  return digits === undefined ? price : Number(price.toFixed(digits));
-}
+/** Six profitable fills followed by two smaller losses, independent of batch boundaries. */
+export function tradeWins(sequence: number): boolean { return sequence % 8 < 6; }
 
 /** Open one rapid simulated trade at its own price with its own close deadline. */
 export function scalpOpen(
@@ -79,7 +70,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
   const due = s.positions.filter((p) => p.sim && (p.closeAt ?? Infinity) <= now).sort((a, b) => (a.closeAt ?? 0) - (b.closeAt ?? 0));
   for (const p of due) {
     const spec = getSpec(p.symbol);
-    const marked = { ...s, positions: s.positions.map((x) => x.ticket === p.ticket ? { ...x, markPrice: priceFor(s, x, x.targetProfit ?? 0.1, spec.digits) } : x) };
+    const marked = { ...s, positions: s.positions.map((x) => x.ticket === p.ticket ? { ...x, markPrice: targetClosePrice(s, x, x.targetProfit ?? 0.1, spec.digits) } : x) };
     const res = closePositions(marked, [p.ticket], Math.min(now, p.closeAt ?? now));
     s = res.state;
     profit += res.profit;
@@ -95,7 +86,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
       ? (age < LOSS_PHASE_MS ? -t * 0.12 : t * (0.15 + 0.85 * progress))
       : -t * Math.max(0.15, progress);
     const pnl = base * (0.95 + rnd() * 0.1);
-    return { ...p, markPrice: priceFor(s, p, pnl) };
+    return { ...p, markPrice: targetClosePrice(s, p, pnl) };
   }) };
   return { state: s, profit: round2(profit) };
 }

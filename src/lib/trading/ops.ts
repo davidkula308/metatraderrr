@@ -1,5 +1,5 @@
 import { getSpec, point, SYMBOLS } from "@/lib/market/symbols";
-import { closePrice, marginFor, openPrice, positionProfit, round2, summarize, type PriceMap, type Side } from "./calc";
+import { closePrice, marginFor, openPrice, positionProfit, rateToUSD, round2, summarize, type PriceMap, type Side } from "./calc";
 import type { AdminConfig, Position, Quote, TerminalState } from "./types";
 import { accountFunding } from "./funding";
 
@@ -168,6 +168,14 @@ export function openPosition(
   return { state: st, ticket: order };
 }
 
+export function targetClosePrice(s: TerminalState, p: Position, profit: number, digits?: number): number {
+  const spec = getSpec(p.symbol);
+  const units = p.volume * spec.contract * rateToUSD(spec.quote, s.display);
+  const dir = p.type === "buy" ? 1 : -1;
+  const price = p.openPrice + (dir * (profit - p.swap - p.commission)) / Math.max(1e-9, units);
+  return digits === undefined ? price : Number(price.toFixed(digits));
+}
+
 export function closePositions(s: TerminalState, tickets: number[], now: number): { state: TerminalState; profit: number } {
   const set = new Set(tickets);
   const closing = s.positions.filter((p) => set.has(p.ticket));
@@ -184,14 +192,13 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
     if (!q) continue;
     const spec = getSpec(p.symbol);
     const base = p.markPrice ?? closePrice(p.type, q);
-    // Simulated trades only drift in their favour so a batch still reaches its target.
-    // Simulated trades: scale each trade's move by its own random factor (about ±15%)
-    // so a batch never closes with identical profits, while keeping the win/loss direction.
+    // Assigned simulated outcomes survive automatic, manual and stopped settlement.
+    // Unmarked simulations retain varied drift without identical batch profits.
     const step = Math.pow(10, -spec.digits);
     const dir = p.type === "buy" ? 1 : -1;
     const factor = 0.85 + Math.random() * 0.3;
-    const cp = p.targetProfit !== undefined && p.markPrice !== undefined
-      ? p.markPrice
+    const cp = p.sim && p.targetProfit !== undefined
+      ? targetClosePrice(s, p, p.targetProfit, spec.digits)
       : p.sim
       ? Number((p.openPrice + (base - p.openPrice) * factor + dir * (1 + Math.floor(Math.random() * 4)) * step).toFixed(spec.digits))
       : slip(base, spec.digits);
