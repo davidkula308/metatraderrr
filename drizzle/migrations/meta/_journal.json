@@ -71,6 +71,13 @@
       "when": 1795955740558,
       "tag": "0009_remove_current_simulator_license",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795958486956,
+      "tag": "0010_fix_account_crypto_debit",
+      "breakpoints": true
     }
   ]
 }

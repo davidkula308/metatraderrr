@@ -86,7 +86,7 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
         if (!debit) return { kind: "insufficient" };
         const transfer = { transfer_id: input.transferId, account_id: account.accountId, source_account: account.sourceAccount, destination_address: input.address, wallet_id: input.walletId, debit_usd: input.amount, credit_usdt: input.amount, created_at: new Date(now).toISOString() };
         const result = await supabaseAdmin.rpc("account_crypto_debit", { p_account: account.accountId, p_expected: row.version, p_state: toShared(debit.state) as unknown as Json, p_logs: collectLogs(debit.state) as unknown as Json, p_transfer: transfer as unknown as Json });
-        if (result.error) throw new CryptoAccessError(503, "crypto_commit_unavailable");
+        if (result.error) { console.error("account_crypto_debit failed", { transferId: input.transferId, code: result.error.code, message: result.error.message, details: result.error.details, hint: result.error.hint }); throw new CryptoAccessError(503, "crypto_commit_unavailable"); }
         if (result.data === "foreign_request") throw new CryptoAccessError(409, "request_id_conflict");
         if (result.data === "ok" || result.data === "exists") {
           const stored = await this.find(input.transferId);
