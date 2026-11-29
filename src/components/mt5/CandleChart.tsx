@@ -11,6 +11,7 @@ import type {
 import { getCandles } from "@/lib/market/market.functions";
 import { getSpec, TF_SECONDS, type Timeframe } from "@/lib/market/symbols";
 import { getState, subscribe } from "@/lib/trading/store";
+import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import type { TerminalState } from "@/lib/trading/types";
 import { fmtCountdown } from "@/lib/time";
 
@@ -54,6 +55,7 @@ export function CandleChart({
   const dataRef = useRef<CandlestickData<UTCTimestamp>[]>([]);
   const [ready, setReady] = useState(false);
   const [label, setLabel] = useState<{ y: number; price: string; left: string; w: number } | null>(null);
+  const [tradeLabels, setTradeLabels] = useState<{ ticket: number; y: number; text: string; side: "buy" | "sell" }[]>([]);
   const fetchCandles = useServerFn(getCandles);
 
   // create chart once
@@ -244,7 +246,7 @@ export function CandleChart({
       wanted.set(p.ticket, {
         price: p.openPrice,
         color: p.type === "buy" ? cssColor("--up") : cssColor("--down"),
-        title: `${p.type} ${p.volume.toFixed(2)}`,
+        title: "",
         dashed: true,
       });
     }
@@ -256,7 +258,7 @@ export function CandleChart({
     }
     for (const [k, w] of wanted) {
       const existing = linesRef.current.get(k);
-      if (existing) existing.applyOptions({ price: w.price });
+      if (existing) existing.applyOptions({ price: w.price, color: w.color, title: w.title });
       else
         linesRef.current.set(
           k,
@@ -265,7 +267,7 @@ export function CandleChart({
             color: w.color,
             lineWidth: 1,
             lineStyle: w.dashed ? 2 : 0,
-            axisLabelVisible: k !== "ask" ? true : false,
+            axisLabelVisible: true,
             title: w.title,
           }),
         );
@@ -283,7 +285,45 @@ export function CandleChart({
       })
       .sort((a, b) => a.time - b.time);
     markersRef.current?.setMarkers(markers);
+    updateTradeLabels(s);
   }
+
+  function updateTradeLabels(s: TerminalState) {
+    const series = seriesRef.current;
+    const container = el.current;
+    if (!series || !container) return;
+    const q = s.display[symbol];
+    const height = container.clientHeight - 28;
+    const labels = s.positions.filter((p) => p.symbol === symbol).flatMap((p) => {
+      const y = series.priceToCoordinate(p.openPrice);
+      if (y === null || y < 58 || y > height) return [];
+      const profit = q ? positionProfit(p, closePrice(p.type, q), s.display) + p.swap + p.commission : 0;
+      return [{ ticket: p.ticket, y: y - 17, side: p.type, text: `${p.type.toUpperCase()} ${p.volume.toFixed(2)}, ${fmtMoney(profit)} USD` }];
+    }).sort((a, b) => b.y - a.y);
+    // Stack neighbouring entries above their lines instead of overlapping labels.
+    let nextBottom = height;
+    for (const item of labels) {
+      item.y = Math.min(item.y, nextBottom - 17);
+      nextBottom = item.y;
+    }
+    setTradeLabels(labels.filter((item) => item.y >= 42));
+  }
+
+  useEffect(() => {
+    if (!ready || !el.current) return;
+    const refresh = () => updateTradeLabels(getState());
+    chartRef.current?.timeScale().subscribeVisibleLogicalRangeChange(refresh);
+    const observer = new ResizeObserver(refresh);
+    observer.observe(el.current);
+    // Vertical price-scale gestures do not emit a time-scale change.
+    const timer = setInterval(refresh, 100);
+    return () => {
+      chartRef.current?.timeScale().unsubscribeVisibleLogicalRangeChange(refresh);
+      observer.disconnect();
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, symbol]);
 
   useEffect(() => {
     if (!ready) return;
@@ -303,6 +343,13 @@ export function CandleChart({
   return (
     <div className="relative h-full w-full">
       <div ref={el} className="absolute inset-0" />
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-label="Open chart trades">
+        {tradeLabels.map((trade) => (
+          <div key={trade.ticket} className={`font-num absolute left-1 max-w-[calc(100%-90px)] truncate text-[14px] font-normal leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y }}>
+            {trade.text}
+          </div>
+        ))}
+      </div>
       {label && (
         <div
           className="font-num pointer-events-none absolute right-0 z-10 bg-candle-up px-1 text-[13px] leading-tight text-background"
