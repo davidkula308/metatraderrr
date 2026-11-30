@@ -6,7 +6,7 @@ import { redeemPairing } from '@/lib/licensing/pairing.server';
 const a = '11111111-1111-4111-8111-111111111111';
 const b = '22222222-2222-4222-8222-222222222222';
 const database = vi.hoisted(() => ({
-  pairings: [] as Array<{ code_hash: string; account_id: string; target: string; license_version: number; expires_at: string; consumed_at: string | null }>,
+  pairings: [] as Array<{ code_hash: string; account_id: string; target: string; license_version: number; expires_at: string; consumed_at: string | null; max_uses: number; use_count: number; receipt?: string }>,
   licenses: [] as Array<Record<string, unknown>>,
   accounts: [] as Array<Record<string, unknown>>,
   connections: [] as Array<Record<string, unknown>>,
@@ -33,31 +33,32 @@ vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
   },
   async rpc(name: string, args: Record<string, unknown>) {
     if (name === 'license_rate_allow') return { data: true, error: null };
-    if (name !== 'account_pairing_claim') return { data: null, error: new Error('Unexpected RPC') };
+    if (name !== 'account_pairing_redeem') return { data: null, error: new Error('Unexpected RPC') };
     const target = String(args['p_target']);
     const pairing = database.pairings.find(row => row.code_hash === args['p_hash']);
     const failure = (error: string) => ({ data: { error }, error: null });
-    if (target === 'binance') {
-      if (!pairing) return failure('code_used_or_expired');
-      if (pairing.target !== target) return failure('wrong_target');
-      if (pairing.consumed_at || Date.parse(pairing.expires_at) <= Date.now()) return failure('code_used_or_expired');
-    } else if (!pairing || pairing.target !== target || pairing.consumed_at || Date.parse(pairing.expires_at) <= Date.now()) {
-      return { data: null, error: null };
-    }
-    if (!pairing) return { data: null, error: null };
+    if (!pairing) return failure('code_used_or_expired');
+    if (pairing.target !== target) return failure('wrong_target');
+    if (pairing.consumed_at || Date.parse(pairing.expires_at) <= Date.now()) return failure('code_used_or_expired');
     const license = database.licenses.find(row => row['id'] === pairing.account_id);
     const requiredApp = target === 'remote' ? 'remote' : target === 'binance' ? 'binance' : 'broker';
-    if (!license || license['status'] !== 'active' || !license['device_id'] || license['account_access_version'] !== pairing.license_version || !(license['apps'] as string[]).includes(requiredApp)) {
-      return target === 'binance' ? failure('code_used_or_expired') : { data: null, error: null };
+    if (!license || license['status'] !== 'active' || !license['device_id'] || license['account_access_version'] !== pairing.license_version || !(license['apps'] as string[]).includes(requiredApp)) return failure('code_used_or_expired');
+    if (pairing.use_count >= pairing.max_uses) return failure('code_used_or_expired');
+    const account = database.accounts.find(row => row['id'] === pairing.account_id) as { state: { account: { login: string } } } | undefined;
+    const scope = target === 'remote' ? 'remote' : target === 'exness' ? 'broker-write' : 'crypto-read';
+    if (!pairing.receipt) {
+      pairing.receipt = String(args['p_encrypted_token']);
+      database.connections.push({ account_id: pairing.account_id, scope, proof_app: requiredApp, token_hash: args['p_token_hash'] });
     }
-    pairing.consumed_at = new Date(Date.now()).toISOString();
-    return { data: { accountId: pairing.account_id, licenseVersion: pairing.license_version }, error: null };
+    pairing.use_count++;
+    if (pairing.use_count >= pairing.max_uses) pairing.consumed_at = new Date().toISOString();
+    return { data: { accountId: pairing.account_id, licenseVersion: pairing.license_version, encryptedToken: pairing.receipt, scope, sourceAccount: account?.state.account.login ?? null, usesRemaining: pairing.max_uses - pairing.use_count }, error: null };
   },
 } }));
 
-async function addCode(target: string, accountId = a, marker = 1, expiresAt = Date.now() + 600_000) {
+async function addCode(target: string, accountId = a, marker = 1, expiresAt = Date.now() + 600_000, maxUses = 1) {
   const code = `MT5-LINK-${marker.toString(16).toUpperCase().padStart(32, '0')}`;
-  database.pairings.push({ code_hash: await sha(code), account_id: accountId, target, license_version: 3, expires_at: new Date(expiresAt).toISOString(), consumed_at: null });
+  database.pairings.push({ code_hash: await sha(code), account_id: accountId, target, license_version: 3, expires_at: new Date(expiresAt).toISOString(), consumed_at: null, max_uses: maxUses, use_count: 0 });
   return code;
 }
 function redeem(target: string, code: string, key = target === 'remote' ? 'test-remote' : target === 'exness' ? 'test-broker' : 'test-read') {
@@ -71,6 +72,7 @@ beforeEach(() => {
   vi.stubEnv('REMOTE_CONTROL_KEY', 'test-remote');
   vi.stubEnv('BROKER_KEY', 'test-broker');
   vi.stubEnv('BINANCEE_SIMULATOR_READ_KEY', 'test-read');
+  vi.stubEnv('LICENSE_KEY_ENCRYPTION_SECRET', 'unit-test-only-secret');
   database.pairings = [];
   database.connections = [];
   database.licenses = [a, b].map(id => ({ id, status: 'active', apps: ['remote', 'broker', 'binance'], device_id: `device-${id.slice(0, 1)}`, expires_at: null, account_access_version: 3 }));
@@ -143,4 +145,20 @@ describe('Binance one-time account pairing', () => {
     expect(await responseB.json()).toMatchObject({ accountId: b, environmentId: b, sourceAccount: '6002' });
     expect(new Set(database.connections.map(row => row['account_id']))).toEqual(new Set([a, b]));
   });
+
+  it('lets one link code connect as many app devices as the account allows, sharing one account token', async () => {
+    const code = await addCode('exness', a, 9, Date.now() + 600_000, 3);
+    const tokens: unknown[] = [];
+    for (let i = 0; i < 3; i++) {
+      const res = await redeem('exness', code);
+      expect(res.status).toBe(200);
+      const body = await res.json() as Record<string, unknown>;
+      expect(body).toMatchObject({ accountId: a, usesRemaining: 2 - i });
+      tokens.push(body['token']);
+    }
+    expect(new Set(tokens).size).toBe(1);
+    expect((await redeem('exness', code)).status).toBe(403);
+    expect(database.connections).toHaveLength(1);
+  });
 });
+

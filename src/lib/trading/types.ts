@@ -20,6 +20,8 @@ export interface Position {
   /** Fast simulated trades: when they close and the profit they close at. */
   closeAt?: number;
   targetProfit?: number;
+  /** Milliseconds the trade stays in its brief loss phase before turning to profit. */
+  lossMs?: number;
 }
 
 export interface ClosedPosition extends Position {
@@ -91,6 +93,15 @@ export interface AdminConfig {
   openingIntervalSeconds?: number;
   profitMin?: number;
   profitMax?: number;
+  /** Continuous opening style: overlapping rolling groups or whole batches at once. */
+  openStyle?: "rolling" | "batch";
+  batchSize?: number;
+  /** Pause for cooldownSeconds after every cooldownAfter entries (0 = off). */
+  cooldownAfter?: number;
+  cooldownSeconds?: number;
+  /** When set, each trade spends lossSeconds in loss then profitSeconds in profit before closing. */
+  lossSeconds?: number;
+  profitSeconds?: number;
   closeOn: "profit" | "loss";
   targetType: "amount" | "percent";
   /** Optional account-wide accumulated profit/loss limit; never a per-trade target. */

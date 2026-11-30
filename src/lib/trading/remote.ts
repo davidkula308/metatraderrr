@@ -4,7 +4,7 @@ import { rateToUSD } from "./calc";
 import { applyAccountTarget, startEngine } from "./engine";
 import { balanceOperation, closePositions, log, setAccountDeposit } from "./ops";
 import { accountFunding } from "./funding";
-import { scalpStep, scalpOpen, openGap, rollingGap, rollingGroupSize, tradeWins } from "./scalp";
+import { scalpStep, scalpOpen, openGap, autoCanRefill, autoGap, autoGroupSize, tradeWins } from "./scalp";
 import type { RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
 
@@ -61,6 +61,12 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
     ...(patch.holdSec !== undefined ? { holdSeconds: patch.holdSec } : {}),
     ...(patch.groupIntervalSec !== undefined ? { openingIntervalSeconds: patch.groupIntervalSec } : {}),
     ...(patch.profitMin !== undefined ? { profitMin: patch.profitMin } : {}),
+    ...(patch.openStyle !== undefined ? { openStyle: patch.openStyle } : {}),
+    ...(patch.batchSize !== undefined ? { batchSize: patch.batchSize } : {}),
+    ...(patch.cooldownAfter !== undefined ? { cooldownAfter: patch.cooldownAfter } : {}),
+    ...(patch.cooldownAfterSec !== undefined ? { cooldownSeconds: patch.cooldownAfterSec } : {}),
+    ...(patch.lossSec !== undefined ? { lossSeconds: patch.lossSec } : {}),
+    ...(patch.profitSec !== undefined ? { profitSeconds: patch.profitSec } : {}),
     ...(patch.profitMax !== undefined ? { profitMax: patch.profitMax } : {}),
     ...(patch.cooldownSec !== undefined ? { batchDelay: { value: patch.cooldownSec, unit: "seconds" as const } } : {}),
     ...(patch.continuity !== undefined ? { mode: patch.continuity === "single" ? "once" as const : "auto" as const } : {}),
@@ -124,12 +130,15 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
     }
     if (now < (s.engine.nextBatchAt ?? now) || !s.display[execution.symbol]) return s;
     batch = {
-      id: s.engine.batchesDone + 1, symbol: execution.symbol, side: "buy", toOpen: execution.mode === "auto" ? 2 : Math.max(1, Math.min(100, Math.round(execution.trades))),
+      id: s.engine.batchesDone + 1, symbol: execution.symbol, side: "buy", toOpen: execution.mode === "auto" ? (execution.openStyle === "batch" ? autoGroupSize(execution) : 2) : Math.max(1, Math.min(100, Math.round(execution.trades))),
       tickets: [], openedAt: now, firstEndsAt: now, phase: "opening", F: 0, target: 0, depth: 0, nextOpenAt: now,
     };
   }
   if (s.engine.status === "stopping") batch = { ...batch, toOpen: 0 };
-  else if (execution.mode === "auto" && batch.toOpen === 0) batch = { ...batch, toOpen: rollingGroupSize(), tickets: batch.tickets.filter(t => s.positions.some(p => p.ticket === t)) };
+  else if (execution.mode === "auto" && batch.toOpen === 0 && autoCanRefill(execution, s, batch.tickets)) {
+    batch = { ...batch, toOpen: autoGroupSize(execution), tickets: batch.tickets.filter(t => s.positions.some(p => p.ticket === t)),
+      ...(execution.openStyle === "batch" ? { nextOpenAt: Math.max(batch.nextOpenAt ?? now, now) } : {}) };
+  }
   if (batch.toOpen > 0) {
     let sequence = s.remote?.tradeSequence ?? 0;
     let at = batch.nextOpenAt ?? now;
@@ -144,7 +153,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
       s = res.state;
       if (res.ticket !== null) { sequence++; tickets.push(res.ticket); }
       left--;
-      at += execution.mode === 'auto' ? (left > 0 ? 100 : rollingGap()) : openGap(Math.random, sequence, execution.openingIntervalSeconds ?? 1.5);
+      at += execution.mode === 'auto' ? autoGap(execution, sequence, left) : openGap(Math.random, sequence, execution.openingIntervalSeconds ?? 1.5);
     }
     return { ...s, engine: { ...s.engine, batch: { ...batch, toOpen: left, tickets, nextOpenAt: at } }, remote: s.remote ? { ...s.remote, tradeSequence: sequence } : s.remote };
   }

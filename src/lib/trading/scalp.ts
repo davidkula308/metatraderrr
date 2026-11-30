@@ -1,7 +1,7 @@
 import { getSpec, point } from "@/lib/market/symbols";
 import { closePositions, openPosition, targetClosePrice } from "./ops";
 import type { Side } from "./calc";
-import type { Position, TerminalState } from "./types";
+import type { AdminConfig, Position, TerminalState } from "./types";
 
 /** Simulated trades stay open briefly, but long enough to appear on a live screen. */
 export const MAX_LIFE_MS = 4600;
@@ -24,6 +24,31 @@ export function openGap(rnd: () => number = Math.random, opened = 1, intervalSec
 /** Continuous groups overlap; no active-position count or wave-drain gate. */
 export function rollingGroupSize(rnd: () => number = Math.random): number { return rnd() < 0.5 ? 2 : 3; }
 export function rollingGap(rnd: () => number = Math.random): number { return 500 + Math.round(rnd() * 500); }
+
+/** Entries per continuous group: a whole batch, or 2–3 overlapping rolling entries. */
+export function autoGroupSize(cfg: AdminConfig, rnd: () => number = Math.random): number {
+  return cfg.openStyle === "batch" ? Math.max(1, Math.min(50, Math.round(cfg.batchSize ?? 6))) : rollingGroupSize(rnd);
+}
+
+/** Delay after an entry; batches open together, and a cooldown follows every N entries. */
+export function autoGap(cfg: AdminConfig, opened: number, left: number, rnd: () => number = Math.random): number {
+  let gap = left > 0 ? (cfg.openStyle === "batch" ? 0 : 100) : rollingGap(rnd);
+  const every = Math.round(cfg.cooldownAfter ?? 0);
+  if (every > 0 && opened > 0 && opened % every === 0) gap += Math.max(0, cfg.cooldownSeconds ?? 7) * 1000;
+  return gap;
+}
+
+/** Batch mode waits for the previous batch to close; rolling refills immediately. */
+export function autoCanRefill(cfg: AdminConfig, s: TerminalState, tickets: number[]): boolean {
+  return cfg.openStyle !== "batch" || !s.positions.some((p) => tickets.includes(p.ticket));
+}
+
+/** Trade life from configured loss/profit phases, when both are set. */
+export function phasedLife(cfg: AdminConfig): { life: number; lossMs: number } | null {
+  if (cfg.lossSeconds === undefined || cfg.profitSeconds === undefined || cfg.profitSeconds <= 0) return null;
+  const lossMs = Math.max(0, cfg.lossSeconds) * 1000;
+  return { lossMs, life: Math.max(200, lossMs + cfg.profitSeconds * 1000) };
+}
 export function rollingLife(rnd: () => number = Math.random): number { return 1500 + Math.round(rnd() * 500); }
 
 /** Only an explicit mixed outcome selects three wins followed by one small loss. */
@@ -39,12 +64,16 @@ export function scalpOpen(
   const res = openPosition(s, symbol, side, lot, at, true);
   if (res.ticket === null) return res;
   const spec = getSpec(symbol);
-  const jitter = (Math.floor(rnd() * 31) - 15) * point(spec);
   const cfg = s.engine.config;
+  const jitter = cfg.openStyle === "batch" && cfg.mode === "auto" ? 0 : (Math.floor(rnd() * 31) - 15) * point(spec);
   const target = scalpTarget(lot, rnd, cfg.profitMin ?? 0.6, cfg.profitMax ?? 1.6);
   const hold = cfg.holdSeconds ?? 4;
-  const life = cfg.mode === 'auto' ? rollingLife(rnd) : hold === 4 ? MIN_LIFE_MS + Math.round(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)) : hold * 1000;
-  const entryPrice = Number(((res.state.positions.find((p) => p.ticket === res.ticket)?.openPrice ?? 0) + jitter).toFixed(spec.digits));
+  const phased = phasedLife(cfg);
+  const life = phased ? phased.life : cfg.mode === 'auto' ? rollingLife(rnd) : hold === 4 ? MIN_LIFE_MS + Math.round(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)) : hold * 1000;
+  const q = res.state.display[symbol];
+  // A batch enters together at the same quoted price for each side.
+  const batchPrice = cfg.openStyle === "batch" && cfg.mode === "auto" && q ? (side === "buy" ? q.ask : q.bid) : null;
+  const entryPrice = Number(((batchPrice ?? res.state.positions.find((p) => p.ticket === res.ticket)?.openPrice ?? 0) + jitter).toFixed(spec.digits));
   const state = { ...res.state,
     orders: res.state.orders.map((o) => o.ticket === res.ticket ? { ...o, price: entryPrice } : o),
     deals: res.state.deals.map((d) => d.order === res.ticket && d.entry === "in" ? { ...d, price: entryPrice } : d),
@@ -52,7 +81,7 @@ export function scalpOpen(
     if (p.ticket !== res.ticket) return p;
     const openPrice = entryPrice;
     return { ...p, ...extra, openPrice, markPrice: openPrice,
-      closeAt: at + life,
+      closeAt: at + life, ...(phased ? { lossMs: phased.lossMs } : {}),
       targetProfit: win ? target : -round2(target * (0.1 + rnd() * 0.15)) };
   }) };
   return { state, ticket: res.ticket };
@@ -81,11 +110,12 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
     if (!p.sim || p.closeAt === undefined || p.targetProfit === undefined) return p;
     const life = Math.max(1, p.closeAt - p.openTime);
     const age = Math.max(0, now - p.openTime);
-    const progress = Math.min(1, Math.max(0, (age - LOSS_PHASE_MS) / (life - LOSS_PHASE_MS)));
+    const lossMs = Math.min(life - 1, p.lossMs ?? LOSS_PHASE_MS);
+    const progress = Math.min(1, Math.max(0, (age - lossMs) / (life - lossMs)));
     // Brief dip right after opening, then into profit well before closing.
     const t = Math.abs(p.targetProfit);
     const base = p.targetProfit > 0
-      ? (age < LOSS_PHASE_MS ? -t * 0.12 : t * (0.15 + 0.85 * progress))
+      ? (age < lossMs ? -t * (0.08 + 0.3 * Math.min(1, age / Math.max(1, lossMs))) : t * (0.15 + 0.85 * progress))
       : -t * Math.max(0.15, progress);
     const pnl = base * (0.95 + rnd() * 0.1);
     return { ...p, markPrice: targetClosePrice(s, p, pnl) };

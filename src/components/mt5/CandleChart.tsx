@@ -265,7 +265,7 @@ export function CandleChart({
           series.createPriceLine({
             price: w.price,
             color: w.color,
-            lineWidth: 1,
+            lineWidth: w.dashed ? 2 : 1,
             lineStyle: w.dashed ? 2 : 0,
             axisLabelVisible: true,
             title: w.title,
@@ -345,7 +345,7 @@ export function CandleChart({
       <div ref={el} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-label="Open chart trades">
         {tradeLabels.map((trade) => (
-          <div key={trade.ticket} className={`font-num absolute left-1 max-w-[calc(100%-90px)] truncate text-[14px] font-normal leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y }}>
+          <div key={trade.ticket} className={`font-num absolute left-1 max-w-[calc(100%-90px)] truncate text-[14px] font-bold leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y }}>
             {trade.text}
           </div>
         ))}

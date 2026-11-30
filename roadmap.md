@@ -1,11 +1,11 @@
 # Roadmap
-- [ ] Verify multi-device one-time link codes (previous request; testing unfinished).
-- [ ] Sync MT5 closed-trade history to Exness closed trades.
-- [ ] Faster high-volatility execution; cooldown after N trades (e.g. 7 trades, 7 s); modes: rolling overlap vs batch (e.g. 6 at once) with configurable loss/profit/close seconds; HFT must respect them.
-- [ ] Restore missing top icons on Manage Accounts (waiting on screenshot).
+- [x] Multi-device one-time link codes: one code connects up to the account's device allowance and shares one account token; tests pass.
+- [ ] Sync MT5 closed-trade history to Exness closed trades — prompt in Files; must be built in the Exness project.
+- [x] Admin Execution speed: rolling vs batch opening, batch size, cooldown after N trades, seconds in loss/profit; HFT settings mapped too. Unit tests pass; live HFT not exercised.
+- [ ] Restore missing top icons on Manage Accounts (waiting on a Manage Accounts screenshot).
 - [ ] Open straight into the connected account without flicker.
-- [ ] Real public price feed/timeframes for XAUUSD and BTCUSD; dotted entry lines across chart (waiting on screenshot).
-- [ ] Faster withdrawals where MT5 owns the step (waiting on video for batch mode reference).
+- [x] Charts use real Yahoo/Binance candles (BTCUSD now from Binance first); thicker dashed entry lines with bold labels.
+- [ ] Faster withdrawals — MT5 already debits immediately; Exness/Binance polling/confirmation changes prompted in Files.
 - [x] Add a manager-only replacement for legacy hash-only keys, preserving customer accounts, registrations and app links. All 225 tests pass; live replacement, retry, fresh-login key retrieval, old-key rejection, explicit replacement activation and reload verified. Original Customer ID, devices, device allowance, expiry and broker connection/version retained. Temporary verification customer removed; publish to deliver the new option.
 - [x] Add manager-authorized extra MT5 device slots sharing one key/account and private full-key viewing for new keys. All 220 tests pass; live first/second/third-device admission limits, same account after reload, fresh-manager key retrieval and desktop/mobile layouts verified; temporary customers removed. Older hash-only keys now have a private replacement option; physical APK not tested.
 - [x] Honor remote win outcomes and separate target price profit from swap/commission without changing execution timing. All 209 tests pass, including sixteen mixed-direction winning entries, explicit winlose, automatic/manual/Stop settlement and separate fee reconciliation; live connected-controller submission was not exercised.

@@ -283,7 +283,9 @@ export async function fetchCandles(symbol: string, tf: Timeframe): Promise<Candl
   const cached = candleCache.get(key);
   if (cached && Date.now() - cached.at < 20_000) return cached.data;
 
-  let out = await fetchYahooCandles(symbol, tf);
+  // BTCUSD trades around the clock on exchanges: prefer the real exchange candles.
+  let out = symbol === "BTCUSD" ? await fetchBinanceCandles(symbol, tf) : [];
+  if (out.length < 20) out = await fetchYahooCandles(symbol, tf);
   if (out.length < 20) {
     const [bin, quotes] = await Promise.all([fetchBinanceCandles(symbol, tf), fetchQuotes()]);
     const live = quotes.find((q) => q.symbol === symbol)?.price;

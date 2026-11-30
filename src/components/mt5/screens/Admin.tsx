@@ -496,6 +496,39 @@ function AdminPanel() {
           </div>
         </Section>
 
+        <Section title="Execution speed">
+          <Field label="Opening mode">
+            <Segmented
+              value={a.openStyle ?? "rolling"}
+              onChange={(v) => patchAdmin({ openStyle: v })}
+              options={[
+                { v: "rolling", label: "Rolling (2–3 at a time)" },
+                { v: "batch", label: "Batch (all at once)" },
+              ]}
+            />
+          </Field>
+          {(a.openStyle ?? "rolling") === "batch" && <Field label="Trades per batch">
+            <NumInput value={a.batchSize ?? 6} min={1} onChange={(v) => patchAdmin({ batchSize: Math.max(1, Math.min(50, Math.round(v))) })} />
+          </Field>}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Cooldown after trades (0 = off)">
+              <NumInput value={a.cooldownAfter ?? 0} min={0} onChange={(v) => patchAdmin({ cooldownAfter: Math.max(0, Math.round(v)) })} />
+            </Field>
+            <Field label="Cooldown (seconds)">
+              <NumInput value={a.cooldownSeconds ?? 7} min={0} onChange={(v) => patchAdmin({ cooldownSeconds: Math.max(0, v) })} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Seconds in loss">
+              <NumInput value={a.lossSeconds ?? 0} step={0.1} min={0} onChange={(v) => patchAdmin({ lossSeconds: Math.max(0, v), profitSeconds: a.profitSeconds ?? 2 })} />
+            </Field>
+            <Field label="Seconds in profit (0 = automatic)">
+              <NumInput value={a.profitSeconds ?? 0} step={0.1} min={0} onChange={(v) => patchAdmin({ profitSeconds: Math.max(0, v), lossSeconds: a.lossSeconds ?? 0.5 })} />
+            </Field>
+          </div>
+          <p className="text-[12px] text-muted-foreground">Applies to Automation runs here and to the High Frequency Bot.</p>
+        </Section>
+
         <Section title="Automation">
           <Field label="Run">
             <Segmented

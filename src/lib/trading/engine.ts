@@ -2,7 +2,7 @@ import { getSpec, point } from "@/lib/market/symbols";
 import { unitMs, zonedToUtc } from "@/lib/time";
 import { closePrice, positionProfit, summarize } from "./calc";
 import { closePositions, computeDisplay, log } from "./ops";
-import { openGap, rollingGap, rollingGroupSize, scalpOpen, scalpStep, tradeWins } from "./scalp";
+import { autoCanRefill, autoGap, autoGroupSize, openGap, scalpOpen, scalpStep, tradeWins } from "./scalp";
 import type { AdminConfig, Batch, TerminalState } from "./types";
 
 /** Optional accumulated account target, not a batch or position target. */
@@ -138,7 +138,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
       id: s.engine.batchesDone + 1,
       symbol: cfg.symbol,
       side: cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : cfg.direction,
-      toOpen: cfg.mode === "auto" ? 2 : Math.max(1, Math.min(100, Math.round(cfg.trades))),
+      toOpen: cfg.mode === "auto" ? (cfg.openStyle === "batch" ? autoGroupSize(cfg, rnd) : 2) : Math.max(1, Math.min(100, Math.round(cfg.trades))),
       tickets: [],
       openedAt: now,
       firstEndsAt: now,
@@ -153,7 +153,11 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   let nb = s.engine.batch;
   if (!nb) return s;
   if (s.engine.status === "stopping") nb = { ...nb, toOpen: 0 };
-  else if (cfg.mode === "auto" && nb.toOpen === 0) nb = { ...nb, toOpen: rollingGroupSize(rnd), tickets: nb.tickets.filter(t => s.positions.some(p => p.ticket === t)) };
+  else if (cfg.mode === "auto" && nb.toOpen === 0 && autoCanRefill(cfg, s, nb.tickets)) {
+    const drained = cfg.openStyle === "batch";
+    nb = { ...nb, toOpen: autoGroupSize(cfg, rnd), tickets: nb.tickets.filter(t => s.positions.some(p => p.ticket === t)),
+      ...(drained ? { nextOpenAt: Math.max(nb.nextOpenAt ?? now, now) } : {}) };
+  }
   let at = nb.nextOpenAt ?? now;
   let sequence = s.engine.entriesOpened ?? 0;
   while (nb.toOpen > 0 && at <= now) {
@@ -162,7 +166,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     s = res.state;
     if (res.ticket !== null) sequence++;
     nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };
-    at += cfg.mode === 'auto' ? (nb.toOpen > 0 ? 100 : rollingGap(rnd)) : openGap(rnd, sequence, cfg.openingIntervalSeconds ?? 1.5);
+    at += cfg.mode === 'auto' ? autoGap(cfg, sequence, nb.toOpen, rnd) : openGap(rnd, sequence, cfg.openingIntervalSeconds ?? 1.5);
   }
   nb = { ...nb, nextOpenAt: at };
   s = { ...s, engine: { ...s.engine, batch: nb, entriesOpened: sequence } };
