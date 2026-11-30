@@ -67,3 +67,4 @@
 - [ ] Private license manager: generate/copy, expiry, suspend/revoke, device reassignment, identifier change
 - [ ] Verify licensing rules and live manager/activation flows
 - [ ] Connect central licensing to other apps — waiting on their published addresses and project access
+- [x] Hide the Margin and Margin Level (%) rows while no positions are open; Free Margin stays visible and both return as soon as a trade opens. All 225 tests pass; live no-trade, open-trade and close-all checks verified in the browser; temporary customers revoked.
