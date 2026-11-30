@@ -136,6 +136,9 @@
 }
 
 .account-summary { box-shadow: var(--account-shadow); }
+.accounts-screen .app-topbar button { color: var(--icon); }
+.accounts-screen .app-topbar button svg { width: 24px; height: 24px; }
+.accounts-screen .account-summary button svg { width: 20px; height: 20px; }
 .dark .accounts-screen {
   --background: oklch(0 0 0);
   --foreground: oklch(0.94 0 0);
