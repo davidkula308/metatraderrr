@@ -19,13 +19,14 @@ type SortKey = "open" | "symbol" | "profit";
 export function TradeSummary() {
   const s = useTerminal();
   const sum = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
+  const running = s.positions.length > 0;
   return (
     <div className="trade-summary border-b border-border px-4 py-3">
       <Row label="Balance:" value={fmtMoney(sum.balance)} />
       <Row label="Equity:" value={fmtMoney(sum.equity)} />
-      <Row label="Margin:" value={fmtMoney(sum.margin)} />
+      {running && <Row label="Margin:" value={fmtMoney(sum.margin)} />}
       <Row label={<><span className="ios-free-margin-label">Free Margin:</span><span className="android-free-margin-label">Free margin:</span></>} value={fmtMoney(sum.freeMargin)} />
-      <Row label="Margin Level (%):" value={sum.marginLevel === null ? "—" : fmtMoney(sum.marginLevel)} />
+      {running && <Row label="Margin Level (%):" value={sum.marginLevel === null ? "—" : fmtMoney(sum.marginLevel)} />}
     </div>
   );
 }
