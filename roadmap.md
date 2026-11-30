@@ -4,7 +4,7 @@
 - [x] Multi-device one-time link codes: one code connects up to the account's device allowance and shares one account token; tests pass.
 - [ ] Sync MT5 closed-trade history to Exness closed trades — prompt in Files; must be built in the Exness project.
 - [x] Admin Execution speed: rolling vs batch opening, batch size, cooldown after N trades, seconds in loss/profit; HFT settings mapped too. Unit tests pass; live HFT not exercised.
-- [ ] Restore missing top icons on Manage Accounts (waiting on a Manage Accounts screenshot).
+- [x] Match Manage Accounts to the supplied Accounts screenshot; restore menu, account-details, plus and overflow icons with working account details/options, retaining live account data and dark-theme support.
 - [ ] Open straight into the connected account without flicker.
 - [x] Charts use real Yahoo/Binance candles (BTCUSD now from Binance first); thicker dashed entry lines with bold labels.
 - [ ] Faster withdrawals — MT5 already debits immediately; Exness/Binance polling/confirmation changes prompted in Files.

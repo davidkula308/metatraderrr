@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronRight, QrCode, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, ContactRound, EllipsisVertical, QrCode, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getCalendar, getNews } from "@/lib/market/market.functions";
 import { fmtMoney } from "@/lib/trading/calc";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { MAILS, markRead, useMailRead } from "../mail";
 import { Mt5Logo } from "../icons";
-import { BottomSheet, EmptyState, IconBtn, Page, Scroll, TopBar } from "../Shell";
+import { BottomSheet, EmptyState, IconBtn, Page, PopupMenu, Scroll, TopBar } from "../Shell";
 import { useAppInterface } from "@/lib/interface";
 import { IosSettings } from "./IosSettings";
 
@@ -437,44 +437,68 @@ export function AboutScreen() {
 
 export function AccountsScreen() {
   const s = useTerminal();
+  const navigate = useNavigate();
+  const [details, setDetails] = useState(false);
+  const [options, setOptions] = useState(false);
   return (
     <div className="accounts-screen flex min-h-0 flex-1 flex-col bg-background text-foreground">
     <Page>
       <TopBar
-        back
         title="Accounts"
         actions={
-          <IconBtn label="Add account" onClick={() => toast("Only one account is available")}>
-            <Plus className="h-6 w-6" />
-          </IconBtn>
+          <>
+            <IconBtn label="Account details" onClick={() => setDetails(true)}>
+              <ContactRound className="size-6" strokeWidth={1.8} />
+            </IconBtn>
+            <IconBtn label="Add account" onClick={() => toast("Only one account is available")}>
+              <Plus className="size-6" strokeWidth={1.8} />
+            </IconBtn>
+            <IconBtn label="Account options" onClick={() => setOptions(true)}>
+              <EllipsisVertical className="size-6" />
+            </IconBtn>
+          </>
         }
       />
       <Scroll className="border-t border-border bg-section px-3 py-3">
-        <div className="account-summary rounded-lg bg-card px-4 pb-5 pt-5 text-center text-card-foreground">
-          <div className="mx-auto grid h-14 w-14 place-items-center overflow-hidden rounded-full">
+        <div className="account-summary rounded-xl bg-card px-3 pb-6 pt-5 text-center text-card-foreground">
+          <div className="mx-auto grid h-[60px] w-[60px] place-items-center overflow-hidden rounded-full">
             {s.remote?.config.logoImage ? (
               <img src={s.remote.config.logoImage} alt="Broker logo" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
             ) : s.remote?.config.logoText !== undefined ? (
               <div className="remote-logo grid h-full w-full place-items-center px-1 text-xs font-semibold break-all">{s.remote.config.logoText}</div>
-            ) : <Mt5Logo size={56} />}
+            ) : <Mt5Logo size={60} />}
           </div>
-          <div className="mt-4 break-words font-condensed text-[26px] font-bold">{s.account.name}</div>
-          {s.account.company && <div className="mt-1 break-words font-condensed text-[21px] font-semibold text-primary">{s.account.company}</div>}
-          <div className="mt-4 break-words font-condensed text-[18px] font-medium text-muted-foreground">{s.account.login} — {s.account.server}</div>
+          <div className="mt-5 break-words font-condensed text-[28px] font-bold">{s.account.name}</div>
+          {s.account.company && <div className="mt-2 break-words font-condensed text-[22px] font-semibold text-primary">{s.account.company}</div>}
+          <div className="mt-5 break-words font-condensed text-[18px] font-semibold text-muted-foreground">{s.account.login} — {s.account.server}</div>
           <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">Hedge · 1:{s.account.leverage}</div>
-          <div className="mt-6 flex items-center justify-between gap-2">
-            <button type="button" aria-label="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="text-muted-foreground">
-              <QrCode className="h-5 w-5" strokeWidth={1.5} />
-            </button>
-            <div className="min-w-0 break-words font-num text-[36px] font-bold">
+          <div className="mt-8 flex items-center justify-between gap-1">
+            <Button variant="ghost" size="icon" aria-label="Account QR code" title="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="shrink-0 text-muted-foreground">
+              <QrCode className="size-5" strokeWidth={1.5} />
+            </Button>
+            <div className="min-w-0 break-words font-num text-[38px] font-bold leading-tight">
               {fmtMoney(s.account.balance)} <span className="text-[18px] font-semibold text-muted-foreground">USD</span>
             </div>
-            <button type="button" aria-label="Notifications" onClick={() => toast("No new notifications")} className="text-muted-foreground">
-              <Bell className="h-5 w-5" strokeWidth={1.5} />
-            </button>
+            <Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications" onClick={() => toast("No new notifications")} className="shrink-0 text-muted-foreground">
+              <Bell className="size-5" strokeWidth={1.5} />
+            </Button>
           </div>
         </div>
       </Scroll>
+      {details && <BottomSheet title="Account details" onClose={() => setDetails(false)}>
+        <dl className="space-y-3 px-5 py-4 text-[16px]">
+          <div><dt className="text-muted-foreground">Name</dt><dd className="break-words font-semibold">{s.account.name}</dd></div>
+          {s.account.company && <div><dt className="text-muted-foreground">Company</dt><dd className="break-words">{s.account.company}</dd></div>}
+          <div><dt className="text-muted-foreground">Login</dt><dd>{s.account.login}</dd></div>
+          <div><dt className="text-muted-foreground">Server</dt><dd className="break-words">{s.account.server}</dd></div>
+          <div><dt className="text-muted-foreground">Leverage</dt><dd>1:{s.account.leverage}</dd></div>
+        </dl>
+      </BottomSheet>}
+      {options && <PopupMenu title="Account options" onClose={() => setOptions(false)} items={[
+        { label: "Account details", onClick: () => setDetails(true) },
+        { label: "Settings", onClick: () => void navigate({ to: "/settings" }) },
+        { label: "Journal", onClick: () => void navigate({ to: "/journal" }) },
+      ]} />}
     </Page>
     </div>
   );
