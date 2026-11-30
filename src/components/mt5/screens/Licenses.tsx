@@ -48,7 +48,7 @@ function LicenseItem({ license, refresh, run, busy }: { license: License; refres
 }
 function AppConnections({ license, run, busy }: { license: License; run: (job: () => Promise<void>) => Promise<void>; busy: boolean }) {
   const [target, setTarget] = useState<'remote' | 'exness' | 'binance'>('remote');
-  const [link, setLink] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<{ code: string; expiresAt: string; maxUses: number } | null>(null);
   return <div className="space-y-2 border-t border-border pt-3">
     <h4 className="flex items-center gap-2 text-sm font-semibold"><Link2 size={16} />Private app connections</h4>
     <select aria-label="App to connect" className={field} value={target} onChange={e => { setTarget(e.target.value as 'remote' | 'exness' | 'binance'); setLink(null); }}>
@@ -56,11 +56,11 @@ function AppConnections({ license, run, busy }: { license: License; run: (job: (
       <option value="exness">Exness broker</option>
       <option value="binance">Binance</option>
     </select>
-    <Button variant="outline" className="w-full" disabled={busy || !license.device_id} onClick={() => void run(async () => { setLink(await licensingRequest<{ code: string; expiresAt: string }>({ action: 'pair', id: license.id, target })); })}>{target === 'binance' ? 'Create Binance link code' : 'Generate one-time link code'}</Button>
+    <Button variant="outline" className="w-full" disabled={busy || !license.device_id} onClick={() => void run(async () => { setLink(await licensingRequest<{ code: string; expiresAt: string; maxUses: number }>({ action: 'pair', id: license.id, target })); })}>Generate link code</Button>
     {!license.device_id && <p className="text-xs text-muted-foreground">Activate this license in MT5 first.</p>}
     {link && <div className="space-y-1" aria-live="polite">
-      <div className="flex items-center gap-2"><input aria-label="One-time link code" readOnly value={link.code} className={`${field} font-mono`} /><Button variant="ghost" size="icon" title="Copy link code" aria-label="Copy link code" onClick={() => void run(async () => { await copyText(link.code); })}><Copy /></Button></div>
-      <p className="text-xs text-muted-foreground">Single use · expires {new Date(link.expiresAt).toLocaleTimeString()} · paste it in the other app</p>
+      <div className="flex items-center gap-2"><input aria-label="App link code" readOnly value={link.code} className={`${field} font-mono`} /><Button variant="ghost" size="icon" title="Copy link code" aria-label="Copy link code" onClick={() => void run(async () => { await copyText(link.code); })}><Copy /></Button></div>
+      <p className="text-xs text-muted-foreground">{link.maxUses} {link.maxUses === 1 ? 'use' : 'uses'} · expires {new Date(link.expiresAt).toLocaleTimeString()}</p>
     </div>}
   </div>;
 }

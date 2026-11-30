@@ -81,6 +81,54 @@ export type Database = {
           },
         ]
       }
+      account_pairing_connections: {
+        Row: {
+          account_id: string
+          code_hash: string
+          created_at: string
+          encrypted_token: string
+          license_version: number
+          proof_app: string
+          scope: string
+          token_hash: string
+        }
+        Insert: {
+          account_id: string
+          code_hash: string
+          created_at?: string
+          encrypted_token: string
+          license_version: number
+          proof_app: string
+          scope: string
+          token_hash: string
+        }
+        Update: {
+          account_id?: string
+          code_hash?: string
+          created_at?: string
+          encrypted_token?: string
+          license_version?: number
+          proof_app?: string
+          scope?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_pairing_connections_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "app_licenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_pairing_connections_code_hash_fkey"
+            columns: ["code_hash"]
+            isOneToOne: true
+            referencedRelation: "account_pairings"
+            referencedColumns: ["code_hash"]
+          },
+        ]
+      }
       account_pairings: {
         Row: {
           account_id: string
@@ -89,7 +137,9 @@ export type Database = {
           created_at: string
           expires_at: string
           license_version: number
+          max_uses: number
           target: string
+          use_count: number
         }
         Insert: {
           account_id: string
@@ -98,7 +148,9 @@ export type Database = {
           created_at?: string
           expires_at: string
           license_version: number
+          max_uses?: number
           target: string
+          use_count?: number
         }
         Update: {
           account_id?: string
@@ -107,7 +159,9 @@ export type Database = {
           created_at?: string
           expires_at?: string
           license_version?: number
+          max_uses?: number
           target?: string
+          use_count?: number
         }
         Relationships: [
           {
@@ -523,6 +577,15 @@ export type Database = {
       }
       account_pairing_claim: {
         Args: { p_hash: string; p_target: string }
+        Returns: Json
+      }
+      account_pairing_redeem: {
+        Args: {
+          p_encrypted_token: string
+          p_hash: string
+          p_target: string
+          p_token_hash: string
+        }
         Returns: Json
       }
       account_terminal_commit: {

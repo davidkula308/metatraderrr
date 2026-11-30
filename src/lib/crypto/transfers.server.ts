@@ -159,7 +159,12 @@ export function binanceeClient(account?: CryptoAccount): BinanceeClient {
         if (transfer.error || !transfer.data || transfer.data.source_account !== value.sourceAccount || (account && transfer.data.account_id !== account.accountId)) throw new CryptoAccessError(403, 'transfer_not_owned');
         let authority = account;
         if (!authority) {
-          const connection = await supabaseAdmin.from('account_connections').select('token_hash').eq('account_id', transfer.data.account_id).eq('scope', 'broker-write').maybeSingle();
+          let connection = await supabaseAdmin.from('account_connections').select('token_hash').eq('account_id', transfer.data.account_id).eq('scope', 'broker-write').maybeSingle();
+          if (!connection.error && !connection.data) {
+            const license = await supabaseAdmin.from('app_licenses').select('account_access_version').eq('id', transfer.data.account_id).maybeSingle();
+            if (license.error || !license.data) throw new CryptoAccessError(403, 'customer_connection_required');
+            connection = await supabaseAdmin.from('account_pairing_connections').select('token_hash').eq('account_id', transfer.data.account_id).eq('scope', 'broker-write').eq('license_version', license.data.account_access_version).limit(1).maybeSingle();
+          }
           if (connection.error || !connection.data) throw new CryptoAccessError(403, 'customer_connection_required');
           const identity = await identityAuthorityForHash(connection.data.token_hash, ['broker-write'], 'exness');
           authority = { ...identity, accountId: identity.environmentId };

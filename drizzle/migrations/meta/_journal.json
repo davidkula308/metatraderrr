@@ -92,6 +92,13 @@
       "when": 1795995439397,
       "tag": "0012_replace_legacy_license_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795998407218,
+      "tag": "0013_bounded_multi_device_app_pairing",
+      "breakpoints": true
     }
   ]
 }

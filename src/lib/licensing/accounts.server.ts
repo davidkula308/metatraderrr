@@ -13,7 +13,8 @@ export async function connectedAccount(request: Request, scopes: readonly string
 /** Re-check durable connection/license authority on every proof verification and receipt. */
 export async function accountConnectionByHash(hash: string, scopes: readonly string[]) {
   if (!/^[a-f0-9]{64}$/.test(hash)) throw new AccountAccessError(401, 'customer_connection_required');
-  const connection = await db.from('account_connections').select('account_id,scope,proof_app,license_version,token_hash').eq('token_hash', hash).maybeSingle();
+  let connection = await db.from('account_connections').select('account_id,scope,proof_app,license_version,token_hash').eq('token_hash', hash).maybeSingle();
+  if (!connection.error && !connection.data) connection = await db.from('account_pairing_connections').select('account_id,scope,proof_app,license_version,token_hash').eq('token_hash', hash).maybeSingle();
   if (connection.error) throw new AccountAccessError(503, 'customer_service_unavailable');
   if (!connection.data) throw new AccountAccessError(401, 'customer_connection_required');
   const license = await db.from('app_licenses').select('status,apps,expires_at,device_id,account_access_version').eq('id', connection.data.account_id).maybeSingle();

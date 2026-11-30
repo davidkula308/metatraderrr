@@ -2,12 +2,13 @@ import { z } from 'zod';
 import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
 import { hex, sha } from './crypto';
 import { brokerAuthorized } from '@/lib/trading/broker-feed.server';
+import { decryptLicenseKey, encryptLicenseKey } from './key-vault.server';
 
 export const redeemInput = z.object({ target: z.enum(['remote', 'exness', 'binance']), code: z.string().trim().toUpperCase().pipe(z.string().regex(/^MT5-LINK-[A-F0-9]{32}$/)) });
-const claimed = z.object({ accountId: z.uuid(), licenseVersion: z.number().int() });
-const pairingFailure = z.object({ error: z.enum(['code_used_or_expired', 'wrong_target']) });
+const claimed = z.object({ accountId: z.uuid(), licenseVersion: z.number().int(), encryptedToken: z.string(), scope: z.enum(['remote', 'broker-write', 'crypto-read']), sourceAccount: z.string().nullable(), usesRemaining: z.number().int().nonnegative() });
+const pairingFailure = z.object({ error: z.enum(['code_used_or_expired', 'wrong_target', 'customer_account_unavailable', 'customer_service_unavailable']) });
 
-/** Exchanges a manager-issued single-use code for this customer's server-side account token. */
+/** Bounded code redemptions reuse one credential without disconnecting earlier installations. */
 export async function redeemPairing(request: Request, body: unknown): Promise<Response> {
   const headers = { 'Cache-Control': 'no-store' };
   const parsed = redeemInput.safeParse(body);
@@ -18,12 +19,18 @@ export async function redeemPairing(request: Request, body: unknown): Promise<Re
   const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'server';
   const limit = await db.rpc('license_rate_allow', { p_bucket: `pairing:${await sha(ip)}`, p_limit: 30 });
   if (limit.error || !limit.data) return Response.json({ ok: false, error: 'rate_limited' }, { status: 429, headers });
-  const claim = await db.rpc('account_pairing_claim', { p_hash: await sha(code), p_target: target });
+  const hash = await sha(code);
+  const vaultContext = `pairing:${hash}:${target}`;
+  const candidate = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+  let encrypted: string;
+  try { encrypted = await encryptLicenseKey(candidate, vaultContext); }
+  catch { return Response.json({ ok: false, error: 'customer_service_unavailable' }, { status: 503, headers }); }
+  const claim = await db.rpc('account_pairing_redeem', { p_hash: hash, p_target: target, p_token_hash: await sha(candidate), p_encrypted_token: encrypted });
   const account = claimed.safeParse(claim.data);
   if (claim.error || !account.success) {
+    const failure = pairingFailure.safeParse(claim.data);
+    if (claim.error || (failure.success && failure.data.error.endsWith('_unavailable'))) return Response.json({ ok: false, error: failure.success ? failure.data.error : 'customer_service_unavailable' }, { status: 503, headers });
     if (target === 'binance') {
-      if (claim.error) return Response.json({ ok: false, error: 'customer_service_unavailable' }, { status: 503, headers });
-      const failure = pairingFailure.safeParse(claim.data);
       if (failure.success) return Response.json({ ok: false, error: failure.data.error }, { status: failure.data.error === 'wrong_target' ? 422 : 410, headers });
       return Response.json({ ok: false, error: 'code_used_or_expired' }, { status: 410, headers });
     }
@@ -31,15 +38,12 @@ export async function redeemPairing(request: Request, body: unknown): Promise<Re
   }
   let identity: { environmentId: string; sourceAccount: string } | null = null;
   if (target === 'binance') {
-    const trading = await db.from('trading_accounts').select('state').eq('id', account.data.accountId).maybeSingle();
-    const state = trading.data?.state as { account?: { login?: unknown } } | null | undefined;
-    const login = state?.account?.login;
-    if (trading.error || typeof login !== 'string' || !login.length || login.length > 128) return Response.json({ ok: false, error: 'customer_account_unavailable' }, { status: 503, headers });
+    const login = account.data.sourceAccount;
+    if (!login) return Response.json({ ok: false, error: 'customer_account_unavailable' }, { status: 503, headers });
     identity = { environmentId: account.data.accountId, sourceAccount: login };
   }
-  const scope = target === 'remote' ? 'remote' : target === 'exness' ? 'broker-write' : 'crypto-read';
-  const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
-  const saved = await db.from('account_connections').upsert({ account_id: account.data.accountId, scope, proof_app: target === 'remote' ? 'remote' : target === 'exness' ? 'broker' : 'binance', license_version: account.data.licenseVersion, token_hash: await sha(token) }, { onConflict: 'account_id,scope' });
-  if (saved.error) return Response.json({ ok: false, error: 'customer_service_unavailable' }, { status: 503, headers });
-  return Response.json({ ok: true, token, accountToken: token, accountId: account.data.accountId, scope, ...(identity ?? {}) }, { headers });
+  let token: string;
+  try { token = await decryptLicenseKey(account.data.encryptedToken, vaultContext); }
+  catch { return Response.json({ ok: false, error: 'customer_service_unavailable' }, { status: 503, headers }); }
+  return Response.json({ ok: true, token, accountToken: token, accountId: account.data.accountId, scope: account.data.scope, usesRemaining: account.data.usesRemaining, ...(identity ?? {}) }, { headers });
 }
