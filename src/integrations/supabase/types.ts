@@ -269,6 +269,7 @@ export type Database = {
         Row: {
           account_id: string
           asset: string
+          channel: string
           created_at: string
           credit_usdt: number
           debit_usd: number
@@ -288,6 +289,7 @@ export type Database = {
         Insert: {
           account_id?: string
           asset?: string
+          channel?: string
           created_at?: string
           credit_usdt: number
           debit_usd: number
@@ -307,6 +309,7 @@ export type Database = {
         Update: {
           account_id?: string
           asset?: string
+          channel?: string
           created_at?: string
           credit_usdt?: number
           debit_usd?: number

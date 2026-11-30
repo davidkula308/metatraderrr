@@ -31,7 +31,7 @@ export type DebitOutcome = { kind: "ok"; transfer: Transfer } | { kind: "exists"
 export interface TransferStore {
   find(id: string): Promise<Transfer | null>;
   /** Atomically records the transfer (delivery pending) and debits the account. */
-  debit(input: { transferId: string; amount: number; address: string; walletId: string; createdAt: string }): Promise<DebitOutcome>;
+  debit(input: { transferId: string; amount: number; address: string; walletId: string; createdAt: string; channel?: "link"; comment?: string }): Promise<DebitOutcome>;
   updateDelivery(id: string, patch: { delivery: Transfer["delivery"]; attempts: number; lastError: string | null; nextAttemptAt: string | null; deliveredAt: string | null }): Promise<void>;
   duePending(nowIso: string): Promise<Transfer[]>;
 }
@@ -53,12 +53,14 @@ export function nextDelay(attempts: number): number {
 }
 
 /** Debits exactly `amount` from the balance, or refuses when it exceeds balance or free margin. */
-export function debitState(s: TerminalState, amount: number, now: number): { state: TerminalState } | null {
+export function debitState(s: TerminalState, amount: number, now: number, comment?: string): { state: TerminalState } | null {
   const sh = toShared(s);
   const sum = summarize(sh.account.balance, sh.positions, sh.display, sh.account.leverage);
   const available = Math.min(sum.balance, sum.freeMargin);
   if (!(amount > 0) || amount > round2(available)) return null;
-  return { state: applyCommand(s, { t: "withdraw", amount }, now).state };
+  const state = applyCommand(s, { t: "withdraw", amount }, now).state;
+  const [deal, ...rest] = state.deals;
+  return { state: comment && deal ? { ...state, deals: [{ ...deal, comment }, ...rest] } : state };
 }
 
 export function publicTransfer(t: Transfer) {

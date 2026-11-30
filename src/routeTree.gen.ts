@@ -39,6 +39,7 @@ import { Route as ApiPublicRemoteConfigRouteImport } from './routes/api/public/r
 import { Route as ApiPublicTickRouteImport } from './routes/api/public/tick'
 import { Route as ApiPublicAccountIdentityVerifyRouteImport } from './routes/api/public/account-identity/verify'
 import { Route as ApiPublicCryptoTransfersTransferIdRouteImport } from './routes/api/public/crypto-transfers/$transferId'
+import { Route as ApiPublicWithdrawalLinkDebitRouteImport } from './routes/api/public/withdrawal-link/debit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -193,6 +194,12 @@ const ApiPublicCryptoTransfersTransferIdRoute =
     path: '/api/public/crypto-transfers/$transferId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWithdrawalLinkDebitRoute =
+  ApiPublicWithdrawalLinkDebitRouteImport.update({
+    id: '/api/public/withdrawal-link/debit',
+    path: '/api/public/withdrawal-link/debit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/api/public/tick': typeof ApiPublicTickRoute
   '/api/public/account-identity/verify': typeof ApiPublicAccountIdentityVerifyRoute
   '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
+  '/api/public/withdrawal-link/debit': typeof ApiPublicWithdrawalLinkDebitRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -257,6 +265,7 @@ export interface FileRoutesByTo {
   '/api/public/tick': typeof ApiPublicTickRoute
   '/api/public/account-identity/verify': typeof ApiPublicAccountIdentityVerifyRoute
   '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
+  '/api/public/withdrawal-link/debit': typeof ApiPublicWithdrawalLinkDebitRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -290,6 +299,7 @@ export interface FileRoutesById {
   '/api/public/tick': typeof ApiPublicTickRoute
   '/api/public/account-identity/verify': typeof ApiPublicAccountIdentityVerifyRoute
   '/api/public/crypto-transfers/$transferId': typeof ApiPublicCryptoTransfersTransferIdRoute
+  '/api/public/withdrawal-link/debit': typeof ApiPublicWithdrawalLinkDebitRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -324,6 +334,7 @@ export interface FileRouteTypes {
     | '/api/public/tick'
     | '/api/public/account-identity/verify'
     | '/api/public/crypto-transfers/$transferId'
+    | '/api/public/withdrawal-link/debit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -356,6 +367,7 @@ export interface FileRouteTypes {
     | '/api/public/tick'
     | '/api/public/account-identity/verify'
     | '/api/public/crypto-transfers/$transferId'
+    | '/api/public/withdrawal-link/debit'
   id:
     | '__root__'
     | '/'
@@ -388,6 +400,7 @@ export interface FileRouteTypes {
     | '/api/public/tick'
     | '/api/public/account-identity/verify'
     | '/api/public/crypto-transfers/$transferId'
+    | '/api/public/withdrawal-link/debit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -420,6 +433,7 @@ export interface RootRouteChildren {
   ApiPublicRemoteConfigRoute: typeof ApiPublicRemoteConfigRoute
   ApiPublicTickRoute: typeof ApiPublicTickRoute
   ApiPublicCryptoTransfersTransferIdRoute: typeof ApiPublicCryptoTransfersTransferIdRoute
+  ApiPublicWithdrawalLinkDebitRoute: typeof ApiPublicWithdrawalLinkDebitRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -634,6 +648,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCryptoTransfersTransferIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/withdrawal-link/debit': {
+      id: '/api/public/withdrawal-link/debit'
+      path: '/api/public/withdrawal-link/debit'
+      fullPath: '/api/public/withdrawal-link/debit'
+      preLoaderRoute: typeof ApiPublicWithdrawalLinkDebitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -682,6 +703,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicTickRoute: ApiPublicTickRoute,
   ApiPublicCryptoTransfersTransferIdRoute:
     ApiPublicCryptoTransfersTransferIdRoute,
+  ApiPublicWithdrawalLinkDebitRoute: ApiPublicWithdrawalLinkDebitRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

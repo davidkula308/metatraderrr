@@ -7,6 +7,7 @@ import { identityAuthorityForHash } from '@/lib/licensing/accounts.server';
 import { proofForIdentity, requireCurrentIdentity } from '@/lib/licensing/identity.server';
 import { fundingFromDeals } from "@/lib/trading/funding";
 import type { Deal } from "@/lib/trading/types";
+import { round2, summarize } from "@/lib/trading/calc";
 
 type Row = { transfer_id: string; source_account: string; destination_address: string; wallet_id: string; debit_usd: number; credit_usdt: number; status: string; delivery_status: string; delivery_attempts: number; created_at: string };
 const toTransfer = (r: Row): Transfer => ({
@@ -30,7 +31,7 @@ export const dbTransferStore: TransferStore = {
     if (error) throw new Error(error.message);
   },
   async duePending(nowIso) {
-    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("delivery_status", "pending").eq("status", "debited").lte("next_attempt_at", nowIso).order("next_attempt_at").limit(25);
+    const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("delivery_status", "pending").eq("status", "debited").eq("channel", "receipt").lte("next_attempt_at", nowIso).order("next_attempt_at").limit(25);
     if (error) throw new Error(error.message);
     return (data ?? []).map((r) => toTransfer(r as Row));
   },
@@ -42,6 +43,16 @@ export async function readCryptoAccount(account: CryptoAccount) {
   const saved = data.state as unknown as Partial<SharedState>;
   if (String(saved.account?.login) !== account.sourceAccount) throw new CryptoAccessError(409, "source_account_changed");
   return { shared: toShared(fromShared(saved, Date.now())), logs: [], full: false, serverTime: Date.now(), result: null };
+}
+
+/** Live totals for a verified account, advanced to now so floating profit is current. */
+export async function accountTotals(account: CryptoAccount) {
+  const { data, error } = await supabaseAdmin.from("trading_accounts").select("state").eq("id", account.accountId).maybeSingle();
+  if (error || !data) throw new CryptoAccessError(503, "customer_account_unavailable");
+  const now = Date.now();
+  const sh = toShared(advanceTo(fromShared(data.state as unknown as Partial<SharedState>, now), now));
+  const sum = summarize(sh.account.balance, sh.positions, sh.display, sh.account.leverage);
+  return { balance: round2(sum.balance), equity: round2(sum.equity), freeMargin: round2(sum.freeMargin) };
 }
 
 export async function customerTransfer(accountId: string, transferId: string) {
@@ -82,9 +93,9 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
           state = { ...state, account: { ...state.account, ...(deals.length ? fundingFromDeals(deals) : { deposit: state.account.balance, withdrawal: 0 }) } };
         }
         state = advanceTo(state, now);
-        const debit = debitState(state, input.amount, now);
+        const debit = debitState(state, input.amount, now, input.comment);
         if (!debit) return { kind: "insufficient" };
-        const transfer = { transfer_id: input.transferId, account_id: account.accountId, source_account: account.sourceAccount, destination_address: input.address, wallet_id: input.walletId, debit_usd: input.amount, credit_usdt: input.amount, created_at: new Date(now).toISOString() };
+        const transfer = { transfer_id: input.transferId, account_id: account.accountId, source_account: account.sourceAccount, destination_address: input.address, wallet_id: input.walletId, debit_usd: input.amount, credit_usdt: input.amount, created_at: new Date(now).toISOString(), ...(input.channel ? { channel: input.channel } : {}) };
         const result = await supabaseAdmin.rpc("account_crypto_debit", { p_account: account.accountId, p_expected: row.version, p_state: toShared(debit.state) as unknown as Json, p_logs: collectLogs(debit.state) as unknown as Json, p_transfer: transfer as unknown as Json });
         if (result.error) { console.error("account_crypto_debit failed", { transferId: input.transferId, code: result.error.code, message: result.error.message, details: result.error.details, hint: result.error.hint }); throw new CryptoAccessError(503, "crypto_commit_unavailable"); }
         if (result.data === "foreign_request") throw new CryptoAccessError(409, "request_id_conflict");
@@ -97,7 +108,7 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
       throw new CryptoAccessError(503, "account_busy");
     },
     async duePending(nowIso) {
-      const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", account.accountId).eq("status", "debited").eq("delivery_status", "pending").lte("next_attempt_at", nowIso).limit(25);
+      const { data, error } = await supabaseAdmin.from("crypto_transfers").select("*").eq("account_id", account.accountId).eq("status", "debited").eq("delivery_status", "pending").eq("channel", "receipt").lte("next_attempt_at", nowIso).limit(25);
       if (error) throw new Error("Transfer lookup unavailable");
       return (data ?? []).map((r) => toTransfer(r as Row));
     },
