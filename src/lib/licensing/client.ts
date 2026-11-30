@@ -3,7 +3,7 @@ import { clearClientAccount } from '@/lib/trading/store';
 import { z } from 'zod';
 export const LICENSE_STORAGE = 'mt5:license:v1';
 export const LICENSE_REMOVED = 'mt5:license:removed';
-interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string }
+interface Identity { privateKey: CryptoKey; publicKey: JsonWebKey; id: string; activation?: { id: string; customerId: string } }
 let identityPromise: Promise<Identity> | null = null;
 // Manager authority lasts only in this document's memory, never browser storage.
 let managerToken: string | null = null;
@@ -45,7 +45,39 @@ function deviceIdentity(): Promise<Identity> {
       } catch (error) { reject(error); } finally { db.close(); }
     };
   });
+  identityPromise = identityPromise.catch(error => { identityPromise = null; throw error; });
   return identityPromise;
+}
+async function saveActivation(activation: Identity['activation']) {
+  const device = await deviceIdentity();
+  const saved: Identity = { privateKey: device.privateKey, publicKey: device.publicKey, id: device.id, ...(activation ? { activation } : {}) };
+  await new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('mt5-license-device', 1);
+    open.onerror = () => reject(new Error('Device storage is unavailable'));
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const tx = db.transaction('identity', 'readwrite');
+        tx.objectStore('identity').put(saved, 'device');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = tx.onabort = () => { db.close(); reject(new Error('Could not save customer setup')); };
+      } catch (error) { db.close(); reject(error); }
+    };
+  });
+  identityPromise = Promise.resolve(saved);
+}
+async function savedLicenseId() {
+  if (localStorage.getItem(LICENSE_REMOVED) === '1') return null;
+  const id = localStorage.getItem(LICENSE_STORAGE);
+  if (id) return id;
+  let device: Identity;
+  try { device = await deviceIdentity(); } catch { return null; }
+  const saved = activationResult.safeParse(device.activation);
+  if (!saved.success || localStorage.getItem(LICENSE_REMOVED) === '1') return null;
+  // Backup identifies the account only; fresh signed server verification still gates opening/actions.
+  localStorage.setItem(LICENSE_STORAGE, saved.data.id);
+  localStorage.setItem('mt5:customer-id', saved.data.customerId);
+  return saved.data.id;
 }
 export async function deviceProof(id = 'activate') {
   const device = await deviceIdentity();
@@ -56,7 +88,7 @@ export async function deviceProof(id = 'activate') {
 export async function licenseHeaders(): Promise<Record<string, string>> {
   if (typeof window === 'undefined') return {};
   if (localStorage.getItem(LICENSE_REMOVED) === '1') throw new Error('Enter a license key to continue');
-  const id = localStorage.getItem(LICENSE_STORAGE);
+  const id = await savedLicenseId();
   if (!id) return managerHeaders();
   const proof = await deviceProof(id);
   return { ...managerHeaders(), 'x-app-license': JSON.stringify(proof) };
@@ -82,13 +114,13 @@ export async function licensingRequest<T>(data: unknown): Promise<T> {
 }
 export async function checkAccess() {
   if (localStorage.getItem(LICENSE_REMOVED) === '1') return { allowed: false, error: 'Enter another license key to continue' };
-  const id = localStorage.getItem(LICENSE_STORAGE);
+  const id = await savedLicenseId();
   return licensingRequest<{ allowed: boolean; manager?: boolean; error?: string }>({ action: 'check', ...(id ? { proof: await deviceProof(id) } : {}) });
 }
 
 /** Manager login/copying never admits a customer; expiry is checked on each opening. */
 export async function checkOpeningAccess(): Promise<{ allowed: boolean; error?: string }> {
-  const id = localStorage.getItem(LICENSE_STORAGE);
+  const id = await savedLicenseId();
   if (!id || localStorage.getItem(LICENSE_REMOVED) === '1') {
     forgetOpeningAccess();
     return { allowed: false, error: 'Enter your Customer ID and license key to unlock' };
@@ -98,6 +130,8 @@ export async function checkOpeningAccess(): Promise<{ allowed: boolean; error?: 
   // A different activation/removal during verification cannot admit the old account.
   if (localStorage.getItem(LICENSE_STORAGE) !== id || localStorage.getItem(LICENSE_REMOVED) === '1') return { allowed: false };
   if (access.allowed && !access.manager) {
+    const customerId = localStorage.getItem('mt5:customer-id');
+    if (customerId) { try { await saveActivation({ id, customerId }); } catch { /* retain existing local setup */ } }
     admitCustomer(id);
     return { allowed: true };
   }
@@ -106,16 +140,17 @@ export async function checkOpeningAccess(): Promise<{ allowed: boolean; error?: 
 
 export interface CurrentDeviceLicense { keyLabel: string; customer: string; customerId: string; expiresAt: string | null }
 export async function currentDeviceLicense(): Promise<CurrentDeviceLicense | null> {
-  const id = localStorage.getItem(LICENSE_STORAGE);
+  const id = await savedLicenseId();
   if (!id || localStorage.getItem(LICENSE_REMOVED) === '1') return null;
   return licensingRequest<CurrentDeviceLicense>({ action: 'current-device', proof: await deviceProof(id) });
 }
 /** Forget only this installation's saved authority; do not revoke or reset customer records. */
 export async function removeDeviceLicense() {
-  const id = localStorage.getItem(LICENSE_STORAGE);
+  const id = await savedLicenseId();
   if (id) await licensingRequest({ action: 'remove-current-device', proof: await deviceProof(id) });
   forgetOpeningAccess();
   localStorage.setItem(LICENSE_REMOVED, '1');
+  try { await saveActivation(undefined); } catch { /* explicit removal marker prevents recovery */ }
   localStorage.removeItem(LICENSE_STORAGE);
   localStorage.removeItem('mt5:customer-id');
   localStorage.removeItem('mt5-license-ok');
@@ -143,6 +178,7 @@ export async function activateDevice(request: { key: string; customerId: string 
   localStorage.setItem('mt5-license-ok', '1');
   localStorage.removeItem(LICENSE_REMOVED);
   admitCustomer(result.id);
+  try { await saveActivation(result); } catch { /* keep the verified local setup if backup storage is unavailable */ }
   // Ask supported browsers to protect the saved installation identity from eviction.
   // This never stores manager authority, and a refusal must not undo activation.
   try { await navigator.storage?.persist?.(); } catch { /* browser keeps its normal storage policy */ }

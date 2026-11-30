@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Strengthen one-time device setup: backup verified customer labels with the signing identity, retry transient storage failures, and use stable per-installation app credentials without rotating legacy links. All 241 tests pass; live temporary-customer activation, lost-label recovery/reload, direct app reconnect and broker readback verified. Expiry/removal/revocation remain enforced; temporary licenses revoked. Physical APK and other apps' own saved-link screens not tested; publish to deliver.
 - [x] Repair new-device activation input validation: manager paired clipboard text and mobile formatting accepted; two fresh browser devices activate and reopen saved, excess device rejected; 233 tests pass. Physical APK not tested and user's original rejected payload was unavailable.
 - [x] Multi-device one-time link codes: one code connects up to the account's device allowance and shares one account token; tests pass.
 - [ ] Sync MT5 closed-trade history to Exness closed trades — prompt in Files; must be built in the Exness project.

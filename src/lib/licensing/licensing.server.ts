@@ -5,6 +5,7 @@ import { encode, hex, normalizeCustomerId, normalizeLicenseKey, proofMessage, sh
 import { expiryFor, licenseError, LICENSE_APPS } from './rules';
 import { OWNER_ACCOUNT, connectionScope } from './accounts';
 import { encryptLicenseKey, decryptLicenseKey } from './key-vault.server';
+import { installationConnection } from './connections.server';
 
 const credential = z.string().min(8).max(128);
 const publicKey = z.object({ kty: z.literal('EC'), crv: z.literal('P-256'), x: z.string().regex(/^[A-Za-z0-9_-]{43}$/), y: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
@@ -171,12 +172,11 @@ export async function handleLicensing(request: Request): Promise<Response> {
       return respond(result);
     }
     if (data.action === 'connect') {
+      await throttle(request, 'license-connect', 30);
       const access = await verifyLicense(data.proof);
       const scope = connectionScope(access.app);
       if (!scope) return respond({ error: 'Connect from Exness, HFT or Binance' }, 400);
-      const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
-      const saved = await db.from('account_connections').upsert({ account_id: access.accountId, scope, proof_app: access.app, license_version: access.licenseVersion, token_hash: await sha(token) }, { onConflict: 'account_id,scope' });
-      if (saved.error) throw new Error('Could not register customer connection');
+      const token = await installationConnection(access, scope);
       return respond({ accountToken: token, customerId: access.customerId, scope });
     }
     if (!await isManager(request)) return respond({ error: 'Manager sign-in required' }, 401);

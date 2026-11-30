@@ -11,13 +11,17 @@ describe('one-time customer setup survives reopening without saving manager sign
     localStorage.clear(); sessionStorage.clear();
     vi.stubGlobal('crypto', webcrypto);
     const keys = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
-    const identity = { privateKey: keys.privateKey, publicKey: await webcrypto.subtle.exportKey('jwk', keys.publicKey), id: 'b'.repeat(64) };
+    let identity: { privateKey: CryptoKey; publicKey: JsonWebKey; id: string; activation?: { id: string; customerId: string } } = { privateKey: keys.privateKey, publicKey: await webcrypto.subtle.exportKey('jwk', keys.publicKey), id: 'b'.repeat(64) };
     vi.stubGlobal('indexedDB', { open: () => {
-      const request = { result: { close() {}, transaction: () => ({ objectStore: () => ({ get: () => {
+      const request = { result: { close() {}, transaction: () => {
+        const tx = { oncomplete: null as (() => void) | null, objectStore: () => ({ put: (value: typeof identity) => {
+          identity = value; queueMicrotask(() => tx.oncomplete?.());
+        }, get: () => {
         const read = { result: identity, onsuccess: null as (() => void) | null };
         queueMicrotask(() => read.onsuccess?.());
         return read;
-      } }) }) }, onsuccess: null as (() => void) | null };
+      } }) }; return tx;
+      } }, onsuccess: null as (() => void) | null };
       queueMicrotask(() => request.onsuccess?.());
       return request;
     } });
@@ -74,5 +78,58 @@ describe('one-time customer setup survives reopening without saving manager sign
     expect(navigator.storage.persist).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(client.LICENSE_STORAGE)).toBe(account);
     expect(localStorage.getItem('mt5-license-ok')).toBe('1');
+  });
+
+  it('recovers customer setup from the signing identity if local account labels are lost, then verifies on reopening', async () => {
+    const client = await import('@/lib/licensing/client');
+    await client.activateDevice({ key: 'MT5-TEST', customerId });
+    const first = JSON.parse((await client.licenseHeaders())['x-app-license'] ?? '{}') as Record<string, unknown>;
+    localStorage.removeItem(client.LICENSE_STORAGE); localStorage.removeItem('mt5:customer-id');
+    window.dispatchEvent(new Event('pagehide'));
+    vi.resetModules(); vi.mocked(fetch).mockClear();
+    const reopened = await import('@/lib/licensing/client');
+    expect(await reopened.checkOpeningAccess()).toEqual({ allowed: true });
+    expect(localStorage.getItem(reopened.LICENSE_STORAGE)).toBe(account);
+    expect(localStorage.getItem('mt5:customer-id')).toBe(customerId);
+    const next = JSON.parse((await reopened.licenseHeaders())['x-app-license'] ?? '{}') as Record<string, unknown>;
+    expect(next['deviceId']).toBe(first['deviceId']);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a recovered setup never bypasses expiry and retains labels for renewal', async () => {
+    const client = await import('@/lib/licensing/client');
+    await client.activateDevice({ key: 'MT5-TEST', customerId });
+    localStorage.removeItem(client.LICENSE_STORAGE);
+    window.dispatchEvent(new Event('pagehide')); vi.resetModules();
+    vi.mocked(fetch).mockResolvedValue(Response.json({ allowed: false, error: 'License expired' }));
+    const reopened = await import('@/lib/licensing/client');
+    expect(await reopened.checkOpeningAccess()).toEqual({ allowed: false, error: 'License expired' });
+    expect(localStorage.getItem(reopened.LICENSE_STORAGE)).toBe(account);
+  });
+
+  it('explicit removal cannot resurrect a customer from backup', async () => {
+    const client = await import('@/lib/licensing/client');
+    await client.activateDevice({ key: 'MT5-TEST', customerId });
+    await client.removeDeviceLicense();
+    vi.resetModules();
+    const reopened = await import('@/lib/licensing/client');
+    expect((await reopened.checkOpeningAccess()).allowed).toBe(false);
+    expect(localStorage.getItem(reopened.LICENSE_STORAGE)).toBeNull();
+    // Even if the marker is lost, successful explicit removal deleted the backup.
+    localStorage.removeItem(reopened.LICENSE_REMOVED);
+    expect((await reopened.checkOpeningAccess()).allowed).toBe(false);
+  });
+
+  it('retries a temporary identity-storage failure instead of caching rejection until restart', async () => {
+    const original = indexedDB.open.bind(indexedDB);
+    const open = vi.fn().mockImplementationOnce(() => {
+      const request = { onerror: null as (() => void) | null };
+      queueMicrotask(() => request.onerror?.()); return request;
+    }).mockImplementation(original);
+    vi.stubGlobal('indexedDB', { open });
+    const client = await import('@/lib/licensing/client');
+    await expect(client.deviceProof()).rejects.toThrow('Device storage is unavailable');
+    await expect(client.deviceProof()).resolves.toMatchObject({ id: 'activate', deviceId: 'b'.repeat(64) });
+    expect(open).toHaveBeenCalledTimes(2);
   });
 });

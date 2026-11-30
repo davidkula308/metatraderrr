@@ -49,6 +49,47 @@ export type Database = {
           },
         ]
       }
+      account_installation_connections: {
+        Row: {
+          account_id: string
+          created_at: string
+          device_id: string
+          encrypted_token: string
+          license_version: number
+          proof_app: string
+          scope: string
+          token_hash: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          device_id: string
+          encrypted_token: string
+          license_version: number
+          proof_app: string
+          scope: string
+          token_hash: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          device_id?: string
+          encrypted_token?: string
+          license_version?: number
+          proof_app?: string
+          scope?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_installation_connections_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "app_licenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       account_logs: {
         Row: {
           account_id: string
