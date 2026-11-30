@@ -1,4 +1,4 @@
-import { proofMessage, sha, signature64 } from './crypto';
+import { normalizeCustomerId, normalizeLicenseKey, proofMessage, sha, signature64 } from './crypto';
 import { clearClientAccount } from '@/lib/trading/store';
 import { z } from 'zod';
 export const LICENSE_STORAGE = 'mt5:license:v1';
@@ -133,7 +133,7 @@ export async function activateDevice(request: { key: string; customerId: string 
   const result = activationResult.parse(await licensingRequest(
     'id' in request
       ? { action: 'activate-current-device', id: request.id, proof }
-      : { action: 'activate', key: request.key.trim().toUpperCase(), customerId: request.customerId.trim().toUpperCase(), proof },
+      : { action: 'activate', key: normalizeLicenseKey(request.key), customerId: normalizeCustomerId(request.customerId), proof },
   ));
   const access = await licensingRequest<{ allowed: boolean; error?: string }>({ action: 'check', proof: await deviceProof(result.id) });
   if (!access.allowed) throw new Error(access.error || 'Activation could not be verified');

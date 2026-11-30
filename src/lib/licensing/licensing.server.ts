@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
-import { encode, hex, proofMessage, sha, signatureBytes } from './crypto';
+import { encode, hex, normalizeCustomerId, normalizeLicenseKey, proofMessage, sha, signatureBytes } from './crypto';
 import { expiryFor, licenseError, LICENSE_APPS } from './rules';
 import { OWNER_ACCOUNT, connectionScope } from './accounts';
 import { encryptLicenseKey, decryptLicenseKey } from './key-vault.server';
@@ -17,7 +17,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reveal-key'), id: z.uuid() }),
   z.object({ action: z.literal('replace-legacy-key'), id: z.uuid() }),
   z.object({ action: z.literal('add-device'), id: z.uuid() }),
-  z.object({ action: z.literal('activate'), key: z.string().min(10).max(100), customerId: z.string().min(4).max(80).optional(), proof: proofSchema }),
+  z.object({ action: z.literal('activate'), key: z.string().transform(normalizeLicenseKey).pipe(z.string().min(10).max(100)), customerId: z.string().transform(normalizeCustomerId).pipe(z.string().min(4).max(80)).optional(), proof: proofSchema }),
   z.object({ action: z.literal('connect'), proof: proofSchema }),
   z.object({ action: z.literal('check'), proof: proofSchema.optional() }),
   z.object({ action: z.literal('current-device'), proof: proofSchema }),
@@ -280,7 +280,17 @@ export async function handleLicensing(request: Request): Promise<Response> {
     if (updated.error || !updated.data) throw new Error('License changed elsewhere. Refresh and try again.');
     return respond({ ok: true });
   } catch (error) {
-    if (error instanceof z.ZodError || error instanceof SyntaxError) return respond({ error: 'Invalid license request' }, 400);
+    if (error instanceof z.ZodError) {
+      // Paths/codes only: never log keys, Customer IDs, signatures or device identity.
+      console.warn('License request validation failed', error.issues.map(issue => ({ path: issue.path.join('.'), code: issue.code })));
+      const field = error.issues[0]?.path[0];
+      const message = field === 'key' ? 'Enter the full license key, not the short key shown in the list.'
+        : field === 'customerId' ? 'Enter the Customer ID supplied with your license, not the account name.'
+        : field === 'proof' ? 'This device could not send a valid verification. Enable automatic date and time, fetch the latest app updates, then try again.'
+        : 'Invalid license request. Fetch the latest app updates and try again.';
+      return respond({ error: message }, 400);
+    }
+    if (error instanceof SyntaxError) return respond({ error: 'The license request could not be read. Fetch the latest app updates and try again.' }, 400);
     return respond({ error: error instanceof Error ? error.message : 'License service unavailable' }, 403);
   }
 }

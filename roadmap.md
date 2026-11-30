@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Repair new-device activation input validation: manager paired clipboard text and mobile formatting accepted; two fresh browser devices activate and reopen saved, excess device rejected; 233 tests pass. Physical APK not tested and user's original rejected payload was unavailable.
 - [x] Multi-device one-time link codes: one code connects up to the account's device allowance and shares one account token; tests pass.
 - [ ] Sync MT5 closed-trade history to Exness closed trades — prompt in Files; must be built in the Exness project.
 - [x] Admin Execution speed: rolling vs batch opening, batch size, cooldown after N trades, seconds in loss/profit; HFT settings mapped too. Unit tests pass; live HFT not exercised.

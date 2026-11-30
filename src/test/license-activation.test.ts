@@ -42,6 +42,28 @@ describe('device activation authority', () => {
     expect((await handleLicensing(request({ action: 'activate-current-device', id: account, proof: await proof() }))).status).toBe(401);
     expect(fixture.rpc).not.toHaveBeenCalledWith('manager_activate_current_device', expect.anything());
   });
+  it('accepts a full key and Customer ID pasted with mobile spaces, invisible characters and typographic hyphens', async () => {
+    const reply = await handleLicensing(request({ action: 'activate', key: '\u200B mt5\u2011test\u2011license \n', customerId: ' customer\u2013a\uFEFF ', proof: await proof() }));
+    expect(reply.status).toBe(200);
+    expect(fixture.rpc).toHaveBeenCalledWith('customer_license_bind', expect.objectContaining({ p_hash: await sha('MT5-TEST-LICENSE'), p_customer: 'CUSTOMER-A' }));
+  });
+  it('rejects a key suffix before consuming a nonce or registering a device', async () => {
+    const reply = await handleLicensing(request({ action: 'activate', key: 'ABCD1234', customerId: 'CUSTOMER-A', proof: await proof() }));
+    expect(reply.status).toBe(400);
+    expect(fixture.rpc).not.toHaveBeenCalled();
+  });
+  it('accepts the License Manager paired clipboard text in each activation field', async () => {
+    const copied = 'Customer ID: CUSTOMER-A\nLicense key: MT5-TEST-LICENSE';
+    const reply = await handleLicensing(request({ action: 'activate', key: copied, customerId: copied, proof: await proof() }));
+    expect(reply.status).toBe(200);
+    expect(fixture.rpc).toHaveBeenCalledWith('customer_license_bind', expect.objectContaining({ p_hash: await sha('MT5-TEST-LICENSE'), p_customer: 'CUSTOMER-A' }));
+  });
+  it('rejects malformed device proofs without binding a customer', async () => {
+    const device = await proof();
+    const reply = await handleLicensing(request({ action: 'activate', key: 'MT5-TEST-LICENSE', customerId: 'CUSTOMER-A', proof: { ...device, nonce: 'not-a-uuid' } }));
+    expect(reply.status).toBe(400);
+    expect(fixture.rpc).not.toHaveBeenCalled();
+  });
   it('a signed manager overwrite uses the atomic current-device operation for only the selected license', async () => {
     fixture.manager = true; const device = await proof();
     expect((await handleLicensing(request({ action: 'activate-current-device', id: account, proof: device }))).status).toBe(200);

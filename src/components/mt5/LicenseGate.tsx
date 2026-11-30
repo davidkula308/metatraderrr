@@ -4,6 +4,7 @@ import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { activateDevice, checkOpeningAccess, LICENSE_STORAGE } from '@/lib/licensing/client';
 import { clearClientAccount } from '@/lib/trading/store';
+import { normalizeCustomerId, normalizeLicenseKey } from '@/lib/licensing/crypto';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
   const [allowed, setAllowedState] = useState(false);
@@ -50,9 +51,9 @@ export function LicenseGate({ children }: { children: ReactNode }) {
           finally { setBusy(false); }
         }}>
           <label className="block text-sm font-medium" htmlFor="customer-id">Customer ID</label>
-          <input id="customer-id" value={customerId} onChange={e => setCustomerId(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="h-12 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus:border-primary" />
+          <input id="customer-id" value={customerId} onChange={e => setCustomerId(e.target.value)} onPaste={e => { e.preventDefault(); setCustomerId(normalizeCustomerId(e.clipboardData.getData('text'))); }} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="h-12 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus:border-primary" />
           <label className="block text-sm font-medium" htmlFor="license-key">License key</label>
-          <input id="license-key" value={key} onChange={e => setKey(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="h-12 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus:border-primary" />
+          <input id="license-key" value={key} onChange={e => setKey(e.target.value)} onPaste={e => { e.preventDefault(); setKey(normalizeLicenseKey(e.clipboardData.getData('text'))); }} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="h-12 w-full rounded-md border border-input bg-background px-3 text-foreground outline-none focus:border-primary" />
           {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
           <Button className="h-12 w-full" disabled={busy || !key.trim() || !customerId.trim()}><KeyRound />{busy ? 'Activating…' : 'Activate license'}</Button>
         </form>
