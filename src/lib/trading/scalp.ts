@@ -147,7 +147,8 @@ export const DIP_FREE_TAIL = 0.15;
 export function scalpMark(s: TerminalState, now: number): TerminalState {
   if (!s.positions.some((p) => p.sim && p.closeAt !== undefined && p.targetProfit !== undefined)) return s;
   // Values change once per step of the saved speed, whoever asks and however often.
-  const step = Math.floor(now / markInterval(s.admin.markSpeed));
+  const every = markInterval(s.admin.markSpeed);
+  const step = Math.floor(now / every);
   return { ...s, positions: s.positions.map((p) => {
     if (!p.sim || p.closeAt === undefined || p.targetProfit === undefined) return p;
     const life = Math.max(1, p.closeAt - p.openTime);
@@ -156,7 +157,7 @@ export function scalpMark(s: TerminalState, now: number): TerminalState {
     const t = Math.abs(p.targetProfit);
     const swing = 0.3 + 0.7 * markSwing(p.ticket, step);
     // Winners dip into the red in short bursts and come back; the last stretch stays in profit.
-    const dip = age < life * (1 - DIP_FREE_TAIL) && (Math.floor(step / DIP_STEPS) + Math.floor(markSwing(p.ticket, 0) * DIP_CYCLE)) % DIP_CYCLE === DIP_CYCLE - 1;
+    const dip = step * every - p.openTime < life * (1 - DIP_FREE_TAIL) && (Math.floor(step / DIP_STEPS) + Math.floor(markSwing(p.ticket, 0) * DIP_CYCLE)) % DIP_CYCLE === DIP_CYCLE - 1;
     const pnl = p.targetProfit > 0 ? (age < lossMs ? -t * 0.4 * swing : dip ? -t * 0.45 * swing : t * swing) : -t * swing;
     return { ...p, markPrice: targetClosePrice(s, p, pnl) };
   }) };
