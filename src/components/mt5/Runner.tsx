@@ -7,7 +7,9 @@ import { hydrate, useTerminal, setTransport, syncNow, type Snapshot } from "@/li
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
-  const { admin } = useTerminal();
+  const { admin, positions, engine } = useTerminal();
+  // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
+  const live = positions.length > 0 || ['scheduled', 'running', 'stopping'].includes(engine.status);
   const appName = admin.appName ?? "";
   const appIcon = admin.appIcon ?? "";
   // Installed app (home screen or Android): always open on the home screen, so Back returns there.
@@ -50,7 +52,7 @@ export function TerminalRunner() {
       }
     };
     void loop();
-    const id = setInterval(loop, 150);
+    const id = setInterval(loop, live ? 150 : 1000);
     const onVis = () => void loop();
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -58,7 +60,7 @@ export function TerminalRunner() {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [syncFn, sendFn]);
+  }, [syncFn, sendFn, live]);
 
   return null;
 }

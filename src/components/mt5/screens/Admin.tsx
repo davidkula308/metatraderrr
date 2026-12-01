@@ -395,7 +395,7 @@ function AdminPanel() {
           <ClearHistorySection inputCls={inputCls} />
         </Section>
 
-        <Section title="Balance records">
+        <Section title="Deposit and withdrawal history">
           <ClearBalanceSection />
         </Section>
 

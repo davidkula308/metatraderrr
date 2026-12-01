@@ -75,12 +75,12 @@ export function ClearBalanceSection() {
   const [busy, setBusy] = useState(false);
   const records = s.deals.filter((d) => d.type === "balance");
   const run = async () => {
-    if (!confirm(`Delete ${records.length} balance record(s) and keep one deposit of ${fmtMoney(s.account.balance)}?`)) return;
+    if (!confirm(`Delete ${records.length} deposit and withdrawal record(s) and keep one deposit of ${fmtMoney(s.account.balance)}?`)) return;
     setBusy(true);
     try {
       await fn({ data: { code: sessionStorage.getItem("mt5sim:adminCode") ?? "" } });
       await syncNow();
-      toast.success("Balance records cleared");
+      toast.success("Deposit and withdrawal history cleared");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not clear balance records");
     } finally {
@@ -91,7 +91,7 @@ export function ClearBalanceSection() {
     <div className="space-y-3">
       <div className="max-h-64 overflow-y-auto rounded-lg bg-section">
         {records.length === 0 ? (
-          <p className="p-3 font-condensed text-[15px] text-muted-foreground">No balance records.</p>
+          <p className="p-3 font-condensed text-[15px] text-muted-foreground">No deposits or withdrawals.</p>
         ) : records.map((d) => (
           <div key={d.ticket} className="flex items-center justify-between border-b border-border px-3 py-2 font-condensed text-[15px] last:border-0">
             <span className="min-w-0 truncate">{d.comment || "Balance"} · {new Date(d.time).toLocaleString()}</span>
@@ -100,7 +100,7 @@ export function ClearBalanceSection() {
         ))}
       </div>
       <Button type="button" variant="destructive" className="w-full" disabled={busy} onClick={run}>
-        {busy ? "Clearing…" : `Clear balance records (keep ${fmtMoney(s.account.balance)})`}
+        {busy ? "Clearing…" : `Clear deposit and withdrawal history (keep ${fmtMoney(s.account.balance)})`}
       </Button>
     </div>
   );

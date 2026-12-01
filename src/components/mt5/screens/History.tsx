@@ -199,7 +199,6 @@ export function HistoryScreen() {
   ));
   const summary = <div className="history-summary border-b border-border px-4 py-2">
     {tab === "orders" ? <><Row label="Filled:" value={orders.length} /><Row label="Canceled:" value={0} /><Row label="Total:" value={orders.length} /></> : <>
-      {!ios && <div className="pb-1 text-[12px] font-medium uppercase text-muted-foreground">Account totals</div>}
       {!ios && <Row label="Profit:" value={fmtMoney(profit)} valueClass={profit < 0 ? "text-down" : "text-up"} />}
       <Row label="Deposit:" value={fmtMoney(deposit)} />
       {withdrawal !== 0 && <Row label="Withdrawal:" value={fmtMoney(withdrawal)} />}

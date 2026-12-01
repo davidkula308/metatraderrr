@@ -1,4 +1,9 @@
 # Roadmap
+- [ ] Fix MT5 stuck at "Connecting to live prices" / dropped connections; keep saved activation and app links through temporary failures.
+- [ ] Bound stored trade history so storage stops growing without limit (11.5M rows found) — purge of old hidden rows waits on the user's answer.
+- [ ] History: remove "Account totals" label; show running trades P/L at the top while trades are open.
+- [ ] Admin: clear deposit and withdrawal history.
+- [ ] Hand-off instructions for HFT/Exness/Binance so saved links survive temporary failures (their projects are edited separately).
 - [x] Separate Exness withdrawal connection: signed debit address using the customer account token, one debit per transfer ID, immediate history entry, older Binance retry skips these. 249 tests pass; live signed checks with two temporary customers (wrong key/tampered/stale 401, no token 401, debit once, repeat duplicate, changed details 409, other customer 409, insufficient 400) verified and cleaned up. Exness and Binance sides are built in their own projects; full three-app withdrawal not run.
 - [x] Strengthen one-time device setup: backup verified customer labels with the signing identity, retry transient storage failures, and use stable per-installation app credentials without rotating legacy links. All 241 tests pass; live temporary-customer activation, lost-label recovery/reload, direct app reconnect and broker readback verified. Expiry/removal/revocation remain enforced; temporary licenses revoked. Physical APK and other apps' own saved-link screens not tested; publish to deliver.
 - [x] Repair new-device activation input validation: manager paired clipboard text and mobile formatting accepted; two fresh browser devices activate and reopen saved, excess device rejected; 233 tests pass. Physical APK not tested and user's original rejected payload was unavailable.

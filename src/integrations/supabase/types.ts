@@ -642,6 +642,7 @@ export type Database = {
         }
         Returns: number
       }
+      accounts_due_for_tick: { Args: never; Returns: string[] }
       add_license_device_slot: { Args: { p_account: string }; Returns: number }
       crypto_transfer_debit: {
         Args: {

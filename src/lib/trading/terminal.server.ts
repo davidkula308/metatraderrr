@@ -47,6 +47,13 @@ export interface TerminalSnapshot {
   result: CommandResult | null;
 }
 
+/** Longest stretch of missed time simulated in one request; older idle time is skipped. */
+export const MAX_CATCH_UP_MS = 20_000;
+/** Bound catch-up work so a long-unvisited running account can always be opened again. */
+export function boundedCatchUp<T extends { lastTick: number }>(s: T, now: number): T {
+  return s.lastTick && now - s.lastTick > MAX_CATCH_UP_MS ? { ...s, lastTick: now - MAX_CATCH_UP_MS } : s;
+}
+
 async function load(accountId: string): Promise<{ state: Partial<SharedState>; version: number } | null> {
   const { data, error } = accountId === OWNER_ACCOUNT
     ? await supabaseAdmin.from('terminal').select('state, version').eq('id', 1).maybeSingle()
@@ -101,7 +108,7 @@ export async function runCycle(opts: { accountId: string; cmd?: Command; remoteC
     const startEpoch = row ? s.epoch : 0;
     if (quotes) s = withRealQuotes(s, quotes, now);
     else if (Object.keys(s.display).length === 0) s = withRealQuotes(s, await fetchQuotes(), now);
-    s = advanceTo(s, now);
+    s = advanceTo(boundedCatchUp(s, now), now);
     if (opts.remoteConfig) s = applyRemoteConfig(s, opts.remoteConfig, now);
     if (opts.cmd) {
       const r = applyCommand(s, opts.cmd, now);
@@ -145,12 +152,18 @@ export async function loadPositionTickets(accountId: string): Promise<number[]> 
 }
 
 export async function tickAccounts() {
-  const accounts = await supabaseAdmin.from('trading_accounts').select('id');
-  if (accounts.error) throw new Error('Could not load customer accounts');
+  // Only accounts with open trades or a running bot need background time; idle ones advance when opened.
+  const due = await supabaseAdmin.rpc('accounts_due_for_tick');
+  if (due.error) throw new Error('Could not load customer accounts');
+  const queue = [OWNER_ACCOUNT, ...(due.data ?? []).filter(id => id !== OWNER_ACCOUNT)];
+  const deadline = Date.now() + 20_000;
   let updated = 0;
-  for (const accountId of [OWNER_ACCOUNT, ...(accounts.data ?? []).map(row => row.id).filter(id => id !== OWNER_ACCOUNT)]) {
-    try { await runCycle({ accountId, noLogs: true }); updated++; }
-    catch { console.error('[tick] account refresh unavailable'); }
-  }
+  // A few at a time, longest-waiting first, so one slow account cannot starve the rest.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let accountId = queue.shift(); accountId && Date.now() < deadline; accountId = queue.shift()) {
+      try { await runCycle({ accountId, noLogs: true }); updated++; }
+      catch { console.error('[tick] account refresh unavailable'); }
+    }
+  }));
   return updated;
 }

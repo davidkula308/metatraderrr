@@ -9,6 +9,16 @@ let identityPromise: Promise<Identity> | null = null;
 let managerToken: string | null = null;
 // Screen admission is document-only, separate from fresh server authorization.
 let admittedCustomer: string | null = null;
+// Phones with a wrong clock sign proofs with the server's time, learned from its replies.
+let serverClockOffset = 0;
+function learnServerClock(response: Response) {
+  const stamp = Date.parse(response.headers.get('date') ?? '');
+  if (!Number.isFinite(stamp)) return;
+  const offset = stamp - Date.now();
+  serverClockOffset = Math.abs(offset) > 20_000 ? offset : 0;
+}
+/** Only a clear refusal locks a saved device; outages and slow networks never ask for the key again. */
+const DEFINITE_DENIAL = /^License (revoked|suspended|expired)|not registered|does not include this app|Activate a license|Enter (a|another|your) /i;
 function forgetOpeningAccess() { admittedCustomer = null; }
 function admitCustomer(id: string) {
   admittedCustomer = id;
@@ -81,7 +91,7 @@ async function savedLicenseId() {
 }
 export async function deviceProof(id = 'activate') {
   const device = await deviceIdentity();
-  const time = String(Date.now()), nonce = crypto.randomUUID();
+  const time = String(Date.now() + serverClockOffset), nonce = crypto.randomUUID();
   const signature = signature64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, device.privateKey, new TextEncoder().encode(proofMessage('simulator', id, time, nonce))));
   return { app: 'simulator' as const, id, time, nonce, signature, deviceId: device.id, publicKey: device.publicKey };
 }
@@ -97,6 +107,7 @@ export async function licensingRequest<T>(data: unknown): Promise<T> {
   const action = typeof data === 'object' && data !== null && 'action' in data ? data.action : null;
   try {
     const response = await fetch('/api/public/licensing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...managerHeaders() }, body: JSON.stringify(data) });
+    learnServerClock(response);
     const result = await response.json() as T & { error?: string; managerToken?: string; signedOut?: boolean };
     if (response.status === 401) forgetManagerSession();
     if (!response.ok) throw new Error(result.error || 'License service unavailable');
@@ -115,7 +126,10 @@ export async function licensingRequest<T>(data: unknown): Promise<T> {
 export async function checkAccess() {
   if (localStorage.getItem(LICENSE_REMOVED) === '1') return { allowed: false, error: 'Enter another license key to continue' };
   const id = await savedLicenseId();
-  return licensingRequest<{ allowed: boolean; manager?: boolean; error?: string }>({ action: 'check', ...(id ? { proof: await deviceProof(id) } : {}) });
+  const ask = async () => licensingRequest<{ allowed: boolean; manager?: boolean; error?: string }>({ action: 'check', ...(id ? { proof: await deviceProof(id) } : {}) });
+  const first = await ask();
+  // The first reply teaches this phone the server's time; sign once more with it.
+  return !first.allowed && id && /clock/i.test(first.error ?? '') && serverClockOffset ? ask() : first;
 }
 
 /** Manager login/copying never admits a customer; expiry is checked on each opening. */
@@ -126,12 +140,19 @@ export async function checkOpeningAccess(): Promise<{ allowed: boolean; error?: 
     return { allowed: false, error: 'Enter your Customer ID and license key to unlock' };
   }
   if (admittedCustomer === id) return { allowed: true };
-  const access = await checkAccess();
+  let access: { allowed: boolean; manager?: boolean; error?: string };
+  try { access = await checkAccess(); }
+  catch { access = { allowed: false, error: 'License service unavailable' }; }
   // A different activation/removal during verification cannot admit the old account.
   if (localStorage.getItem(LICENSE_STORAGE) !== id || localStorage.getItem(LICENSE_REMOVED) === '1') return { allowed: false };
   if (access.allowed && !access.manager) {
     const customerId = localStorage.getItem('mt5:customer-id');
     if (customerId) { try { await saveActivation({ id, customerId }); } catch { /* retain existing local setup */ } }
+    admitCustomer(id);
+    return { allowed: true };
+  }
+  if (!access.allowed && !access.manager && !DEFINITE_DENIAL.test(access.error ?? 'Enter')) {
+    // Temporary failure: open the saved setup; every account request is still verified by the server.
     admitCustomer(id);
     return { allowed: true };
   }

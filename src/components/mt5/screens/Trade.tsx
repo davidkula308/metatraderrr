@@ -242,7 +242,7 @@ export function TradeScreen() {
         <div className={cn("min-w-0 text-center text-[20px] font-semibold", has && (sum.profit < 0 ? "text-down" : "text-up"))}>{has ? `${fmtMoney(sum.profit)} USD` : "USD"}</div>
         <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" strokeWidth={1.6} /></IconBtn>
       </header> : <TopBar
-        title="Trade"
+        title={has ? <span className={cn("font-num", sum.profit < 0 ? "text-down" : "text-up")}>{fmtMoney(sum.profit)} USD</span> : "Trade"}
         actions={
           <>
             <IconBtn label="Account funds" onClick={() => setBalanceMenu(true)}>

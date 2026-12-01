@@ -120,6 +120,13 @@
       "when": 1796067680061,
       "tag": "0016_withdrawal_link_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796102714555,
+      "tag": "0017_accounts_due_for_tick",
+      "breakpoints": true
     }
   ]
 }
