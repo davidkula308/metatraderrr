@@ -24,6 +24,9 @@ export type Command =
 
 const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "brokerDeposit", "withdraw", "reset", "balanceRecord"]);
 
+const REPORTED_ADMIN_KEYS = ["openStyle", "batchSize", "cooldownAfter", "cooldownSeconds", "lossSeconds", "profitSeconds", "mode", "trades", "lot", "symbol"] as const;
+const remoteStamp = (value: number | string | undefined) => typeof value === "number" ? value : typeof value === "string" ? Date.parse(value) || 0 : 0;
+
 export function needsAdmin(cmd: Command): boolean {
   return ADMIN_ONLY.has(cmd.t);
 }
@@ -64,6 +67,9 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
         ...(cmd.patch.profitMax !== undefined ? { profitMax: admin.profitMax } : {}),
         execMode: cmd.patch.direction !== undefined ? (admin.direction === "random" ? "both" as const : admin.direction) : s.remote.config.execMode ?? "buy",
         continuity: admin.mode === "once" ? "single" as const : "continuous" as const,
+        // An Admin edit is a newer settings revision: older controller requests must not undo it.
+        ...(REPORTED_ADMIN_KEYS.some((key) => cmd.patch[key] !== undefined)
+          ? { version: (s.remote.config.version ?? 0) + 1, updatedAt: Math.max(now, remoteStamp(s.remote.config.updatedAt) + 1) } : {}),
       } } : null;
       const live = s.engine.status !== "idle" && s.engine.status !== "finished";
       return {

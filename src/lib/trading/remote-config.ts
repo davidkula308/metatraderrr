@@ -16,6 +16,8 @@ export const remoteConfigSchema = z.object({
   closeAllNonce: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   execMode: z.enum(["buy", "sell", "both", "candle", "winlose"]),
   outcome: z.enum(["win", "winlose"]),
+  /** With outcome "winlose": small losses in every group of 6 trades. */
+  lossesPerGroup: z.number().int().min(1).max(5),
   symbol: z.string().refine((v) => SYMBOLS.some((s) => s.name === v), "Unsupported symbol"),
   lot: z.number().min(0.01).max(100),
   entryPips: z.number().min(0).max(100_000),

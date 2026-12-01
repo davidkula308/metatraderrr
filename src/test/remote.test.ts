@@ -138,7 +138,8 @@ describe("shared settings and accounting", () => {
     expect(fromShared(toShared(s), now + 2).admin.trades).toBe(3);
     expect(s.admin.lot).toBe(0.02);
     expect(applyRemoteConfig(s, { tradesPerWave: 6, version: 1 }, now + 3).admin.trades).toBe(3);
-    expect(applyRemoteConfig(s, { tradesPerWave: 8, version: 2 }, now + 4).admin.trades).toBe(8);
+    expect(applyRemoteConfig(s, { tradesPerWave: 8, version: 2 }, now + 4).admin.trades).toBe(3);
+    expect(applyRemoteConfig(s, { tradesPerWave: 8, version: 3 }, now + 5).admin.trades).toBe(8);
   });
   it("saves balance, history deposit and charge without repeating adjustments", () => {
     const config = { balance: 1000, historyDeposit: 500, charge: 10, version: 1 };

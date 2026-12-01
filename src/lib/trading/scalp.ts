@@ -51,9 +51,16 @@ export function phasedLife(cfg: AdminConfig): { life: number; lossMs: number } |
 }
 export function rollingLife(rnd: () => number = Math.random): number { return 1500 + Math.round(rnd() * 500); }
 
-/** Only an explicit mixed outcome selects three wins followed by one small loss. */
-export function tradeWins(sequence: number, outcome?: "win" | "winlose"): boolean {
-  return outcome !== "winlose" || sequence % 4 < 3;
+/**
+ * Only an explicit mixed outcome selects losses: three wins then one small loss by default,
+ * or the controller's lossesPerGroup spread evenly through every group of six.
+ */
+export function tradeWins(sequence: number, outcome?: "win" | "winlose", lossesPerGroup?: number): boolean {
+  if (outcome !== "winlose") return true;
+  if (lossesPerGroup === undefined) return sequence % 4 < 3;
+  const losses = Math.max(1, Math.min(5, Math.round(lossesPerGroup)));
+  const slot = ((sequence % 6) + 6) % 6;
+  return Math.floor(((slot + 1) * losses) / 6) === Math.floor((slot * losses) / 6);
 }
 
 /** Open one rapid simulated trade at its own price with its own close deadline. */

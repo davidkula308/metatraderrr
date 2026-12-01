@@ -65,7 +65,15 @@ export function brokerView(snap: TerminalSnapshot) {
 /** Remote field names remain compatible, while money always comes from the shared account. */
 export function remoteAccountView(snap: TerminalSnapshot) {
   const view = brokerView(snap);
-  return { ...view, config: { ...snap.shared.remote?.config,
+  const admin = snap.shared.admin;
+  // Contacts are never reported; execution settings come from the saved Admin record in force.
+  const { email: _email, phone: _phone, ...saved } = snap.shared.remote?.config ?? {};
+  return { ...view, config: { ...saved,
+    openStyle: admin.openStyle ?? "rolling", batchSize: admin.batchSize ?? 6,
+    cooldownAfter: admin.cooldownAfter ?? 0, cooldownAfterSec: admin.cooldownSeconds ?? 7,
+    lossSec: admin.lossSeconds ?? 0, profitSec: admin.profitSeconds ?? 0,
+    continuity: admin.mode === "once" ? "single" as const : "continuous" as const,
+    tradesPerWave: admin.trades, lot: admin.lot, symbol: admin.symbol,
     botRunning: Boolean(snap.shared.remote?.active && ['scheduled', 'running'].includes(snap.shared.engine.status)),
     balance: view.account.balance, historyDeposit: view.account.deposit, charge: view.account.withdrawal,
   }, deposit: view.account.deposit, withdrawal: view.account.withdrawal,

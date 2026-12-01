@@ -5,3 +5,4 @@
 - The per-minute tick refreshes only licensed accounts with open positions or an active engine (stalest first, a few in parallel) and runs crypto receipt delivery alongside; any request simulates at most the last `MAX_CATCH_UP_MS` of a gap. Why: a sequential pass over every account never finished, freezing accounts and starving receipts.
 - History logs are bounded inside the commit functions (newest rows per account plus every balance deal); never add unbounded log writes. Why: continuous bots filled storage with millions of rows the app never shows.
 - The client polls fast only while positions or the engine are live. Why: idle phones must not flood the server.
+- Remote readings report execution settings from the saved Admin record, and Admin edits to them advance the remote version/updatedAt. Why: both controllers must show the settings in force, and stale controller requests must not undo Admin.
