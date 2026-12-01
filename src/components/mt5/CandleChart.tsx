@@ -187,7 +187,7 @@ export function CandleChart({
     };
     dataRef.current = [];
     void load(true);
-    const id = setInterval(() => void load(false), 60_000);
+    const id = setInterval(() => void load(false), 20_000);
     return () => {
       alive = false;
       clearInterval(id);

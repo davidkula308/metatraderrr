@@ -240,6 +240,110 @@ async function fetchBinanceCandles(symbol: string, tf: Timeframe): Promise<Candl
   }));
 }
 
+const DUKA_TF: Record<Timeframe, string> = {
+  M1: "1MIN",
+  M5: "5MIN",
+  M15: "15MIN",
+  M30: "30MIN",
+  H1: "1HOUR",
+  H4: "4HOUR",
+  D1: "1DAY",
+  W1: "1WEEK",
+  MN: "1MONTH",
+};
+
+/** Parses Dukascopy's `_cb([[ms, open, high, low, close, volume], ...]);` reply into ascending candles. */
+export function parseDukascopy(text: string, keepIdle: boolean): Candle[] {
+  const start = text.indexOf("(");
+  const end = text.lastIndexOf(")");
+  if (start < 0 || end <= start) return [];
+  let rows: unknown;
+  try {
+    rows = JSON.parse(text.slice(start + 1, end));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(rows)) return [];
+  const map = new Map<number, Candle>();
+  for (const r of rows) {
+    if (!Array.isArray(r) || r.length < 5) continue;
+    const [ms, open, high, low, close, volume] = r.map(Number);
+    if (ms === undefined || open === undefined || high === undefined || low === undefined || close === undefined) continue;
+    if (![ms, open, high, low, close].every((v) => Number.isFinite(v)) || !(close > 0)) continue;
+    // Closed-market filler bars carry no volume; real markets never print them.
+    if (!keepIdle && !(Number(volume) > 0)) continue;
+    const time = Math.floor(ms / 1000);
+    map.set(time, { time, open, high, low, close });
+  }
+  return [...map.values()].sort((a, b) => a.time - b.time);
+}
+
+async function fetchDukascopyRaw(symbol: string, tf: Timeframe, limit: number): Promise<Candle[]> {
+  const spec = getSpec(symbol);
+  const instrument = `${spec.base}/${spec.quote}`;
+  const url =
+    `https://freeserv.dukascopy.com/2.0/?path=chart/json3&instrument=${instrument}&offer_side=B` +
+    `&interval=${DUKA_TF[tf]}&splits=true&stocks=true&limit=${limit}&time_direction=P&timestamp=${Date.now()}&jsonp=_cb`;
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": UA, Referer: "https://freeserv.dukascopy.com/2.0/?path=chart/index" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    return parseDukascopy(await res.text(), spec.kind === "crypto");
+  } catch {
+    return [];
+  }
+}
+
+/** The feed only returns finished bars; the bar still forming is rebuilt from this finer timeframe. */
+const FINER: Partial<Record<Timeframe, { tf: Timeframe; limit: number }>> = {
+  M5: { tf: "M1", limit: 12 },
+  M15: { tf: "M1", limit: 30 },
+  M30: { tf: "M5", limit: 12 },
+  H1: { tf: "M5", limit: 24 },
+  H4: { tf: "M15", limit: 32 },
+  D1: { tf: "H1", limit: 48 },
+  W1: { tf: "H4", limit: 84 },
+  MN: { tf: "D1", limit: 62 },
+};
+
+/** Appends the bars still forming after the last finished one, built from finer real bars. */
+export function appendForming(done: Candle[], finer: Candle[], tf: Timeframe): Candle[] {
+  const last = done.at(-1);
+  if (!last) return done;
+  const sec = TF_SECONDS[tf];
+  const bucketOf = (t: number) => {
+    if (tf === "MN") {
+      const d = new Date(t * 1000);
+      return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000;
+    }
+    return last.time + Math.floor((t - last.time) / sec) * sec;
+  };
+  const out = [...done];
+  for (const c of finer) {
+    const t = bucketOf(c.time);
+    if (t <= last.time) continue;
+    const tail = out.at(-1)!;
+    if (tail.time === t) {
+      tail.high = Math.max(tail.high, c.high);
+      tail.low = Math.min(tail.low, c.low);
+      tail.close = c.close;
+    } else out.push({ ...c, time: t });
+  }
+  return out;
+}
+
+/** Real bank-feed bid candles for FX, metals and BTC; no key needed. */
+async function fetchDukascopyCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
+  const finer = FINER[tf];
+  const [done, fine] = await Promise.all([
+    fetchDukascopyRaw(symbol, tf, 500),
+    finer ? fetchDukascopyRaw(symbol, finer.tf, finer.limit) : Promise.resolve([]),
+  ]);
+  return appendForming(done, fine, tf).slice(-400);
+}
+
 /** Deterministic price history ending at the live price, used when no history source answers. */
 function syntheticCandles(symbol: string, tf: Timeframe, price: number): Candle[] {
   const spec = getSpec(symbol);
@@ -281,16 +385,20 @@ function shiftTo(candles: Candle[], price: number | undefined): Candle[] {
 export async function fetchCandles(symbol: string, tf: Timeframe): Promise<Candle[]> {
   const key = `${symbol}:${tf}`;
   const cached = candleCache.get(key);
-  if (cached && Date.now() - cached.at < 20_000) return cached.data;
+  if (cached && Date.now() - cached.at < 10_000) return cached.data;
 
-  // BTCUSD trades around the clock on exchanges: prefer the real exchange candles.
+  // Real market history first: exchange candles for BTCUSD, the bank feed for everything else.
   let out = symbol === "BTCUSD" ? await fetchBinanceCandles(symbol, tf) : [];
+  if (out.length < 20) out = await fetchDukascopyCandles(symbol, tf);
   if (out.length < 20) out = await fetchYahooCandles(symbol, tf);
   if (out.length < 20) {
     const [bin, quotes] = await Promise.all([fetchBinanceCandles(symbol, tf), fetchQuotes()]);
     const live = quotes.find((q) => q.symbol === symbol)?.price;
     if (bin.length >= 20) out = shiftTo(bin, live);
-    else if (live) out = syntheticCandles(symbol, tf, live);
+    else if (live) {
+      console.error(`[market] no real candle source answered for ${symbol} ${tf}`);
+      out = syntheticCandles(symbol, tf, live);
+    }
   }
   if (out.length > 0) candleCache.set(key, { at: Date.now(), data: out });
   return out;
