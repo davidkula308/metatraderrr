@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { sendCommand, syncTerminal } from "@/lib/trading/terminal.functions";
 import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
-import { hydrate, useTerminal, setTransport, syncNow, type Snapshot } from "@/lib/trading/store";
+import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snapshot } from "@/lib/trading/store";
+import { scalpMark } from "@/lib/trading/scalp";
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
@@ -26,6 +27,14 @@ export function TerminalRunner() {
   useEffect(() => {
     refreshHomeScreenLinks(appName.trim() || "MetaTrader 5", brandingVersion(appIcon), appIcon);
   }, [appName, appIcon]);
+
+  // Between server updates, keep open trades flicking quickly between their profit values.
+  const fast = positions.some((p) => p.sim);
+  useEffect(() => {
+    if (!fast) return;
+    const id = setInterval(() => { if (!document.hidden) setState((s) => scalpMark(s, nowMs())); }, 70);
+    return () => clearInterval(id);
+  }, [fast]);
 
   const syncFn = useServerFn(syncTerminal);
   const sendFn = useServerFn(sendCommand);

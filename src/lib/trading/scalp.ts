@@ -6,7 +6,8 @@ import type { AdminConfig, Position, TerminalState } from "./types";
 /** Simulated trades stay open briefly, but long enough to appear on a live screen. */
 export const MAX_LIFE_MS = 4600;
 export const MIN_LIFE_MS = 3400;
-export const LOSS_PHASE_MS = 150;
+/** Winning trades show profit from their first mark unless Admin sets a loss phase. */
+export const LOSS_PHASE_MS = 0;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -113,19 +114,24 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
     s = res.state;
     profit += res.profit;
   }
-  s = { ...s, positions: s.positions.map((p) => {
+  s = scalpMark(s, now, rnd);
+  return { state: s, profit: round2(profit) };
+}
+
+/**
+ * Re-mark every open fast trade: winners jump straight between profit values (no slow drift
+ * through zero), small losers between small loss values. Safe to run between server updates.
+ */
+export function scalpMark(s: TerminalState, now: number, rnd: () => number = Math.random): TerminalState {
+  if (!s.positions.some((p) => p.sim && p.closeAt !== undefined && p.targetProfit !== undefined)) return s;
+  return { ...s, positions: s.positions.map((p) => {
     if (!p.sim || p.closeAt === undefined || p.targetProfit === undefined) return p;
     const life = Math.max(1, p.closeAt - p.openTime);
     const age = Math.max(0, now - p.openTime);
     const lossMs = Math.min(life - 1, p.lossMs ?? LOSS_PHASE_MS);
-    const progress = Math.min(1, Math.max(0, (age - lossMs) / (life - lossMs)));
-    // Brief dip right after opening, then into profit well before closing.
     const t = Math.abs(p.targetProfit);
-    const base = p.targetProfit > 0
-      ? (age < lossMs ? -t * (0.08 + 0.3 * Math.min(1, age / Math.max(1, lossMs))) : t * (0.15 + 0.85 * progress))
-      : -t * Math.max(0.15, progress);
-    const pnl = base * (0.95 + rnd() * 0.1);
+    const swing = 0.3 + 0.7 * rnd();
+    const pnl = p.targetProfit > 0 ? (age < lossMs ? -t * 0.4 * swing : t * swing) : -t * swing;
     return { ...p, markPrice: targetClosePrice(s, p, pnl) };
   }) };
-  return { state: s, profit: round2(profit) };
 }

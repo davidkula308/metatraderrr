@@ -53,15 +53,14 @@ describe("continuous overlapping simulations", () => {
     expect(rollingGroupSize(() => 1)).toBe(3);
     expect(rollingLife(() => 0)).toBeGreaterThan(rollingGap(() => 1) + 200);
   });
-  it("winning trades flip from early loss to profit before closing", () => {
+  it("winning trades move between different profit values, never through loss", () => {
     const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
     for (const age of [100, 500]) {
       const marked = scalpStep(opened, now + age, () => 0.5).state;
       const p = marked.positions[0];
       if (!p) throw new Error("Closed too early");
       const profit = positionProfit(p, p.markPrice ?? p.openPrice, marked.display);
-      if (age === 100) expect(profit).toBeLessThan(0);
-      else expect(profit).toBeGreaterThan(0);
+      expect(profit).toBeGreaterThan(0);
     }
   });
   it.each(["admin", "remote"])("%s settles three wins then one small loss per four entries", source => {
@@ -119,5 +118,20 @@ describe("continuous overlapping simulations", () => {
     const explicit = { ...legacy, remote: { config: { holdSec: 20, groupIntervalSec: 3 }, active: false, receivedAt: now, lastNonce: 0, tradeSequence: 0, forceLoss: false } };
     expect(fromShared(explicit, now).admin.holdSeconds).toBe(20);
     expect(fromShared(explicit, now).admin.openingIntervalSeconds).toBe(3);
+  });
+});
+describe("fast profit movement", () => {
+  it("a winning trade jumps between distinct profit values on every mark", async () => {
+    const { scalpMark } = await import("@/lib/trading/scalp");
+    const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
+    const seen = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      const p = scalpMark(opened, now + 10 + i * 70, () => (i % 10) / 10).positions[0];
+      if (!p) throw new Error("Missing position");
+      const profit = positionProfit(p, p.markPrice ?? p.openPrice, opened.display);
+      expect(profit).toBeGreaterThan(0);
+      seen.add(Math.round(profit * 100));
+    }
+    expect(seen.size).toBeGreaterThan(5);
   });
 });

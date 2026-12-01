@@ -82,15 +82,14 @@ describe("fast simulated trades", () => {
       expect(opened.state.deals.find((d) => d.entry === "in")?.price).toBe(trade.openPrice);
     },
   );
-  it("loss lasts less than a second and profit stays visible for seconds", () => {
+  it("winning trades show profit from the first mark and never dip into loss", () => {
     const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
-    for (const age of [100, 200, 1000, 1500]) {
+    for (const age of [0, 100, 200, 1000, 1500]) {
       const state = scalpStep(opened, now + age, () => 0.5).state;
       const p = state.positions[0];
       if (!p) throw new Error("Closed too soon");
       const profit = positionProfit(p, p.openPrice, state.display);
-      if (age < 150) expect(profit).toBeLessThan(0);
-      else expect(profit).toBeGreaterThan(0);
+      expect(profit).toBeGreaterThan(0);
     }
   });
   it("optional target is accumulated across the account, not assigned to each trade", () => {
