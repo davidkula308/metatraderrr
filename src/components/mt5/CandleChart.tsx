@@ -6,6 +6,7 @@ import type {
   IPriceLine,
   ISeriesApi,
   ISeriesMarkersPluginApi,
+  Time,
   UTCTimestamp,
 } from "lightweight-charts";
 import { getCandles } from "@/lib/market/market.functions";
@@ -29,6 +30,22 @@ function cssColor(name: string, alpha = 1): string {
 }
 
 const tzShift = () => -new Date().getTimezoneOffset() * 60;
+
+// Chart timestamps already contain the device offset; format in UTC to avoid applying it twice.
+function candleDate(time: Time): Date {
+  if (typeof time === "number") return new Date(time * 1000);
+  if (typeof time === "string") return new Date(`${time}T00:00:00Z`);
+  return new Date(Date.UTC(time.year, time.month - 1, time.day));
+}
+
+function candleDateLabel(time: Time, includeTime: boolean, full = false): string {
+  const date = candleDate(time);
+  const day = date.toLocaleDateString("en-GB", {
+    timeZone: "UTC", day: "2-digit", month: "short", ...(full ? { year: "numeric" } : {}),
+  });
+  if (!includeTime) return day;
+  return `${day} ${date.toLocaleTimeString("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hour12: false })}`;
+}
 
 export interface ChartHandle {
   crosshair: boolean;
@@ -79,7 +96,13 @@ export function CandleChart({
           horzLines: { color: grid, style: lc.LineStyle.Dashed },
         },
         rightPriceScale: { borderColor: cssColor("--border") },
-        timeScale: { borderColor: cssColor("--border"), timeVisible: true, secondsVisible: false, rightOffset: 8 },
+        localization: { locale: "en-GB", timeFormatter: (time: Time) => candleDateLabel(time, true, true) },
+        timeScale: {
+          borderColor: cssColor("--border"), visible: true, timeVisible: true,
+          secondsVisible: false, rightOffset: 8, minimumHeight: 32,
+          tickMarkMaxCharacterLength: 12,
+          tickMarkFormatter: (time: Time) => candleDateLabel(time, true),
+        },
         crosshair: { mode: lc.CrosshairMode.Hidden },
         handleScale: true,
         handleScroll: true,
@@ -148,6 +171,19 @@ export function CandleChart({
   useEffect(() => {
     maRef.current?.applyOptions({ visible: showMA });
   }, [showMA, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const intraday = TF_SECONDS[tf] < TF_SECONDS.D1;
+    chartRef.current?.applyOptions({
+      localization: { timeFormatter: (time: Time) => candleDateLabel(time, intraday, true) },
+      timeScale: {
+        timeVisible: intraday,
+        tickMarkMaxCharacterLength: intraday ? 12 : 6,
+        tickMarkFormatter: (time: Time) => candleDateLabel(time, intraday),
+      },
+    });
+  }, [tf, ready]);
 
   // load history
   useEffect(() => {
