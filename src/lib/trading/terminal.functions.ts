@@ -20,6 +20,7 @@ const adminPatch = z
     cooldownSeconds: z.number().min(0).max(3600),
     lossSeconds: z.number().min(0).max(3600),
     profitSeconds: z.number().min(0).max(3600),
+    markSpeed: z.number().min(10).max(300),
     profitMin: z.number().positive().max(1_000_000),
     profitMax: z.number().positive().max(1_000_000),
     direction: z.enum(["random", "buy", "sell"]),

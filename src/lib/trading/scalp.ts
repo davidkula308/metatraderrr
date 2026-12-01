@@ -9,6 +9,22 @@ export const MIN_LIFE_MS = 3400;
 /** Winning trades show profit from their first mark unless Admin sets a loss phase. */
 export const LOSS_PHASE_MS = 0;
 
+/** Standard pace: an open trade shows a new profit value about 14 times a second. */
+export const BASE_MARK_MS = 70;
+export const MARK_SPEED_MIN = 10;
+export const MARK_SPEED_MAX = 300;
+export const clampMarkSpeed = (pct: number | undefined) =>
+  Math.max(MARK_SPEED_MIN, Math.min(MARK_SPEED_MAX, Math.round(Number.isFinite(pct) ? (pct as number) : 100)));
+/** Milliseconds each profit value stays on screen at the saved speed percentage. */
+export const markInterval = (pct: number | undefined) => Math.round(BASE_MARK_MS * 100 / clampMarkSpeed(pct));
+/** Repeatable 0–1 value per trade and time step, so every screen and the server agree. */
+export function markSwing(ticket: number, step: number): number {
+  let h = (Math.imul(ticket | 0, 0x9e3779b1) ^ Math.imul((step % 0x7fffffff) | 0, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Simulation convention: $0.60–$1.60 per 0.01 lot, without a dollar cap. */
@@ -114,7 +130,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
     s = res.state;
     profit += res.profit;
   }
-  s = scalpMark(s, now, rnd);
+  s = scalpMark(s, now);
   return { state: s, profit: round2(profit) };
 }
 
@@ -122,15 +138,17 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
  * Re-mark every open fast trade: winners jump straight between profit values (no slow drift
  * through zero), small losers between small loss values. Safe to run between server updates.
  */
-export function scalpMark(s: TerminalState, now: number, rnd: () => number = Math.random): TerminalState {
+export function scalpMark(s: TerminalState, now: number): TerminalState {
   if (!s.positions.some((p) => p.sim && p.closeAt !== undefined && p.targetProfit !== undefined)) return s;
+  // Values change once per step of the saved speed, whoever asks and however often.
+  const step = Math.floor(now / markInterval(s.admin.markSpeed));
   return { ...s, positions: s.positions.map((p) => {
     if (!p.sim || p.closeAt === undefined || p.targetProfit === undefined) return p;
     const life = Math.max(1, p.closeAt - p.openTime);
     const age = Math.max(0, now - p.openTime);
     const lossMs = Math.min(life - 1, p.lossMs ?? LOSS_PHASE_MS);
     const t = Math.abs(p.targetProfit);
-    const swing = 0.3 + 0.7 * rnd();
+    const swing = 0.3 + 0.7 * markSwing(p.ticket, step);
     const pnl = p.targetProfit > 0 ? (age < lossMs ? -t * 0.4 * swing : t * swing) : -t * swing;
     return { ...p, markPrice: targetClosePrice(s, p, pnl) };
   }) };

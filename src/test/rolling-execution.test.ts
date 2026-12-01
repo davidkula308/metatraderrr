@@ -126,12 +126,36 @@ describe("fast profit movement", () => {
     const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
     const seen = new Set<number>();
     for (let i = 0; i < 20; i++) {
-      const p = scalpMark(opened, now + 10 + i * 70, () => (i % 10) / 10).positions[0];
+      const p = scalpMark(opened, now + 10 + i * 70).positions[0];
       if (!p) throw new Error("Missing position");
       const profit = positionProfit(p, p.markPrice ?? p.openPrice, opened.display);
       expect(profit).toBeGreaterThan(0);
       seen.add(Math.round(profit * 100));
     }
     expect(seen.size).toBeGreaterThan(5);
+  });
+  it("the saved speed percentage sets how often the profit value changes", async () => {
+    const { scalpMark, markInterval } = await import("@/lib/trading/scalp");
+    expect(markInterval(undefined)).toBe(70);
+    expect(markInterval(100)).toBe(70);
+    expect(markInterval(50)).toBe(140);
+    expect(markInterval(200)).toBe(35);
+    const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
+    const changes = (speed: number) => {
+      const s = { ...opened, admin: { ...opened.admin, markSpeed: speed } };
+      const start = Math.ceil(now / 1400) * 1400;
+      let last: number | undefined, n = 0;
+      for (let t = start; t < start + 1400; t += 5) {
+        const mark = scalpMark(s, t).positions[0]?.markPrice;
+        if (mark !== last) n++;
+        last = mark;
+      }
+      return n;
+    };
+    expect(changes(100)).toBeGreaterThan(changes(25) * 2);
+    expect(changes(25)).toBeLessThanOrEqual(5);
+    // Two readers at the same moment (phone and server) show the same value.
+    const s = { ...opened, admin: { ...opened.admin, markSpeed: 40 } };
+    expect(scalpMark(s, now + 500).positions[0]?.markPrice).toBe(scalpMark(s, now + 500).positions[0]?.markPrice);
   });
 });

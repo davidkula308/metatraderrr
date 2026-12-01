@@ -19,6 +19,7 @@ import { ClearBalanceSection, ClearHistorySection } from "./ClearHistory";
 import { DepositControl } from "./DepositControl";
 import { setInterface, useAppInterface } from "@/lib/interface";
 import { CurrentDeviceLicense } from '../CurrentDeviceLicense';
+import { SpeedControl } from './SpeedControl';
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -526,6 +527,7 @@ function AdminPanel() {
               <NumInput value={a.profitSeconds ?? 0} step={0.1} min={0} onChange={(v) => patchAdmin({ profitSeconds: Math.max(0, v), lossSeconds: a.lossSeconds ?? 0.5 })} />
             </Field>
           </div>
+          <SpeedControl admin={a} />
           <p className="text-[12px] text-muted-foreground">Applies to Automation runs here and to the High Frequency Bot.</p>
         </Section>
 

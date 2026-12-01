@@ -102,6 +102,8 @@ export interface AdminConfig {
   /** When set, each trade spends lossSeconds in loss then profitSeconds in profit before closing. */
   lossSeconds?: number;
   profitSeconds?: number;
+  /** How fast open trades jump between profit values, as a percentage of the standard pace. */
+  markSpeed?: number;
   closeOn: "profit" | "loss";
   targetType: "amount" | "percent";
   /** Optional account-wide accumulated profit/loss limit; never a per-trade target. */

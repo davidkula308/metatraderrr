@@ -4,7 +4,7 @@ import { sendCommand, syncTerminal } from "@/lib/trading/terminal.functions";
 import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
 import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snapshot } from "@/lib/trading/store";
-import { scalpMark } from "@/lib/trading/scalp";
+import { markInterval, scalpMark } from "@/lib/trading/scalp";
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
@@ -29,12 +29,14 @@ export function TerminalRunner() {
   }, [appName, appIcon]);
 
   // Between server updates, keep open trades flicking quickly between their profit values.
+  // The pace is the speed saved in Admin, whichever app sent the trades.
   const fast = positions.some((p) => p.sim);
+  const markMs = markInterval(admin.markSpeed);
   useEffect(() => {
     if (!fast) return;
-    const id = setInterval(() => { if (!document.hidden) setState((s) => scalpMark(s, nowMs())); }, 70);
+    const id = setInterval(() => { if (!document.hidden) setState((s) => scalpMark(s, nowMs())); }, Math.max(16, Math.min(markMs, 70)));
     return () => clearInterval(id);
-  }, [fast]);
+  }, [fast, markMs]);
 
   const syncFn = useServerFn(syncTerminal);
   const sendFn = useServerFn(sendCommand);
