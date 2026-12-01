@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { rememberCustomer, savedAccessCustomer } from '@/lib/app/saved-data';
 import { Link } from '@tanstack/react-router';
 import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,13 +9,19 @@ import { clearClientAccount } from '@/lib/trading/store';
 import { normalizeCustomerId, normalizeLicenseKey } from '@/lib/licensing/crypto';
 
 export function LicenseGate({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [allowed, setAllowedState] = useState(false);
-  const setAllowed = (v: boolean) => { if (!v) clearClientAccount(); setAllowedState(v); try { localStorage.setItem('mt5-license-ok', v && localStorage.getItem(LICENSE_STORAGE) ? '1' : '0'); } catch { /* ignore */ } };
+  const [waiting, setWaiting] = useState(false);
+  const setAllowed = (v: boolean) => { if (!v) clearClientAccount(); else rememberCustomer(queryClient); setAllowedState(v); try { localStorage.setItem('mt5-license-ok', v && localStorage.getItem(LICENSE_STORAGE) ? '1' : '0'); } catch { /* ignore */ } };
   const [checking, setChecking] = useState(true);
   const [key, setKey] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // A saved setup opens straight away for display; the check below still closes it if the server says so.
+  useLayoutEffect(() => {
+    if (savedAccessCustomer()) { setAllowedState(true); setChecking(false); } else setWaiting(true);
+  }, []);
   useEffect(() => {
     let live = true, running = false;
     // Verify at opening, not while the customer is using the app.
@@ -28,13 +36,13 @@ export function LicenseGate({ children }: { children: ReactNode }) {
     };
     void check();
     const reopened = (event: PageTransitionEvent) => {
-      if (event.persisted) { setChecking(true); setAllowedState(false); void check(); }
+      if (event.persisted) { if (!savedAccessCustomer()) { setChecking(true); setAllowedState(false); } void check(); }
     };
     window.addEventListener('pageshow', reopened);
     return () => { live = false; window.removeEventListener('pageshow', reopened); };
   }, []);
   if (allowed) return children;
-  if (checking) return <main className="flex min-h-dvh items-center justify-center bg-background"><p role="status" className="text-muted-foreground">Loading…</p></main>;
+  if (checking) return <main className="flex min-h-dvh items-center justify-center bg-background">{waiting && <p role="status" className="text-muted-foreground">Loading…</p>}</main>;
   return <main className="flex min-h-dvh items-center justify-center bg-background px-5 py-8">
     <div className="w-full max-w-sm">
       <img src="/app-icon.png" alt="MetaTrader 5" className="mb-6 h-16 w-16 rounded-lg" />

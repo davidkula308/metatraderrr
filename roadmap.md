@@ -12,7 +12,7 @@
 - [ ] Sync MT5 closed-trade history to Exness closed trades — prompt in Files; must be built in the Exness project.
 - [x] Admin Execution speed: rolling vs batch opening, batch size, cooldown after N trades, seconds in loss/profit; HFT settings mapped too. Unit tests pass; live HFT not exercised.
 - [x] Match Manage Accounts to the supplied Accounts screenshot; restore menu, account-details, plus and overflow icons with working account details/options, retaining live account data and dark-theme support.
-- [ ] Open straight into the connected account without flicker.
+- [x] Open straight into the connected account without flicker: last data saved on the device and shown at once, refreshed silently; new launches open on Home. Tests pass; needs publishing.
 - [x] Charts use real Yahoo/Binance candles (BTCUSD now from Binance first); thicker dashed entry lines with bold labels.
 - [ ] Faster withdrawals — MT5 already debits immediately; Exness/Binance polling/confirmation changes prompted in Files.
 - [x] Add a manager-only replacement for legacy hash-only keys, preserving customer accounts, registrations and app links. All 225 tests pass; live replacement, retry, fresh-login key retrieval, old-key rejection, explicit replacement activation and reload verified. Original Customer ID, devices, device allowance, expiry and broker connection/version retained. Temporary verification customer removed; publish to deliver the new option.

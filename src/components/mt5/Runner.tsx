@@ -4,6 +4,7 @@ import { sendCommand, syncTerminal } from "@/lib/trading/terminal.functions";
 import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
 import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snapshot } from "@/lib/trading/store";
+import { isFreshLaunch } from "@/lib/app/launch";
 import { markInterval, scalpMark } from "@/lib/trading/scalp";
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
@@ -15,6 +16,7 @@ export function TerminalRunner() {
   const appIcon = admin.appIcon ?? "";
   // Installed app (home screen or Android): always open on the home screen, so Back returns there.
   useEffect(() => {
+    if (isFreshLaunch()) return; // a new open already starts on Home
     const app = window.matchMedia("(display-mode: standalone)").matches || new URLSearchParams(location.search).get("app") === "android";
     if (app && location.pathname !== "/" && window.history.length <= 2) {
       const target = location.pathname + location.search;

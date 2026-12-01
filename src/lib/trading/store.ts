@@ -117,6 +117,39 @@ export function clearClientAccount() {
   setState(s => ({ ...neutralState(), chart: s.chart, settings: s.settings, quotesList: s.quotesList }));
 }
 
+const snapshotListeners = new Set<() => void>();
+
+/** Called after each server update has been applied. */
+export function onServerSnapshot(l: () => void) {
+  snapshotListeners.add(l);
+  return () => { snapshotListeners.delete(l); };
+}
+
+/** Customer-facing parts of the last server update, kept on the device for an instant reopen. */
+export type SavedView = Pick<
+  TerminalState,
+  "account" | "positions" | "real" | "display" | "offsets" | "lastTick" | "deals" | "orders" | "history" | "journal"
+>;
+
+/** Show what was saved last time until the server answers; never replaces a server update. */
+export function restoreSavedView(saved: SavedView) {
+  if (snapshotAccount !== undefined || state.hydrated) return false;
+  setState((s) => ({
+    ...s,
+    account: { ...s.account, ...saved.account },
+    positions: saved.positions ?? [],
+    real: saved.real ?? {},
+    display: saved.display ?? {},
+    offsets: saved.offsets ?? {},
+    lastTick: saved.lastTick ?? s.lastTick,
+    deals: saved.deals ?? [],
+    orders: saved.orders ?? [],
+    history: saved.history ?? [],
+    journal: saved.journal ?? [],
+  }));
+  return true;
+}
+
 export function applySnapshot(snap: Snapshot) {
   const switched = snap.accountId !== undefined && snap.accountId !== snapshotAccount;
   if (switched) cursor = 0;
@@ -128,6 +161,7 @@ export function applySnapshot(snap: Snapshot) {
   let max = snap.full ? 0 : cursor;
   for (const r of snap.logs) if (r.id > max) max = r.id;
   cursor = max;
+  snapshotListeners.forEach((l) => l());
 }
 
 /** Pull the latest shared account from the server (skipped while this phone is saving a change). */

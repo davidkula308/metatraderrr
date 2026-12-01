@@ -9,7 +9,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -18,6 +18,8 @@ import { TerminalRunner } from "@/components/mt5/Runner";
 import { PullToRefresh } from "@/components/mt5/PullToRefresh";
 import { Toaster } from "@/components/ui/sonner";
 import { LicenseGate } from "@/components/mt5/LicenseGate";
+import { startSavedData } from "@/lib/app/saved-data";
+import { isFreshLaunch, keepsLaunchPage } from "@/lib/app/launch";
 
 function NotFoundComponent() {
   return (
@@ -129,6 +131,13 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useLocation({ select: location => location.pathname });
   const managerPage = pathname === '/licenses';
+  const router = useRouter();
+  // Show what this device saved last time, then keep saving what loads.
+  useLayoutEffect(() => startSavedData(queryClient), [queryClient]);
+  // A new app open always starts on Home; a reload stays where it was.
+  useEffect(() => {
+    if (isFreshLaunch() && !keepsLaunchPage(window.location.pathname)) void router.navigate({ to: "/", replace: true });
+  }, [router]);
 
   return (
     <QueryClientProvider client={queryClient}>
