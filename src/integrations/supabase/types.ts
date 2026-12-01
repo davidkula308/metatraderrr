@@ -23,6 +23,7 @@ export type Database = {
           scope: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           created_at?: string
@@ -60,6 +61,7 @@ export type Database = {
           scope: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           created_at?: string
@@ -94,21 +96,22 @@ export type Database = {
         Row: {
           account_id: string
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           id: number
           kind: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           created_at?: string
-          data: Json
+          data: NonNullable<Json>
           id?: number
           kind: string
         }
         Update: {
           account_id?: string
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: number
           kind?: string
         }
@@ -133,6 +136,7 @@ export type Database = {
           scope: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           code_hash: string
@@ -182,6 +186,7 @@ export type Database = {
           target: string
           use_count: number
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           code_hash: string
@@ -231,6 +236,7 @@ export type Database = {
           last_seen_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           account_access_version?: number
           activated_at?: string | null
@@ -286,6 +292,7 @@ export type Database = {
           transfer_id: string
           wallet_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string
           asset?: string
@@ -334,21 +341,22 @@ export type Database = {
           activated_at: string
           app: string
           device_id: string
-          device_key: Json
+          device_key: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           activated_at?: string
           app: string
           device_id: string
-          device_key: Json
+          device_key: NonNullable<Json>
         }
         Update: {
           account_id?: string
           activated_at?: string
           app?: string
           device_id?: string
-          device_key?: Json
+          device_key?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -365,6 +373,7 @@ export type Database = {
           account_id: string
           customer_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           customer_id: string
@@ -381,6 +390,7 @@ export type Database = {
           device_limit: number
           encrypted_key: string | null
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           device_limit?: number
@@ -406,19 +416,20 @@ export type Database = {
           account_id: string
           created_at: string
           device_id: string
-          device_key: Json
+          device_key: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           created_at?: string
           device_id: string
-          device_key: Json
+          device_key: NonNullable<Json>
         }
         Update: {
           account_id?: string
           created_at?: string
           device_id?: string
-          device_key?: Json
+          device_key?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -435,6 +446,7 @@ export type Database = {
           credential_hash: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           credential_hash: string
           id?: number
@@ -450,6 +462,7 @@ export type Database = {
           expires_at: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           token_hash: string
@@ -465,6 +478,7 @@ export type Database = {
           expires_at: string
           nonce: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           nonce: string
@@ -481,6 +495,7 @@ export type Database = {
           bucket: string
           window_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           bucket: string
@@ -493,6 +508,33 @@ export type Database = {
         }
         Relationships: []
       }
+      license_removed_devices: {
+        Row: {
+          account_id: string
+          device_id: string
+          removed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          device_id: string
+          removed_at?: string
+        }
+        Update: {
+          account_id?: string
+          device_id?: string
+          removed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "license_removed_devices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "app_licenses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenant_bindings: {
         Row: {
           account_id: string
@@ -504,6 +546,7 @@ export type Database = {
           subject_id: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           central_license_id: string
@@ -529,19 +572,20 @@ export type Database = {
       terminal: {
         Row: {
           id: number
-          state: Json
+          state: NonNullable<Json>
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           id?: number
-          state: Json
+          state: NonNullable<Json>
           updated_at?: string
           version?: number
         }
         Update: {
           id?: number
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           version?: number
         }
@@ -550,19 +594,20 @@ export type Database = {
       terminal_log: {
         Row: {
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           id: number
           kind: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          data: Json
+          data: NonNullable<Json>
           id?: number
           kind: string
         }
         Update: {
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: number
           kind?: string
         }
@@ -572,21 +617,22 @@ export type Database = {
         Row: {
           id: string
           license_id: string | null
-          state: Json
+          state: NonNullable<Json>
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           id: string
           license_id?: string | null
-          state: Json
+          state: NonNullable<Json>
           updated_at?: string
           version?: number
         }
         Update: {
           id?: string
           license_id?: string | null
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           version?: number
         }
@@ -642,7 +688,10 @@ export type Database = {
         }
         Returns: number
       }
-      accounts_due_for_tick: { Args: never; Returns: string[] }
+      accounts_due_for_tick: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       add_license_device_slot: { Args: { p_account: string }; Returns: number }
       crypto_transfer_debit: {
         Args: {
@@ -699,7 +748,10 @@ export type Database = {
         }
         Returns: boolean
       }
-      terminal_clear_balance_records: { Args: never; Returns: number }
+      terminal_clear_balance_records: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       terminal_clear_history: { Args: { p_from: number }; Returns: number }
       terminal_commit: {
         Args: {

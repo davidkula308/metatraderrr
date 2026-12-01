@@ -134,6 +134,13 @@
       "when": 1796102985813,
       "tag": "0018_bounded_trade_history",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796142271157,
+      "tag": "0019_block_removed_device_keys",
+      "breakpoints": true
     }
   ]
 }

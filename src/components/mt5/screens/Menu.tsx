@@ -17,7 +17,8 @@ import { Switch } from "@/components/ui/switch";
 import { MAILS, markRead, useMailRead } from "../mail";
 import { Mt5Logo } from "../icons";
 import { BottomSheet, EmptyState, IconBtn, Page, PopupMenu, Scroll, TopBar } from "../Shell";
-import { useAppInterface } from "@/lib/interface";
+import { setDeviceTheme, useAppInterface, useDarkTheme } from "@/lib/interface";
+import { CurrentDeviceLicense } from "../CurrentDeviceLicense";
 import { IosSettings } from "./IosSettings";
 
 export function MessagesScreen() {
@@ -227,6 +228,8 @@ export function SettingsScreen() {
   };
   const toggle = (k: keyof UiSettings) => (v: boolean) => setState((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
   const sw = (k: keyof UiSettings) => <Switch checked={s.settings[k]} onCheckedChange={toggle(k)} />;
+  const dark = useDarkTheme();
+  const themeRow = <SettingRow title="Dark mode" sub={dark ? "On · tap to use light mode" : "Off · tap to use dark mode"} right={<Switch aria-label="Dark mode" checked={dark} onCheckedChange={(on) => setDeviceTheme(on ? "dark" : "light")} />} />;
   return (
     <Page nav={ios}>
       <TopBar back={!ios} title="Settings" />
@@ -236,6 +239,8 @@ export function SettingsScreen() {
         <SettingRow title="Order sounds" right={sw("orderSounds")} />
         <SettingRow title="Vibration" right={sw("vibration")} />
         <SettingRow title="Push notifications" right={sw("notifications")} />
+        {themeRow}
+        <CurrentDeviceLicense />
       </IosSettings></Scroll> : <Scroll>
         <SectionTitle>Account</SectionTitle>
         <SettingRow title={s.account.name} sub={`${s.account.login} - ${s.account.server}`} right={<ChevronRight className="h-5 w-5 text-muted-foreground" />} onClick={() => navigate({ to: "/accounts" })} />
@@ -248,8 +253,11 @@ export function SettingsScreen() {
         <SettingRow title="Vibration" right={sw("vibration")} />
         <SettingRow title="Push notifications" right={sw("notifications")} />
         <SectionTitle>Interface</SectionTitle>
+        {themeRow}
         <SettingRow title="Language" sub="English" />
         <SettingRow title="Chart" sub="Candles, grid, bid and ask lines" />
+        <SectionTitle>License</SectionTitle>
+        <CurrentDeviceLicense />
         <SectionTitle>Service</SectionTitle>
         <SettingRow
           title="Admin"

@@ -22,6 +22,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('connect'), proof: proofSchema }),
   z.object({ action: z.literal('check'), proof: proofSchema.optional() }),
   z.object({ action: z.literal('current-device'), proof: proofSchema }),
+  z.object({ action: z.literal('device-key'), proof: proofSchema }),
   z.object({ action: z.literal('remove-current-device'), proof: proofSchema }),
   z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4) }),
   z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
@@ -146,9 +147,18 @@ export async function handleLicensing(request: Request): Promise<Response> {
     }
     if (data.action === 'current-device') {
       const access = await verifyLicense(data.proof, 'simulator');
-      const license = await db.from('app_licenses').select('key_label,customer').eq('id', access.accountId).single();
+      const license = await db.from('app_licenses').select('key_label,customer,created_at').eq('id', access.accountId).single();
       if (license.error || !license.data) throw new Error('License service unavailable');
-      return respond({ keyLabel: license.data.key_label, customer: license.data.customer, customerId: access.customerId, expiresAt: access.expiresAt });
+      return respond({ keyLabel: license.data.key_label, customer: license.data.customer, customerId: access.customerId, expiresAt: access.expiresAt, createdAt: license.data.created_at });
+    }
+    if (data.action === 'device-key') {
+      // Only the registered, currently licensed installation may read back its own key.
+      await throttle(request, 'license-device-key', 30);
+      const access = await verifyLicense(data.proof, 'simulator');
+      const stored = await db.from('license_device_options').select('encrypted_key').eq('account_id', access.accountId).maybeSingle();
+      if (stored.error) throw new Error('Private key storage unavailable');
+      if (!stored.data?.encrypted_key) return respond({ error: 'This older key cannot be shown in full. Ask the License Manager for a replacement key.' }, 409);
+      return respond({ key: await decryptLicenseKey(stored.data.encrypted_key, access.accountId) });
     }
     if (data.action === 'remove-current-device') {
       const proof = await validProof(data.proof);

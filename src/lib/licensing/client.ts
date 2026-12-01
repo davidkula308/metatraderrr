@@ -159,11 +159,18 @@ export async function checkOpeningAccess(): Promise<{ allowed: boolean; error?: 
   return { allowed: false, error: access.error || 'Enter your Customer ID and license key to unlock' };
 }
 
-export interface CurrentDeviceLicense { keyLabel: string; customer: string; customerId: string; expiresAt: string | null }
+export interface CurrentDeviceLicense { keyLabel: string; customer: string; customerId: string; expiresAt: string | null; createdAt?: string }
 export async function currentDeviceLicense(): Promise<CurrentDeviceLicense | null> {
   const id = await savedLicenseId();
   if (!id || localStorage.getItem(LICENSE_REMOVED) === '1') return null;
   return licensingRequest<CurrentDeviceLicense>({ action: 'current-device', proof: await deviceProof(id) });
+}
+/** The full key is read back only for this registered installation, with a fresh device proof. */
+export async function deviceLicenseKey(): Promise<string> {
+  const id = await savedLicenseId();
+  if (!id || localStorage.getItem(LICENSE_REMOVED) === '1') throw new Error('No active key saved on this device.');
+  const result = await licensingRequest<{ key: string }>({ action: 'device-key', proof: await deviceProof(id) });
+  return result.key;
 }
 /** Forget only this installation's saved authority; do not revoke or reset customer records. */
 export async function removeDeviceLicense() {

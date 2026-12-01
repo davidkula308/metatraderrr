@@ -115,8 +115,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("mt5sim:theme:v1")==="light")document.documentElement.classList.remove("dark")}catch(e){}` }} />
         <HeadContent />
       </head>
       <body>

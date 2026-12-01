@@ -20,7 +20,7 @@ import { useTerminal } from "@/lib/trading/store";
 import { summarize } from "@/lib/trading/calc";
 import { cn } from "@/lib/utils";
 import { useMailUnread } from "./mail";
-import { hydrateInterface, isDarkTheme, useAppInterface } from "@/lib/interface";
+import { hydrateInterface, readTheme, reportDark, resolveDark, useAppInterface, useDeviceTheme } from "@/lib/interface";
 import { Button } from "@/components/ui/button";
 
 const DrawerCtx = createContext<{ open: boolean; setOpen: (v: boolean) => void }>({
@@ -38,12 +38,14 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   useEffect(() => { hydrateInterface(); }, []);
   const s = useTerminal();
   const config = s.remote?.config;
+  const deviceTheme = useDeviceTheme();
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const root = document.documentElement;
     const update = () => {
-      const dark = isDarkTheme(config?.simTheme, media.matches);
+      const dark = resolveDark(deviceTheme ?? readTheme(window.localStorage), config?.simTheme, media.matches);
       root.classList.toggle('dark', dark);
+      reportDark(dark);
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#ffffff');
       const android = (window as Window & { AndroidApp?: { setDarkTheme?: (dark: boolean) => void } }).AndroidApp;
       android?.setDarkTheme?.(dark);
@@ -55,7 +57,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
     if (config?.logoFg) root.style.setProperty("--remote-logo-fg", config.logoFg);
     else root.style.removeProperty("--remote-logo-fg");
     return () => media.removeEventListener("change", update);
-  }, [config?.simTheme, config?.logoBg, config?.logoFg]);
+  }, [deviceTheme, config?.simTheme, config?.logoBg, config?.logoFg]);
   return (
     <DrawerCtx.Provider value={{ open, setOpen }}>
       <div data-interface={interfaceMode} className={cn("phone-frame relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-background shadow-xl", interfaceMode === "ios" && "ios-interface")}>
