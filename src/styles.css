@@ -167,6 +167,9 @@
   --font-condensed: var(--font-sans);
   --ios-surface: oklch(0.967 0.006 285);
   --ios-selected: oklch(0.935 0 0);
+  --ios-nav-surface: var(--background);
+  --ios-nav-selected: oklch(0.935 0 0);
+  --ios-nav-active: oklch(0.62 0.18 255);
   --ios-nav-shadow: 0 3px 18px oklch(0.2 0 0 / 5%);
   --ios-control-surface: oklch(0.995 0 0);
   --ios-control-border: oklch(0.92 0 0);
@@ -184,6 +187,8 @@
 .dark .ios-interface {
   --ios-surface: var(--section);
   --ios-selected: var(--accent);
+  --ios-nav-surface: oklch(0.235 0 0);
+  --ios-nav-selected: oklch(0.12 0 0);
   --ios-control-surface: oklch(0.17 0 0);
   --ios-control-border: oklch(0.21 0 0);
   --ios-control-muted: oklch(0.47 0 0);
@@ -195,16 +200,17 @@
 .ios-interface .app-topbar > div:nth-child(2) > div:first-child { font-weight: var(--font-weight-bold); }
 .ios-interface .app-bottom-nav {
   height: 64px;
-  margin: 8px 16px max(16px, env(safe-area-inset-bottom));
+  margin: 8px 12px max(16px, env(safe-area-inset-bottom));
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--background);
+  background: var(--ios-nav-surface);
   box-shadow: var(--ios-nav-shadow);
 }
-.ios-interface .app-bottom-nav a { border-radius: 999px; font-size: 12px; letter-spacing: 0; font-weight: var(--font-weight-semibold); }
-.ios-interface .app-bottom-nav a.text-primary { background: var(--ios-selected); }
-.ios-interface .app-bottom-nav a.text-primary svg { color: var(--primary); }
+.ios-interface .app-bottom-nav a { min-width: 0; gap: 3px; padding: 2px; border-radius: 999px; font-size: 12px; line-height: 16px; letter-spacing: 0; font-weight: var(--font-weight-semibold); }
+.ios-interface .app-bottom-nav a svg { width: 24px; height: 24px; flex-shrink: 0; color: inherit; }
+.ios-interface .app-bottom-nav a span { white-space: nowrap; }
+.ios-interface .app-bottom-nav a.text-primary { background: var(--ios-nav-selected); color: var(--ios-nav-active); }
 .ios-interface .dotted-leader { background: none; }
 .ios-interface .dotted-leader + span, .ios-interface .dotted-leader ~ span:first-child { font-family: var(--font-sans); }
 .ios-interface .ios-trade-scroll > div:first-child > div,
