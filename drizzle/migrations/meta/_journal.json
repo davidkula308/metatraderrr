@@ -127,6 +127,13 @@
       "when": 1796102714555,
       "tag": "0017_accounts_due_for_tick",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796102985813,
+      "tag": "0018_bounded_trade_history",
+      "breakpoints": true
     }
   ]
 }

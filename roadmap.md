@@ -1,9 +1,10 @@
 # Roadmap
-- [ ] Fix MT5 stuck at "Connecting to live prices" / dropped connections; keep saved activation and app links through temporary failures.
-- [ ] Bound stored trade history so storage stops growing without limit (11.5M rows found) — purge of old hidden rows waits on the user's answer.
-- [ ] History: remove "Account totals" label; show running trades P/L at the top while trades are open.
-- [ ] Admin: clear deposit and withdrawal history.
-- [ ] Hand-off instructions for HFT/Exness/Binance so saved links survive temporary failures (their projects are edited separately).
+- [x] Fix MT5 stuck at "Connecting to live prices": the per-minute background refresh never finished (63 accounts in sequence), freezing running accounts and delaying withdrawal receipts. It now refreshes only accounts with trades/bots, in parallel (0.5 s locally, 4 accounts), with bounded catch-up; saved devices open through temporary failures and wrong phone clocks. 258 tests pass. Needs publishing; not yet observed on the published site.
+- [x] Old hidden trade records removed with the user's approval (11.5M rows → 89k, 4.3 GB → 53 MB); each account keeps its latest 6,000 records plus all deposits/withdrawals automatically.
+- [x] History: "Account totals" label removed; Android Trade top bar shows running P/L while trades are open (browser-checked with a temporary funded customer).
+- [x] Admin: "Deposit and withdrawal history" clear section (renamed; lookup now indexed).
+- [x] New uploaded icon is the default install/browser icon (an icon uploaded in Admin still overrides it). APK not rebuilt.
+- [ ] HFT/Exness/Binance: keep saved links through temporary MT5 errors — prompt in Files; must be applied in those projects.
 - [x] Separate Exness withdrawal connection: signed debit address using the customer account token, one debit per transfer ID, immediate history entry, older Binance retry skips these. 249 tests pass; live signed checks with two temporary customers (wrong key/tampered/stale 401, no token 401, debit once, repeat duplicate, changed details 409, other customer 409, insufficient 400) verified and cleaned up. Exness and Binance sides are built in their own projects; full three-app withdrawal not run.
 - [x] Strengthen one-time device setup: backup verified customer labels with the signing identity, retry transient storage failures, and use stable per-installation app credentials without rotating legacy links. All 241 tests pass; live temporary-customer activation, lost-label recovery/reload, direct app reconnect and broker readback verified. Expiry/removal/revocation remain enforced; temporary licenses revoked. Physical APK and other apps' own saved-link screens not tested; publish to deliver.
 - [x] Repair new-device activation input validation: manager paired clipboard text and mobile formatting accepted; two fresh browser devices activate and reopen saved, excess device rejected; 233 tests pass. Physical APK not tested and user's original rejected payload was unavailable.
