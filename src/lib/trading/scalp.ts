@@ -134,9 +134,15 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
   return { state: s, profit: round2(profit) };
 }
 
+/** A winning trade shows a loss for one burst in every DIP_CYCLE, each burst DIP_STEPS marks long, never in its final stretch. */
+export const DIP_CYCLE = 3;
+export const DIP_STEPS = 4;
+export const DIP_FREE_TAIL = 0.15;
+
 /**
- * Re-mark every open fast trade: winners jump straight between profit values (no slow drift
- * through zero), small losers between small loss values. Safe to run between server updates.
+ * Re-mark every open fast trade: winners jump between profit values with short dips into
+ * loss (no slow drift through zero), small losers between small loss values. Display only:
+ * closes still settle at the assigned result. Safe to run between server updates.
  */
 export function scalpMark(s: TerminalState, now: number): TerminalState {
   if (!s.positions.some((p) => p.sim && p.closeAt !== undefined && p.targetProfit !== undefined)) return s;
@@ -149,7 +155,9 @@ export function scalpMark(s: TerminalState, now: number): TerminalState {
     const lossMs = Math.min(life - 1, p.lossMs ?? LOSS_PHASE_MS);
     const t = Math.abs(p.targetProfit);
     const swing = 0.3 + 0.7 * markSwing(p.ticket, step);
-    const pnl = p.targetProfit > 0 ? (age < lossMs ? -t * 0.4 * swing : t * swing) : -t * swing;
+    // Winners dip into the red in short bursts and come back; the last stretch stays in profit.
+    const dip = age < life * (1 - DIP_FREE_TAIL) && (Math.floor(step / DIP_STEPS) + Math.floor(markSwing(p.ticket, 0) * DIP_CYCLE)) % DIP_CYCLE === DIP_CYCLE - 1;
+    const pnl = p.targetProfit > 0 ? (age < lossMs ? -t * 0.4 * swing : dip ? -t * 0.45 * swing : t * swing) : -t * swing;
     return { ...p, markPrice: targetClosePrice(s, p, pnl) };
   }) };
 }

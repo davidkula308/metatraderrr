@@ -10,7 +10,7 @@ import type {
   UTCTimestamp,
 } from "lightweight-charts";
 import { getCandles } from "@/lib/market/market.functions";
-import { getSpec, TF_SECONDS, type Timeframe } from "@/lib/market/symbols";
+import { getSpec, shownAsk, TF_SECONDS, type Timeframe } from "@/lib/market/symbols";
 import { getState, subscribe } from "@/lib/trading/store";
 import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import type { TerminalState } from "@/lib/trading/types";
@@ -279,7 +279,7 @@ export function CandleChart({
 
     // price lines: ask + open positions
     const wanted = new Map<number | string, { price: number; color: string; title: string; dashed: boolean }>();
-    if (q) wanted.set("ask", { price: q.ask, color: cssColor("--candle-down"), title: "", dashed: false });
+    if (q) wanted.set("ask", { price: shownAsk(q), color: cssColor("--candle-down"), title: "", dashed: false });
     const mine = s.positions.filter((p) => p.symbol === symbol);
     for (const p of mine) {
       wanted.set(p.ticket, {

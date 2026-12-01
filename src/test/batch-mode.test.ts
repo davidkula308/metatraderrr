@@ -28,7 +28,7 @@ describe("batch opening mode and cooldown", () => {
     const p = s.positions[0];
     expect(p && p.closeAt! - p.openTime).toBe(3000);
     expect((p?.markPrice ?? 0) < (p?.openPrice ?? 0)).toBe(true);
-    s = advanceTo(s, now + 2000, () => 0.5);
+    s = advanceTo(s, now + 2700, () => 0.5);
     expect((s.positions[0]?.markPrice ?? 0) > (s.positions[0]?.openPrice ?? 0)).toBe(true);
   });
   it("adds the cooldown after every N trades", () => {

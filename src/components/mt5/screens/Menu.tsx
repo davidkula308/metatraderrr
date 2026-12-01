@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, ChevronRight, ContactRound, EllipsisVertical, QrCode, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, CircleAlert, ContactRound, EllipsisVertical, QrCode, Download, ExternalLink, Loader2, MessageCircle, Plus, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { getCalendar, getNews } from "@/lib/market/market.functions";
 import { fmtMoney } from "@/lib/trading/calc";
@@ -435,6 +435,13 @@ export function AboutScreen() {
   );
 }
 
+/** Stable 8-digit reference shown under the login, derived from it so it never changes by itself. */
+export function accountRef(login: string | number): string {
+  let h = 2166136261;
+  for (const c of String(login)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return String(10000000 + (h % 90000000));
+}
+
 export function AccountsScreen() {
   const s = useTerminal();
   const navigate = useNavigate();
@@ -470,8 +477,11 @@ export function AccountsScreen() {
           </div>
           <div className="mt-5 break-words font-condensed text-[28px] font-bold">{s.account.name}</div>
           {s.account.company && <div className="mt-2 break-words font-condensed text-[22px] font-semibold text-primary">{s.account.company}</div>}
-          <div className="mt-5 break-words font-condensed text-[18px] font-semibold text-muted-foreground">{s.account.login} — {s.account.server}</div>
-          <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">Hedge · 1:{s.account.leverage}</div>
+          <div className="mt-5 flex items-center justify-center gap-1.5 font-condensed text-[18px] font-semibold text-muted-foreground">
+            <span className="min-w-0 break-words">{s.account.login} — {s.account.server}</span>
+            <CircleAlert className="size-4 shrink-0" strokeWidth={1.6} aria-hidden />
+          </div>
+          <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">{accountRef(s.account.login)}, Hedge</div>
           <div className="mt-8 flex items-center justify-between gap-1">
             <Button variant="ghost" size="icon" aria-label="Account QR code" title="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="shrink-0 text-muted-foreground">
               <QrCode className="size-5" strokeWidth={1.5} />

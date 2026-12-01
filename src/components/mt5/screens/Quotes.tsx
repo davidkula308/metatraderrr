@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { getSpec, point } from "@/lib/market/symbols";
+import { getSpec, point, shownAsk } from "@/lib/market/symbols";
 import { setState, useTerminal } from "@/lib/trading/store";
 import type { Quote } from "@/lib/trading/types";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
   const pct = q.prevClose ? ((q.bid - q.prevClose) / q.prevClose) * 100 : 0;
   const changeCls = pct >= 0 ? "text-up" : "text-down";
   const priceCls = q.dir < 0 ? "text-down" : "text-up";
-  const spread = Math.round((q.ask - q.bid) / pt);
+  const spread = Math.round((shownAsk(q) - q.bid) / pt);
   return (
     <div className="flex items-center gap-3 px-3 py-2.5 press" onClick={edit ? undefined : onTap}>
       {edit && (
@@ -47,7 +47,7 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
       </div>
       <div className="grid shrink-0 grid-cols-2 gap-x-3 text-right">
         <BigPrice price={q.bid} digits={spec.digits} className={cn("justify-end text-[24px] font-semibold", priceCls)} />
-        <BigPrice price={q.ask} digits={spec.digits} className={cn("justify-end text-[24px] font-semibold", priceCls)} />
+        <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("justify-end text-[24px] font-semibold", priceCls)} />
         <span className="font-num mt-1 text-[12px] text-muted-foreground">L: {q.low.toFixed(spec.digits)}</span>
         <span className="font-num mt-1 text-[12px] text-muted-foreground">H: {q.high.toFixed(spec.digits)}</span>
       </div>
@@ -142,7 +142,7 @@ function StatsSheet({ symbol, onClose }: { symbol: string; onClose: () => void }
     <BottomSheet title={`${symbol} statistics`} onClose={onClose}>
       <div className="px-5">
         <Row label="Bid" value={q.bid.toFixed(spec.digits)} />
-        <Row label="Ask" value={q.ask.toFixed(spec.digits)} />
+        <Row label="Ask" value={shownAsk(q).toFixed(spec.digits)} />
         <Row label="Previous close" value={q.prevClose.toFixed(spec.digits)} />
         <Row label="Day low" value={q.low.toFixed(spec.digits)} />
         <Row label="Day high" value={q.high.toFixed(spec.digits)} />

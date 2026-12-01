@@ -7,3 +7,5 @@
 - The client polls fast only while positions or the engine are live. Why: idle phones must not flood the server.
 - Remote readings report execution settings from the saved Admin record, and Admin edits to them advance the remote version/updatedAt. Why: both controllers must show the settings in force, and stale controller requests must not undo Admin.
 - Open-trade marks are a pure function of ticket and time step, the step length coming from the Admin speed percentage in account state; no caller passes randomness. Why: phone and server must show the same value at the saved pace, whichever app sent the trades.
+- Screens draw the ask through `shownAsk` (a widened, display-only spread); fills, marks and settlement read the real quote. Why: the visible gap is cosmetic and must not move execution.
+- Winner dips into loss are part of the same pure ticket/time-step mark and stop before the final stretch; closes settle at the assigned result. Why: the red flashes are display-only and identical on every screen.

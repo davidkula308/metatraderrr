@@ -53,15 +53,26 @@ describe("continuous overlapping simulations", () => {
     expect(rollingGroupSize(() => 1)).toBe(3);
     expect(rollingLife(() => 0)).toBeGreaterThan(rollingGap(() => 1) + 200);
   });
-  it("winning trades move between different profit values, never through loss", () => {
+  it("winning trades dip into loss and come back, yet still close at their profit", () => {
     const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => 0.5).state;
-    for (const age of [100, 500]) {
+    const first = opened.positions[0];
+    if (!first) throw new Error("Missing position");
+    const life = (first.closeAt ?? now) - first.openTime;
+    let red = 0, green = 0, back = 0, last = 1;
+    for (let age = 0; age < life; age += 70) {
       const marked = scalpStep(opened, now + age, () => 0.5).state;
       const p = marked.positions[0];
       if (!p) throw new Error("Closed too early");
       const profit = positionProfit(p, p.markPrice ?? p.openPrice, marked.display);
-      expect(profit).toBeGreaterThan(0);
+      if (profit < 0) { red++; expect(Math.abs(profit)).toBeLessThan(first.targetProfit ?? 0); } else green++;
+      if (last < 0 && profit > 0) back++;
+      last = profit;
     }
+    expect(red).toBeGreaterThan(0);
+    expect(green).toBeGreaterThan(red);
+    expect(back).toBeGreaterThan(0);
+    const closed = scalpStep(opened, now + life + 1, () => 0.5).state;
+    expect(closed.history[0]?.profit).toBeGreaterThan(0);
   });
   it.each(["admin", "remote"])("%s settles three wins then one small loss per four entries", source => {
     const base = gold();
@@ -129,7 +140,6 @@ describe("fast profit movement", () => {
       const p = scalpMark(opened, now + 10 + i * 70).positions[0];
       if (!p) throw new Error("Missing position");
       const profit = positionProfit(p, p.markPrice ?? p.openPrice, opened.display);
-      expect(profit).toBeGreaterThan(0);
       seen.add(Math.round(profit * 100));
     }
     expect(seen.size).toBeGreaterThan(5);

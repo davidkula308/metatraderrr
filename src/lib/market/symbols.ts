@@ -121,3 +121,10 @@ export function flagUrl(ccy: string): string | null {
   const c = COUNTRY[ccy];
   return c ? `https://flagcdn.com/w80/${c}.png` : null;
 }
+
+/** Display-only widening of the bid/ask gap; execution always uses the real quote. */
+export const SHOWN_SPREAD_FACTOR = 2.5;
+/** Ask price as shown on screen, a little further from the bid than the traded ask. */
+export function shownAsk(q: { symbol: string; bid: number; ask: number }): number {
+  return Number((q.bid + (q.ask - q.bid) * SHOWN_SPREAD_FACTOR).toFixed(getSpec(q.symbol).digits));
+}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Crosshair } from "lucide-react";
 import { toast } from "sonner";
-import { getSpec, TIMEFRAMES, SYMBOLS } from "@/lib/market/symbols";
+import { getSpec, shownAsk, TIMEFRAMES, SYMBOLS } from "@/lib/market/symbols";
 import { dispatch, getState, setState, useTerminal } from "@/lib/trading/store";
 import { cn } from "@/lib/utils";
 import { CandleChart } from "../CandleChart";
@@ -84,7 +84,7 @@ export function ChartsScreen() {
           </div>
           <Button onClick={() => trade("buy")} className="h-full min-h-0 min-w-0 flex-col items-start justify-between gap-0 overflow-hidden rounded-none bg-primary px-2 py-1 text-primary-foreground active:opacity-80">
             <span className="text-[13px] font-medium leading-none">BUY</span>
-            {q && <BigPrice price={q.ask} digits={spec.digits} className={cn("ml-auto font-medium", android ? "text-[18px]" : "text-[22px]")} />}
+            {q && <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("ml-auto font-medium", android ? "text-[18px]" : "text-[22px]")} />}
           </Button>
         </div>
       )}

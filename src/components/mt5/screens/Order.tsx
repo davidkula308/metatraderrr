@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts";
-import { getSpec, SYMBOLS } from "@/lib/market/symbols";
+import { getSpec, shownAsk, SYMBOLS } from "@/lib/market/symbols";
 import { dispatch, getState, useTerminal } from "@/lib/trading/store";
 import { BigPrice } from "../PriceText";
 import { Page, Scroll, TopBar } from "../Shell";
@@ -74,7 +74,7 @@ export function OrderScreen({ symbol: initial }: { symbol: string }) {
         {q && (
           <div className="grid grid-cols-2 py-2 text-center">
             <BigPrice price={q.bid} digits={spec.digits} className="justify-center text-[32px] text-down" />
-            <BigPrice price={q.ask} digits={spec.digits} className="justify-center text-[32px] text-up" />
+            <BigPrice price={shownAsk(q)} digits={spec.digits} className="justify-center text-[32px] text-up" />
           </div>
         )}
         <div className="grid grid-cols-2 gap-4 border-y border-border py-3 text-[15px] text-muted-foreground">
