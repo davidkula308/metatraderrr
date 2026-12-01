@@ -41,7 +41,7 @@ function candleDate(time: Time): Date {
 function candleDateLabel(time: Time, includeTime: boolean, full = false): string {
   const date = candleDate(time);
   const day = date.toLocaleDateString("en-GB", {
-    timeZone: "UTC", day: "2-digit", month: "short", ...(full ? { year: "numeric" } : {}),
+    timeZone: "UTC", day: "numeric", month: "short", ...(full ? { year: "numeric" } : {}),
   });
   if (!includeTime) return day;
   return `${day} ${date.toLocaleTimeString("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", hour12: false })}`;
@@ -100,7 +100,7 @@ export function CandleChart({
         timeScale: {
           borderColor: cssColor("--border"), visible: true, timeVisible: true,
           secondsVisible: false, rightOffset: 8, minimumHeight: 32,
-          tickMarkMaxCharacterLength: 12,
+          tickMarkMaxCharacterLength: 12, uniformDistribution: true,
           tickMarkFormatter: (time: Time) => candleDateLabel(time, true),
         },
         crosshair: { mode: lc.CrosshairMode.Hidden },
@@ -178,7 +178,10 @@ export function CandleChart({
     chartRef.current?.applyOptions({
       localization: { timeFormatter: (time: Time) => candleDateLabel(time, intraday, true) },
       timeScale: {
+        visible: true,
+        minimumHeight: 32,
         timeVisible: intraday,
+        uniformDistribution: true,
         tickMarkMaxCharacterLength: intraday ? 12 : 6,
         tickMarkFormatter: (time: Time) => candleDateLabel(time, intraday),
       },
