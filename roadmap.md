@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Prevent remote Start/Stop/Close All/account-edit commands from losing save collisions; reduce competing read/tick writes, preserve replay safety, and add parallel contention tests.
+- [ ] Verify concurrent commands against the published receiver using a temporary customer and remove it afterward; blocked until the hosted database is reachable and the fix is published.
+- [ ] Restore License Manager sign-in service availability; timeout/retry recovery tested and saved, hosted database currently unreachable and restart not yet approved.
 - [x] Fix MT5 stuck at "Connecting to live prices": the per-minute background refresh never finished (63 accounts in sequence), freezing running accounts and delaying withdrawal receipts. It now refreshes only accounts with trades/bots, in parallel (0.5 s locally, 4 accounts), with bounded catch-up; saved devices open through temporary failures and wrong phone clocks. 258 tests pass. Needs publishing; not yet observed on the published site.
 - [x] Old hidden trade records removed with the user's approval (11.5M rows → 89k, 4.3 GB → 53 MB); each account keeps its latest 6,000 records plus all deposits/withdrawals automatically.
 - [x] History: "Account totals" label removed; Android Trade top bar shows running P/L while trades are open (browser-checked with a temporary funded customer).
