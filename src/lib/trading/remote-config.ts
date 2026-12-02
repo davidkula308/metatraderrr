@@ -46,6 +46,8 @@ export const remoteConfigSchema = z.object({
 }).partial();
 
 export type RemoteConfig = z.infer<typeof remoteConfigSchema>;
+/** Settings the controller sent that cannot be saved as submitted; not a retryable failure. */
+export class RemoteConfigError extends Error {}
 export interface RemoteState {
   config: RemoteConfig;
   active: boolean;

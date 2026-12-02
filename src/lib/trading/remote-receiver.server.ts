@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { remoteConfigSchema, type RemoteConfig } from "./remote-config";
+import { remoteConfigSchema, RemoteConfigError, type RemoteConfig } from "./remote-config";
 import { AccountAccessError } from '@/lib/licensing/accounts';
 
 export const remoteCors = {
@@ -8,6 +8,24 @@ export const remoteCors = {
   "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Account-Token",
   "Cache-Control": "no-store",
 };
+
+/** 503 means the database could not be reached; the controller may repeat the same request. */
+function failure(error: unknown, unavailable: string): Response {
+  if (error instanceof AccountAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: remoteCors });
+  if (error instanceof RemoteConfigError) return Response.json({ ok: false, error: error.message }, { status: 400, headers: remoteCors });
+  return Response.json({ ok: false, error: unavailable }, { status: 503, headers: { ...remoteCors, "Retry-After": "1", "Access-Control-Expose-Headers": "Retry-After" } });
+}
+
+/** The controller's address: readings never write an idle account; settings and commands are saved in turn. */
+export async function handleRemoteAccount(request: Request, key: string | undefined, account: () => Promise<string>): Promise<Response> {
+  const view = async (remoteConfig?: RemoteConfig) => {
+    const accountId = await account();
+    const { runCycle } = await import("./terminal.server");
+    const { remoteAccountView } = await import("./broker-feed.server");
+    return remoteAccountView(await runCycle({ accountId, noLogs: true, ...(remoteConfig ? { remoteConfig } : { idleRead: true }) }));
+  };
+  return handleRemoteRequest(request, key, view, () => view());
+}
 
 /** Hash before comparison so even malformed header lengths take the same comparison path. */
 export async function handleRemoteRequest(request: Request, key: string | undefined, save: (config: RemoteConfig) => Promise<unknown>, read?: () => Promise<Record<string, unknown>>): Promise<Response> {
@@ -22,7 +40,7 @@ export async function handleRemoteRequest(request: Request, key: string | undefi
   if (request.method === "GET") {
     if (!read) return Response.json({ ok: false }, { status: 405, headers: remoteCors });
     try { return Response.json({ ok: true, ...await read() }, { headers: remoteCors }); }
-    catch (error) { return Response.json({ ok: false, error: error instanceof AccountAccessError ? error.message : "Could not load account; retry" }, { status: error instanceof AccountAccessError ? error.status : 503, headers: remoteCors }); }
+    catch (error) { return failure(error, "Could not load account; retry"); }
   }
   // Bound data URLs and all payloads before parsing or touching saved state.
   if (Number(request.headers.get("Content-Length")) > 350_000) return Response.json({ ok: false }, { status: 413, headers: remoteCors });
@@ -36,6 +54,6 @@ export async function handleRemoteRequest(request: Request, key: string | undefi
     const saved = Object.keys(parsed.data).length ? await save(parsed.data) : undefined;
     return Response.json({ ok: true, ...(saved && typeof saved === "object" ? saved : read ? await read() : {}) }, { headers: remoteCors });
   } catch (error) {
-    return Response.json({ ok: false, error: error instanceof AccountAccessError ? error.message : "Could not save settings; retry" }, { status: error instanceof AccountAccessError ? error.status : 503, headers: remoteCors });
+    return failure(error, "Could not save settings; retry");
   }
 }

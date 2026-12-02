@@ -14,6 +14,22 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_command_leases: {
+        Row: {
+          account_id: string
+          held_until: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          held_until: string
+        }
+        Update: {
+          account_id?: string
+          held_until?: string
+        }
+        Relationships: []
+      }
       account_connections: {
         Row: {
           account_id: string
@@ -655,6 +671,14 @@ export type Database = {
         Args: { p_account: string; p_balance?: boolean; p_from: number }
         Returns: number
       }
+      account_command_begin: {
+        Args: { p_account: string; p_hold_ms: number }
+        Returns: Json
+      }
+      account_command_release: {
+        Args: { p_account: string }
+        Returns: undefined
+      }
       account_crypto_debit: {
         Args: {
           p_account: string
@@ -681,6 +705,17 @@ export type Database = {
       account_terminal_commit: {
         Args: {
           p_account: string
+          p_expected: number
+          p_logs: Json
+          p_reset: boolean
+          p_state: Json
+        }
+        Returns: number
+      }
+      account_terminal_save: {
+        Args: {
+          p_account: string
+          p_command: boolean
           p_expected: number
           p_logs: Json
           p_reset: boolean

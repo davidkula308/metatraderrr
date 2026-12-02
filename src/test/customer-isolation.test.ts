@@ -21,7 +21,9 @@ vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
     return query;
   },
   async rpc(name: string, args: { p_account: string; p_expected: number; p_state: SharedState; p_logs: LogRow[]; p_reset: boolean }) {
-    if (name !== 'account_terminal_commit') throw new Error('Unscoped commit');
+    if (name === 'account_command_release') return { data: null, error: null };
+    if (name === 'account_command_begin') return { data: store.rows.get(args.p_account) ?? null, error: null };
+    if (name !== 'account_terminal_save') throw new Error('Unscoped commit');
     const row = store.rows.get(args.p_account);
     if ((row?.version ?? 0) !== args.p_expected) return { data: -1, error: null };
     store.rows.set(args.p_account, { state: args.p_state, version: args.p_expected + 1 });

@@ -54,24 +54,45 @@ export function boundedCatchUp<T extends { lastTick: number }>(s: T, now: number
   return s.lastTick && now - s.lastTick > MAX_CATCH_UP_MS ? { ...s, lastTick: now - MAX_CATCH_UP_MS } : s;
 }
 
-async function load(accountId: string): Promise<{ state: Partial<SharedState>; version: number } | null> {
+/** The database could not be reached or could not accept the save; callers may retry. */
+export class TerminalUnavailableError extends Error {}
+
+type Row = { state: Partial<SharedState>; version: number };
+/** Longest a command keeps trying to save before reporting the database as unavailable. */
+const COMMAND_WINDOW_MS = 5_000;
+/** While a command is being applied, readings and ticks stand aside for at most this long. */
+const COMMAND_HOLD_MS = 2_000;
+/** Before the queued-save functions exist in a database, the version-checked save still works. */
+const MISSING_FUNCTION = "PGRST202";
+let unqueued = false;
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+async function load(accountId: string): Promise<Row | null> {
   const { data, error } = accountId === OWNER_ACCOUNT
     ? await supabaseAdmin.from('terminal').select('state, version').eq('id', 1).maybeSingle()
     : await supabaseAdmin.from('trading_accounts').select('state, version').eq('id', accountId).maybeSingle();
-  if (error) throw new Error(`Could not load terminal: ${error.message}`);
+  if (error) throw new TerminalUnavailableError(`Could not load terminal: ${error.message}`);
   if (!data) return null;
   return { state: data.state as unknown as Partial<SharedState>, version: data.version };
 }
 
-async function commit(accountId: string, expected: number, shared: SharedState, logs: unknown[], reset: boolean): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.rpc("account_terminal_commit", {
-    p_account: accountId,
-    p_expected: expected,
-    p_state: shared as unknown as Json,
-    p_logs: logs as unknown as Json,
-    p_reset: reset,
-  });
-  if (error) throw new Error(`Could not save terminal: ${error.message}`);
+/** Claim the account's short command turn and read its row in the same database step. */
+async function beginCommand(accountId: string): Promise<Row | null> {
+  if (unqueued) return load(accountId);
+  const { data, error } = await supabaseAdmin.rpc("account_command_begin", { p_account: accountId, p_hold_ms: COMMAND_HOLD_MS });
+  if (error?.code === MISSING_FUNCTION) { unqueued = true; return load(accountId); }
+  if (error) throw new TerminalUnavailableError(`Could not load terminal: ${error.message}`);
+  if (!data) return null;
+  return data as unknown as Row;
+}
+
+/** Saves queue per account in the database; readings and ticks yield while a command holds its turn. */
+async function save(accountId: string, expected: number, shared: SharedState, logs: unknown[], reset: boolean, command: boolean): Promise<boolean> {
+  const args = { p_account: accountId, p_expected: expected, p_state: shared as unknown as Json, p_logs: logs as unknown as Json, p_reset: reset };
+  let { data, error } = unqueued ? { data: null, error: null } : await supabaseAdmin.rpc("account_terminal_save", { ...args, p_command: command });
+  if (error?.code === MISSING_FUNCTION) unqueued = true;
+  if (unqueued) ({ data, error } = await supabaseAdmin.rpc("account_terminal_commit", args));
+  if (error) throw new TerminalUnavailableError(`Could not save terminal: ${error.message}`);
   return typeof data === "number" && data > 0;
 }
 
@@ -81,61 +102,83 @@ async function readLogs(accountId: string, since: number): Promise<LogEntry[]> {
     .gt("id", since)
     .order("id", { ascending: false })
     .limit(since > 0 ? 1000 : 4000);
-  if (error) throw new Error(`Could not load history: ${error.message}`);
+  if (error) throw new TerminalUnavailableError(`Could not load history: ${error.message}`);
   return (data ?? []).map((r) => ({ id: Number(r.id), kind: r.kind as LogKind, data: r.data as unknown as LogData }));
+}
+
+async function hydrate(accountId: string, row: Row | null, now: number): Promise<TerminalState> {
+  const fresh = initialState(now);
+  // A new customer never inherits the owner's name, funding, trades or settings.
+  const s = row ? fromShared(row.state, now) : { ...fresh, hydrated: true,
+    ...(accountId !== OWNER_ACCOUNT ? { account: { name: 'Trading account', login: accountId.slice(0, 8), server: 'MetaTrader', leverage: fresh.account.leverage, balance: 0, deposit: 0, withdrawal: 0 }, deals: [] } : {}) };
+  return row && (row.state.account?.deposit === undefined || row.state.account.withdrawal === undefined) ? ensureAccountFunding(s, accountId) : s;
+}
+
+/** Open trades or a bot in any live stage: the only time a reading has something to save. */
+const isLive = (s: TerminalState) => s.positions.length > 0 || Boolean(s.remote?.active) || !["idle", "finished"].includes(s.engine.status);
+
+export interface CycleOptions {
+  accountId: string; cmd?: Command; remoteConfig?: RemoteConfig; since?: number; epoch?: number; noLogs?: boolean;
+  /** Controller readings: an idle account is read without being written. */
+  idleRead?: boolean;
+  /** Background tick: give up this turn when anything else changed the account. */
+  background?: boolean;
+}
+
+/** One pass over the account. Returns null only when a background tick stood aside. */
+async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result: CommandResult | null; saved: boolean } | null> {
+  const command = Boolean(opts.cmd || opts.remoteConfig);
+  // Commands use the durable latest quotes; external price services must not delay HFT starts.
+  let quotes = command ? null : await fetchQuotes();
+  const deadline = Date.now() + COMMAND_WINDOW_MS;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const now = Date.now();
+      // Every attempt starts from the freshly saved row, so a command is re-applied, never merged.
+      const row = command ? await beginCommand(opts.accountId) : await load(opts.accountId);
+      let s = await hydrate(opts.accountId, row, now);
+      const startEpoch = row ? s.epoch : 0;
+      if (!quotes && Object.keys(s.display).length === 0) quotes = await fetchQuotes();
+      if (quotes) s = withRealQuotes(s, quotes, now);
+      if (opts.idleRead && row && !isLive(s)) return { shared: toShared(s), result: null, saved: false };
+      s = advanceTo(boundedCatchUp(s, now), now);
+      if (opts.remoteConfig) s = applyRemoteConfig(s, opts.remoteConfig, now);
+      let result: CommandResult | null = null;
+      if (opts.cmd) {
+        const r = applyCommand(s, opts.cmd, now);
+        s = r.state;
+        result = r.result;
+      }
+      const next = toShared(s);
+      if (await save(opts.accountId, row?.version ?? 0, next, collectLogs(s), s.epoch !== startEpoch && startEpoch !== 0, command)) {
+        return { shared: next, result, saved: true };
+      }
+      if (!command) {
+        // Someone else saved first. A tick skips its turn; a reading shows what was just saved.
+        if (opts.background) return null;
+        const saved = await load(opts.accountId);
+        if (!saved) throw new Error("Account is not available");
+        return { shared: toShared(await hydrate(opts.accountId, saved, now)), result: null, saved: false };
+      }
+      if (Date.now() >= deadline) throw new TerminalUnavailableError("The terminal is busy, try again");
+      // Short, growing, randomised wait so queued commands do not retry in step.
+      await pause(30 + Math.random() * (Math.min(150, 50 + attempt * 20) - 30));
+    }
+  } catch (error) {
+    // A rejected command must not keep readings and ticks waiting for its turn to lapse.
+    if (command && !unqueued) await supabaseAdmin.rpc("account_command_release", { p_account: opts.accountId }).then(() => undefined, () => undefined);
+    throw error;
+  }
 }
 
 /**
  * Bring the shared terminal up to date (live prices + simulation), optionally run one command,
  * save it, and return what the phone needs to show.
  */
-export async function runCycle(opts: { accountId: string; cmd?: Command; remoteConfig?: RemoteConfig; since?: number; epoch?: number; noLogs?: boolean }): Promise<TerminalSnapshot> {
-  // Commands use the durable latest quotes; external price services must not delay HFT starts.
-  const quotes = opts.cmd || opts.remoteConfig ? null : await fetchQuotes();
-  let result: CommandResult | null = null;
-  let shared: SharedState | null = null;
-
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const now = Date.now();
-    const row = await load(opts.accountId);
-    const fresh = initialState(now);
-    // A new customer never inherits the owner's name, funding, trades or settings.
-    let s = row ? fromShared(row.state, now) : { ...fresh, hydrated: true,
-      ...(opts.accountId !== OWNER_ACCOUNT ? { account: { name: 'Trading account', login: opts.accountId.slice(0, 8), server: 'MetaTrader', leverage: fresh.account.leverage, balance: 0, deposit: 0, withdrawal: 0 }, deals: [] } : {}) };
-    if (row && (row.state.account?.deposit === undefined || row.state.account.withdrawal === undefined)) {
-      s = await ensureAccountFunding(s, opts.accountId);
-    }
-    const startEpoch = row ? s.epoch : 0;
-    if (quotes) s = withRealQuotes(s, quotes, now);
-    else if (Object.keys(s.display).length === 0) s = withRealQuotes(s, await fetchQuotes(), now);
-    s = advanceTo(boundedCatchUp(s, now), now);
-    if (opts.remoteConfig) s = applyRemoteConfig(s, opts.remoteConfig, now);
-    if (opts.cmd) {
-      const r = applyCommand(s, opts.cmd, now);
-      s = r.state;
-      result = r.result;
-    }
-    const logs = collectLogs(s);
-    const next = toShared(s);
-    const ok = await commit(opts.accountId, row?.version ?? 0, next, logs, s.epoch !== startEpoch && startEpoch !== 0);
-    if (ok) {
-      shared = next;
-      break;
-    }
-    // Another phone saved first. A plain refresh can just show that; a command must retry.
-    if (!opts.cmd && !opts.remoteConfig && row) {
-      const fresh = await load(opts.accountId);
-      if (fresh) {
-        let state = fromShared(fresh.state, now);
-        if (fresh.state.account?.deposit === undefined || fresh.state.account.withdrawal === undefined) {
-          state = await ensureAccountFunding(state, opts.accountId);
-        }
-        shared = toShared(state);
-        break;
-      }
-    }
-  }
-  if (!shared) throw new Error("The terminal is busy, try again");
+export async function runCycle(opts: CycleOptions): Promise<TerminalSnapshot> {
+  const done = await cycle({ ...opts, background: false });
+  if (!done) throw new TerminalUnavailableError("The terminal is busy, try again");
+  const { shared, result } = done;
 
   const full = !opts.since || opts.epoch !== shared.epoch;
   const logs = opts.noLogs ? [] : await readLogs(opts.accountId, full ? 0 : (opts.since ?? 0));
@@ -161,7 +204,8 @@ export async function tickAccounts() {
   // A few at a time, longest-waiting first, so one slow account cannot starve the rest.
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let accountId = queue.shift(); accountId && Date.now() < deadline; accountId = queue.shift()) {
-      try { await runCycle({ accountId, noLogs: true }); updated++; }
+      // A customer's command or reading that saved first keeps its result; this account waits for the next tick.
+      try { if ((await cycle({ accountId, background: true }))?.saved) updated++; }
       catch { console.error('[tick] account refresh unavailable'); }
     }
   }));

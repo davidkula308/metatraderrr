@@ -5,7 +5,7 @@ import { applyAccountTarget, startEngine } from "./engine";
 import { balanceOperation, closePositions, log, setAccountDeposit } from "./ops";
 import { accountFunding } from "./funding";
 import { scalpStep, scalpOpen, openGap, autoCanRefill, autoGap, autoGroupSize, tradeWins } from "./scalp";
-import type { RemoteConfig } from "./remote-config";
+import { RemoteConfigError, type RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
 
 function targetPrice(s: TerminalState, p: TerminalState["positions"][number], win: boolean) {
@@ -34,14 +34,16 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
   const stale = incomingTime > 0 && savedTime > 0 ? incomingTime <= savedTime : patch.version !== undefined && old.version !== undefined && patch.version <= old.version;
   if (stale) {
     // Running/stopping is a command, not a settings revision. HFT may reuse its saved version on Start.
-    if (patch.botRunning !== undefined && patch.botRunning !== old.botRunning) {
-      return applyRemoteConfig(input, { botRunning: patch.botRunning }, now);
-    }
-    return input;
+    // Close All is a command too, guarded by its own nonce, so a reused revision cannot drop it.
+    const command: RemoteConfig = {
+      ...(patch.botRunning !== undefined && patch.botRunning !== old.botRunning ? { botRunning: patch.botRunning } : {}),
+      ...(patch.closeAllNonce !== undefined && patch.closeAllNonce > (input.remote?.lastNonce ?? 0) ? { closeAllNonce: patch.closeAllNonce } : {}),
+    };
+    return Object.keys(command).length ? applyRemoteConfig(input, command, now) : input;
   }
   const config = { ...old, ...patch };
   if ((config.profitMin ?? input.admin.profitMin ?? 0.6) > (config.profitMax ?? input.admin.profitMax ?? 1.6)) {
-    throw new Error("Minimum profit exceeds maximum profit");
+    throw new RemoteConfigError("Minimum profit exceeds maximum profit");
   }
   let s: TerminalState = { ...input, remote: {
     config, active: input.remote?.active ?? false, receivedAt: now,
