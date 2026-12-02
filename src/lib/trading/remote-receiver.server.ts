@@ -13,6 +13,8 @@ export const remoteCors = {
 function failure(error: unknown, unavailable: string): Response {
   if (error instanceof AccountAccessError) return Response.json({ ok: false, error: error.message }, { status: error.status, headers: remoteCors });
   if (error instanceof RemoteConfigError) return Response.json({ ok: false, error: error.message }, { status: 400, headers: remoteCors });
+  // Database message only; requests, tokens and settings are never logged.
+  console.error("[remote] unavailable:", error instanceof Error ? error.message.slice(0, 200) : "unknown");
   return Response.json({ ok: false, error: unavailable }, { status: 503, headers: { ...remoteCors, "Retry-After": "1", "Access-Control-Expose-Headers": "Retry-After" } });
 }
 

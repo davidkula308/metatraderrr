@@ -18,15 +18,18 @@ export type Database = {
         Row: {
           account_id: string
           held_until: string
+          holders: number
         }
         ComputedFields: never
         Insert: {
           account_id: string
           held_until: string
+          holders?: number
         }
         Update: {
           account_id?: string
           held_until?: string
+          holders?: number
         }
         Relationships: []
       }
@@ -672,7 +675,7 @@ export type Database = {
         Returns: number
       }
       account_command_begin: {
-        Args: { p_account: string; p_hold_ms: number }
+        Args: { p_account: string; p_first?: boolean; p_hold_ms: number }
         Returns: Json
       }
       account_command_release: {

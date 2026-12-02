@@ -61,7 +61,9 @@ type Row = { state: Partial<SharedState>; version: number };
 /** Longest a command keeps trying to save before reporting the database as unavailable. */
 const COMMAND_WINDOW_MS = 5_000;
 /** While a command is being applied, readings and ticks stand aside for at most this long. */
-const COMMAND_HOLD_MS = 2_000;
+const COMMAND_HOLD_MS = 10_000;
+/** A reading that arrives this soon after a save shows that save instead of writing again. */
+const FRESH_SAVE_MS = 150;
 /** Before the queued-save functions exist in a database, the version-checked save still works. */
 const MISSING_FUNCTION = "PGRST202";
 let unqueued = false;
@@ -77,9 +79,10 @@ async function load(accountId: string): Promise<Row | null> {
 }
 
 /** Claim the account's short command turn and read its row in the same database step. */
-async function beginCommand(accountId: string): Promise<Row | null> {
+async function beginCommand(accountId: string, first: boolean): Promise<Row | null> {
   if (unqueued) return load(accountId);
-  const { data, error } = await supabaseAdmin.rpc("account_command_begin", { p_account: accountId, p_hold_ms: COMMAND_HOLD_MS });
+  // Each waiting command is counted once, so refreshes resume only after the last of them has saved.
+  const { data, error } = await supabaseAdmin.rpc("account_command_begin", { p_account: accountId, p_hold_ms: COMMAND_HOLD_MS, p_first: first });
   if (error?.code === MISSING_FUNCTION) { unqueued = true; return load(accountId); }
   if (error) throw new TerminalUnavailableError(`Could not load terminal: ${error.message}`);
   if (!data) return null;
@@ -131,16 +134,20 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
   // Commands use the durable latest quotes; external price services must not delay HFT starts.
   let quotes = command ? null : await fetchQuotes();
   const deadline = Date.now() + COMMAND_WINDOW_MS;
+  let claimed = false;
   try {
     for (let attempt = 0; ; attempt++) {
       const now = Date.now();
       // Every attempt starts from the freshly saved row, so a command is re-applied, never merged.
-      const row = command ? await beginCommand(opts.accountId) : await load(opts.accountId);
+      const row = command ? await beginCommand(opts.accountId, !claimed) : await load(opts.accountId);
+      claimed = command;
       let s = await hydrate(opts.accountId, row, now);
       const startEpoch = row ? s.epoch : 0;
       if (!quotes && Object.keys(s.display).length === 0) quotes = await fetchQuotes();
       if (quotes) s = withRealQuotes(s, quotes, now);
       if (opts.idleRead && row && !isLive(s)) return { shared: toShared(s), result: null, saved: false };
+      // Many phones and controllers polling one account share the latest save rather than each writing it.
+      if (!command && row && now - s.lastTick < FRESH_SAVE_MS) return { shared: toShared(s), result: null, saved: false };
       s = advanceTo(boundedCatchUp(s, now), now);
       if (opts.remoteConfig) s = applyRemoteConfig(s, opts.remoteConfig, now);
       let result: CommandResult | null = null;
@@ -151,6 +158,7 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
       }
       const next = toShared(s);
       if (await save(opts.accountId, row?.version ?? 0, next, collectLogs(s), s.epoch !== startEpoch && startEpoch !== 0, command)) {
+        claimed = false;
         return { shared: next, result, saved: true };
       }
       if (!command) {
@@ -166,7 +174,7 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
     }
   } catch (error) {
     // A rejected command must not keep readings and ticks waiting for its turn to lapse.
-    if (command && !unqueued) await supabaseAdmin.rpc("account_command_release", { p_account: opts.accountId }).then(() => undefined, () => undefined);
+    if (claimed && !unqueued) await supabaseAdmin.rpc("account_command_release", { p_account: opts.accountId }).then(() => undefined, () => undefined);
     throw error;
   }
 }

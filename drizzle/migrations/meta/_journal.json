@@ -148,6 +148,13 @@
       "when": 1796185706315,
       "tag": "0020_queue_account_saves",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796186293313,
+      "tag": "0021_count_waiting_commands",
+      "breakpoints": true
     }
   ]
 }
