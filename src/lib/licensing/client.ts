@@ -105,10 +105,25 @@ export async function licenseHeaders(): Promise<Record<string, string>> {
 }
 export async function licensingRequest<T>(data: unknown): Promise<T> {
   const action = typeof data === 'object' && data !== null && 'action' in data ? data.action : null;
+  // Never let a stalled service leave activation or manager controls busy forever.
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (action === 'login') forgetManagerSession();
   try {
-    const response = await fetch('/api/public/licensing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...managerHeaders() }, body: JSON.stringify(data) });
-    learnServerClock(response);
-    const result = await response.json() as T & { error?: string; managerToken?: string; signedOut?: boolean };
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('License service is taking too long to respond. Please try again.'));
+        controller.abort();
+      }, 15_000);
+    });
+    const request = async () => {
+      const response = await fetch('/api/public/licensing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...managerHeaders() }, body: JSON.stringify(data), signal: controller.signal });
+      learnServerClock(response);
+      const result = await response.json() as T & { error?: string; managerToken?: string; signedOut?: boolean };
+      return { response, result };
+    };
+    // Include body reading in the deadline; a response with a stalled body also hangs.
+    const { response, result } = await Promise.race([request(), timeout]);
     if (response.status === 401) forgetManagerSession();
     if (!response.ok) throw new Error(result.error || 'License service unavailable');
     if (action === 'login') {
@@ -120,6 +135,7 @@ export async function licensingRequest<T>(data: unknown): Promise<T> {
     if (result.signedOut) forgetManagerSession();
     return result;
   } finally {
+    clearTimeout(timer);
     if (action === 'logout' || action === 'remove-current-device') forgetManagerSession();
   }
 }
