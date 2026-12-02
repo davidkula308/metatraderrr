@@ -211,7 +211,7 @@ export type Database = {
           code_hash: string
           consumed_at?: string | null
           created_at?: string
-          expires_at: string
+          expires_at?: string
           license_version: number
           max_uses?: number
           target: string

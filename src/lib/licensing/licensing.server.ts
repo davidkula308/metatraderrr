@@ -251,13 +251,12 @@ export async function handleLicensing(request: Request): Promise<Response> {
       if (!license.data.device_id) return respond({ error: 'Activate this license in MT5 first' }, 409);
       if (!license.data.apps.includes(app)) return respond({ error: `Allow ${data.target === 'remote' ? 'Remote' : data.target === 'binance' ? 'Binance' : 'Broker'} on this license first, then save apps` }, 409);
       const code = `MT5-LINK-${hex(crypto.getRandomValues(new Uint8Array(16)).buffer).toUpperCase()}`;
-      const expiresAt = new Date(Date.now() + 10 * 60000).toISOString();
+      const expiresAt = null;
       const options = await db.from('license_device_options').select('device_limit').eq('account_id', data.id).maybeSingle();
       if (options.error) throw new Error('Could not load device allowance');
       const maxUses = options.data?.device_limit ?? 1;
-      const cleared = await db.from('account_pairings').update({ expires_at: new Date().toISOString() }).eq('account_id', data.id).eq('target', data.target).is('consumed_at', null);
-      if (cleared.error) throw new Error('Could not create link code');
-      const saved = await db.from('account_pairings').insert({ code_hash: await sha(code), account_id: data.id, target: data.target, license_version: license.data.account_access_version, expires_at: expiresAt, max_uses: maxUses });
+      // Keep the legacy required timestamp compatible; redemption no longer checks it.
+      const saved = await db.from('account_pairings').insert({ code_hash: await sha(code), account_id: data.id, target: data.target, license_version: license.data.account_access_version, expires_at: 'infinity', max_uses: maxUses });
       if (saved.error) throw new Error('Could not create link code');
       return respond({ code, expiresAt, maxUses });
     }

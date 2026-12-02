@@ -39,10 +39,10 @@ vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
     const failure = (error: string) => ({ data: { error }, error: null });
     if (!pairing) return failure('code_used_or_expired');
     if (pairing.target !== target) return failure('wrong_target');
-    if (pairing.consumed_at || Date.parse(pairing.expires_at) <= Date.now()) return failure('code_used_or_expired');
+    if (pairing.consumed_at) return failure('code_used_or_expired');
     const license = database.licenses.find(row => row['id'] === pairing.account_id);
     const requiredApp = target === 'remote' ? 'remote' : target === 'binance' ? 'binance' : 'broker';
-    if (!license || license['status'] !== 'active' || !license['device_id'] || license['account_access_version'] !== pairing.license_version || !(license['apps'] as string[]).includes(requiredApp)) return failure('code_used_or_expired');
+    if (!license || license['status'] !== 'active' || !license['device_id'] || license['account_access_version'] !== pairing.license_version || (typeof license['expires_at'] === 'string' && Date.parse(license['expires_at']) <= Date.now()) || !(license['apps'] as string[]).includes(requiredApp)) return failure('code_used_or_expired');
     if (pairing.use_count >= pairing.max_uses) return failure('code_used_or_expired');
     const account = database.accounts.find(row => row['id'] === pairing.account_id) as { state: { account: { login: string } } } | undefined;
     const scope = target === 'remote' ? 'remote' : target === 'exness' ? 'broker-write' : 'crypto-read';
@@ -97,13 +97,25 @@ describe('Binance one-time account pairing', () => {
     expect(database.connections).toHaveLength(1);
   });
 
-  it('rejects expired codes and bad Binance bearer credentials without consuming a code', async () => {
-    const expired = await redeem('binance', await addCode('binance', a, 2, Date.now() - 1));
-    expect(expired.status).toBe(410);
-    expect(await expired.json()).toEqual({ ok: false, error: 'code_used_or_expired' });
+  it.each(['binance', 'exness', 'remote'])('redeems an old %s code regardless of its former expiry', async target => {
+    const response = await redeem(target, await addCode(target, a, 2, Date.now() - 365 * 86400000));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, accountId: a, usesRemaining: 0 });
+  });
+
+  it.each(['binance', 'exness', 'remote'])('still rejects %s codes when the license itself expired', async target => {
+    const license = database.licenses.find(row => row['id'] === a);
+    if (!license) throw new Error('Missing test license');
+    license['expires_at'] = new Date(Date.now() - 1).toISOString();
+    const code = await addCode(target);
+    expect((await redeem(target, code)).status).toBe(target === 'binance' ? 410 : 403);
+    expect(database.pairings[0]?.use_count).toBe(0);
+  });
+
+  it('rejects bad Binance bearer credentials without consuming a code', async () => {
     const code = await addCode('binance', a, 3);
     expect((await redeem('binance', code, 'wrong-made-up-key')).status).toBe(401);
-    expect(database.pairings.find(row => row.target === 'binance' && !row.consumed_at && row.code_hash !== database.pairings[0]?.code_hash)?.consumed_at).toBeNull();
+    expect(database.pairings[0]?.consumed_at).toBeNull();
   });
 
   it('returns wrong_target for an Exness code without consuming it; Exness behavior is unchanged', async () => {
