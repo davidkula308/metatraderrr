@@ -16,6 +16,7 @@ import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import type { TerminalState } from "@/lib/trading/types";
 import { fmtCountdown } from "@/lib/time";
 import { useAppInterface } from "@/lib/interface";
+import { priceGridRows, sixHourBoundaries, sixHourFloor, usesSixHourGrid } from "@/lib/market/chart-grid";
 
 /** Resolve a CSS color token (oklch etc.) into an rgb string the chart canvas understands. */
 function cssColor(name: string, alpha = 1): string {
@@ -76,6 +77,10 @@ export function CandleChart({
   const dataRef = useRef<CandlestickData<UTCTimestamp>[]>([]);
   const [ready, setReady] = useState(false);
   const [label, setLabel] = useState<{ y: number; price: string; left: string; w: number } | null>(null);
+  const sixHourRef = useRef(false);
+  const boundaryRef = useRef<Set<number>>(new Set());
+  const gridKeyRef = useRef("");
+  const [grid, setGrid] = useState<{ rows: { y: number; text: string }[]; cols: { x: number; text: string }[]; w: number; h: number } | null>(null);
   const [tradeLabels, setTradeLabels] = useState<{ ticket: number; y: number; text: string; side: "buy" | "sell" }[]>([]);
   const fetchCandles = useServerFn(getCandles);
 
@@ -89,7 +94,7 @@ export function CandleChart({
       const chart = lc.createChart(el.current, {
         autoSize: true,
         layout: {
-          background: { color: cssColor("--background") },
+          background: { color: "rgba(0,0,0,0)" },
           textColor: cssColor("--foreground"),
           fontFamily: "Roboto Condensed, Roboto, sans-serif",
           fontSize: 13,
@@ -97,9 +102,10 @@ export function CandleChart({
         },
         grid: {
           vertLines: { color: grid, style: lc.LineStyle.Dashed },
-          horzLines: { color: grid, style: lc.LineStyle.Dashed },
+          // Price rows are drawn by the overlay so labels keep MT5-style decimals.
+          horzLines: { visible: false },
         },
-        rightPriceScale: { borderColor: cssColor("--border") },
+        rightPriceScale: { borderColor: cssColor("--border"), textColor: "rgba(0,0,0,0)" },
         localization: { locale: "en-GB", timeFormatter: (time: Time) => candleDateLabel(time, true, true) },
         timeScale: {
           borderColor: cssColor("--border"), visible: true, timeVisible: true,
@@ -150,7 +156,7 @@ export function CandleChart({
     const update = () => {
       const border = cssColor('--border');
       chartRef.current?.applyOptions({
-        layout: { background: { color: cssColor('--background') }, textColor: cssColor('--foreground') },
+        layout: { background: { color: 'rgba(0,0,0,0)' }, textColor: cssColor('--foreground') },
         grid: { vertLines: { color: border }, horzLines: { color: border } },
         rightPriceScale: { borderColor: border }, timeScale: { borderColor: border },
       });
@@ -179,7 +185,10 @@ export function CandleChart({
   useEffect(() => {
     if (!ready) return;
     const intraday = TF_SECONDS[tf] < TF_SECONDS.D1;
+    const six = usesSixHourGrid(TF_SECONDS[tf]);
+    sixHourRef.current = six;
     chartRef.current?.applyOptions({
+      grid: { vertLines: { visible: !six } },
       localization: { timeFormatter: (time: Time) => candleDateLabel(time, intraday, true) },
       timeScale: {
         visible: true,
@@ -187,9 +196,11 @@ export function CandleChart({
         timeVisible: intraday,
         uniformDistribution: true,
         tickMarkMaxCharacterLength: intraday ? 12 : 6,
-        tickMarkFormatter: (time: Time) => candleDateLabel(time, intraday),
+        tickMarkFormatter: six ? sixHourFormatter() : (time: Time) => candleDateLabel(time, intraday),
       },
     });
+    updateGrid();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tf, ready]);
 
   // load history
@@ -331,7 +342,42 @@ export function CandleChart({
     updateTradeLabels(s);
   }
 
+  // Only 6-hour divisions of the trading day carry a label.
+  function sixHourFormatter() {
+    const marks = boundaryRef.current;
+    return (time: Time) => (typeof time === "number" && marks.has(time) ? candleDateLabel(sixHourFloor(time) as Time, true) : "");
+  }
+
+  function updateGrid() {
+    const series = seriesRef.current;
+    const chart = chartRef.current;
+    const container = el.current;
+    if (!series || !chart || !container) return;
+    const w = chart.priceScale("right").width();
+    const h = container.clientHeight - chart.timeScale().height();
+    const rows = priceGridRows(h, (y) => series.coordinateToPrice(y), getSpec(symbol).digits);
+    let cols: { x: number; text: string }[] = [];
+    if (sixHourRef.current) {
+      const marks = sixHourBoundaries(dataRef.current.map((c) => c.time));
+      if (marks.length !== boundaryRef.current.size || marks.some((t) => !boundaryRef.current.has(t))) {
+        boundaryRef.current = new Set(marks);
+        // The chart caches tick labels; a new formatter makes it relabel the new divisions.
+        chart.applyOptions({ timeScale: { tickMarkFormatter: sixHourFormatter() } });
+      }
+      const right = container.clientWidth - w;
+      cols = marks.flatMap((t) => {
+        const x = chart.timeScale().timeToCoordinate(t as UTCTimestamp);
+        return x === null || x < 0 || x > right ? [] : [{ x: Math.round(x), text: candleDateLabel(sixHourFloor(t) as Time, true) }];
+      });
+    } else boundaryRef.current = new Set();
+    const key = JSON.stringify([rows, cols, w, h]);
+    if (key === gridKeyRef.current) return;
+    gridKeyRef.current = key;
+    setGrid({ rows, cols, w, h });
+  }
+
   function updateTradeLabels(s: TerminalState) {
+    updateGrid();
     const series = seriesRef.current;
     const container = el.current;
     if (!series || !container) return;
@@ -393,8 +439,26 @@ export function CandleChart({
   }, [ready, symbol, tf]);
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full bg-background">
+      {grid && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-label="Chart grid">
+          {grid.rows.map((row) => (
+            <div key={`r${row.y}`} className="absolute left-0 right-0" style={{ top: row.y }}>
+              <div className="absolute left-0 border-t border-dashed border-border" style={{ right: grid.w }} />
+              <span className="font-num absolute right-0 -translate-y-1/2 pl-1 text-[13px] leading-none text-foreground" style={{ width: grid.w }} data-testid="grid-price">
+                {row.text}
+              </span>
+            </div>
+          ))}
+          {grid.cols.map((col) => (
+            <div key={`c${col.x}`} className="absolute top-0 border-l border-dashed border-border" style={{ left: col.x, height: grid.h }} />
+          ))}
+        </div>
+      )}
       <div ref={el} className="absolute inset-0" />
+      {grid && sixHourRef.current && <div className="pointer-events-none absolute bottom-0 left-0 z-10 overflow-hidden bg-background" style={{ right: grid.w, top: grid.h }}>
+        {grid.cols.map((col) => <span key={col.x} className="font-num absolute top-2 whitespace-nowrap text-[11px] text-foreground" style={{ left: Math.max(0, Math.min(col.x - 34, (el.current?.clientWidth ?? 427) - grid.w - 74)) }}>{col.text}</span>)}
+      </div>}
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-label="Open chart trades">
         {tradeLabels.map((trade) => (
           <div key={trade.ticket} className={`font-num absolute ${ios ? "left-0 border-b border-dotted border-current text-[11px] font-medium" : "left-1 max-w-[calc(100%-90px)] text-[14px] font-bold"} h-[17px] leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y, ...(ios ? { right: chartRef.current?.priceScale("right").width() ?? 78 } : {}) }}>
