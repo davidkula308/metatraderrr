@@ -59,4 +59,3 @@ use the editor.
 - Canvas charts observe document theme changes; account surfaces honour dark tokens and personal install manifests use verified snapshots. Why: canvas and locally shadowed colours do not inherit themes, and public owner branding must not overwrite customer branding.
 - Manager-issued single-use link codes are redeemed server-to-server at /api/public/account-pairing for a scoped account token. Why: apps get customer tokens without license keys.
 
-- Chart grid spacing is calculated by browser-safe helpers and rendered behind transparent chart canvases; price labels use the exact coordinate price. Why: presentation spacing must not alter candles or execution prices.

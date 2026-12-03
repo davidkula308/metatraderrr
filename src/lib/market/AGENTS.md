@@ -1,0 +1,1 @@
+- Chart grid spacing is calculated by browser-safe helpers and rendered behind transparent chart canvases; price labels use the exact coordinate price. Why: presentation spacing must not alter candles or execution prices.
