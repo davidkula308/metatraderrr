@@ -343,11 +343,13 @@ export function CandleChart({
       const profit = q ? positionProfit(p, closePrice(p.type, q), s.display) + p.swap + p.commission : 0;
       return [{ ticket: p.ticket, y: y - 17, side: p.type, text: `${p.type.toUpperCase()} ${p.volume.toFixed(2)}, ${fmtMoney(profit)} USD` }];
     }).sort((a, b) => b.y - a.y);
-    // Stack neighbouring entries above their lines instead of overlapping labels.
-    let nextBottom = height;
-    for (const item of labels) {
-      item.y = Math.min(item.y, nextBottom - 17);
-      nextBottom = item.y;
+    // iPhone labels stay attached to the actual entry line; Android keeps stacked labels.
+    if (!iosRef.current) {
+      let nextBottom = height;
+      for (const item of labels) {
+        item.y = Math.min(item.y, nextBottom - 17);
+        nextBottom = item.y;
+      }
     }
     setTradeLabels(labels.filter((item) => item.y >= 42));
   }
@@ -395,8 +397,8 @@ export function CandleChart({
       <div ref={el} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-label="Open chart trades">
         {tradeLabels.map((trade) => (
-          <div key={trade.ticket} className={`font-num absolute left-1 max-w-[calc(100%-90px)] truncate ${ios ? "text-[11px] font-medium" : "text-[14px] font-bold"} leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y }}>
-            {trade.text}
+          <div key={trade.ticket} className={`font-num absolute ${ios ? "left-0 border-b border-dotted border-current text-[11px] font-medium" : "left-1 max-w-[calc(100%-90px)] text-[14px] font-bold"} h-[17px] leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y, ...(ios ? { right: chartRef.current?.priceScale("right").width() ?? 78 } : {}) }}>
+            <span className="block truncate pl-1">{trade.text}</span>
           </div>
         ))}
       </div>
