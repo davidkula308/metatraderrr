@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { getSpec } from "@/lib/market/symbols";
-import { closePrice, fmtMoney, positionProfit, summarize } from "@/lib/trading/calc";
+import { closePrice, fmtMoney, fmtPrice, positionProfit, summarize } from "@/lib/trading/calc";
 import { dispatch, getState, setState, useTerminal } from "@/lib/trading/store";
 import type { Position } from "@/lib/trading/types";
 import { fmtDateTime } from "@/lib/time";
@@ -39,7 +39,8 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
   const q = s.display[p.symbol];
   const spec = getSpec(p.symbol);
   const cur = p.markPrice ?? (q ? closePrice(p.type, q) : p.openPrice);
-  const shown = cur;
+  // Show the shared market quote; per-position marks still determine P/L.
+  const shown = q ? closePrice(p.type, q) : cur;
   const profit = q ? positionProfit(p, cur, s.display) + p.swap + p.commission : 0;
   const start = () => {
     longFired.current = false;
@@ -74,7 +75,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
             </span>
           </div>
           <div className="font-num text-[18px] leading-tight text-muted-foreground">
-            {fmtMoney(p.openPrice, spec.digits)} → {fmtMoney(shown, spec.digits)}
+            {fmtPrice(p.openPrice, spec.digits)} → {fmtPrice(shown, spec.digits)}
           </div>
         </div>
         <div className={cn("font-num shrink-0 text-[21px] font-semibold", profit < 0 ? "text-down" : "text-up")}>
@@ -203,8 +204,8 @@ function CloseSheet({ p, onClose }: { p: Position; onClose: () => void }) {
   return (
     <BottomSheet title={`#${p.ticket} ${p.type} ${p.volume.toFixed(2)} ${p.symbol}`} onClose={onClose}>
       <div className="px-5 py-2">
-        <Row label="Open price" value={fmtMoney(p.openPrice, spec.digits)} />
-        <Row label="Current price" value={fmtMoney(cur, spec.digits)} />
+        <Row label="Open price" value={fmtPrice(p.openPrice, spec.digits)} />
+        <Row label="Current price" value={fmtPrice(closePrice(live.type, q), spec.digits)} />
         <Row label="Profit" value={fmtMoney(profit)} valueClass={profit < 0 ? "text-down" : "text-up"} />
         <button
           onClick={() => {
