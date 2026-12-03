@@ -244,7 +244,8 @@
 .app-topbar [aria-label="Sort"] svg,
 .app-topbar [aria-label="New order"] svg { width: 28px; height: 28px; }
 .ios-interface .positions-empty-heading { display: none; }
-.ios-interface .positions-heading { background: var(--background); border-top: 0; font-size: 14px; }
+.ios-interface .positions-heading { background: var(--background); border: 0; font-size: 14px; }
+.ios-interface .position-row { border-bottom: 0; }
 .ios-history-tabs { padding: 3px; border: 1px solid var(--border); border-radius: 999px; }
 .ios-history-tabs .history-tab { height: 38px; padding: 0 4px; border: 0; border-radius: 999px; font-size: 14px; font-weight: var(--font-weight-semibold); }
 .ios-history-tabs .history-tab[aria-pressed="true"] { background: var(--ios-selected); }

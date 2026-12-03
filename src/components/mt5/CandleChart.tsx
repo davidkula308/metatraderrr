@@ -15,6 +15,7 @@ import { getState, subscribe } from "@/lib/trading/store";
 import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import type { TerminalState } from "@/lib/trading/types";
 import { fmtCountdown } from "@/lib/time";
+import { useAppInterface } from "@/lib/interface";
 
 /** Resolve a CSS color token (oklch etc.) into an rgb string the chart canvas understands. */
 function cssColor(name: string, alpha = 1): string {
@@ -63,6 +64,9 @@ export function CandleChart({
   crosshair: boolean;
   showMA: boolean;
 }) {
+  const ios = useAppInterface() === "ios";
+  const iosRef = useRef(ios);
+  iosRef.current = ios;
   const el = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -297,15 +301,15 @@ export function CandleChart({
     }
     for (const [k, w] of wanted) {
       const existing = linesRef.current.get(k);
-      if (existing) existing.applyOptions({ price: w.price, color: w.color, title: w.title });
+      if (existing) existing.applyOptions({ price: w.price, color: w.color, title: w.title, lineWidth: w.dashed && !iosRef.current ? 2 : 1, lineStyle: w.dashed ? (iosRef.current ? 1 : 2) : 0 });
       else
         linesRef.current.set(
           k,
           series.createPriceLine({
             price: w.price,
             color: w.color,
-            lineWidth: w.dashed ? 2 : 1,
-            lineStyle: w.dashed ? 2 : 0,
+            lineWidth: w.dashed && !iosRef.current ? 2 : 1,
+            lineStyle: w.dashed ? (iosRef.current ? 1 : 2) : 0,
             axisLabelVisible: true,
             title: w.title,
           }),
@@ -323,7 +327,7 @@ export function CandleChart({
         };
       })
       .sort((a, b) => a.time - b.time);
-    markersRef.current?.setMarkers(markers);
+    markersRef.current?.setMarkers(iosRef.current ? [] : markers);
     updateTradeLabels(s);
   }
 
@@ -366,6 +370,13 @@ export function CandleChart({
 
   useEffect(() => {
     if (!ready) return;
+    sync(getState());
+    // The interface is device-only; changing it must immediately refresh chart decorations.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ios, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
     let last = 0;
     const unsub = subscribe(() => {
       const now = Date.now();
@@ -384,7 +395,7 @@ export function CandleChart({
       <div ref={el} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-label="Open chart trades">
         {tradeLabels.map((trade) => (
-          <div key={trade.ticket} className={`font-num absolute left-1 max-w-[calc(100%-90px)] truncate text-[14px] font-bold leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y }}>
+          <div key={trade.ticket} className={`font-num absolute left-1 max-w-[calc(100%-90px)] truncate ${ios ? "text-[11px] font-medium" : "text-[14px] font-bold"} leading-[17px] ${trade.side === "buy" ? "text-up" : "text-down"}`} style={{ top: trade.y }}>
             {trade.text}
           </div>
         ))}

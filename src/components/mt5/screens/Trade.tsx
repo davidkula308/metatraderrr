@@ -53,7 +53,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
   };
   return (
     <div
-      className="select-none border-b border-border px-4 py-2 press"
+      className="position-row select-none border-b border-border px-4 py-2 press"
       onPointerDown={start}
       onPointerUp={cancel}
       onPointerLeave={cancel}
