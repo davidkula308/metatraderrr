@@ -7,11 +7,22 @@ import { cn } from "@/lib/utils";
 import { CandleChart } from "../CandleChart";
 import { BigPrice } from "../PriceText";
 import { BottomSheet, IconBtn, Page, TopBar } from "../Shell";
-import { IndicatorIcon, OneClickIcon, SymbolsIcon } from "../icons";
+import {
+  IndicatorIcon,
+  IosChartClockIcon,
+  IosCrosshairIcon,
+  IosIndicatorIcon,
+  IosObjectsIcon,
+  OneClickIcon,
+  SymbolsIcon,
+} from "../icons";
 import { SymbolIcon } from "../SymbolIcon";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { useAppInterface } from "@/lib/interface";
+
+/** iPhone chart toolbar buttons: compact, evenly spaced like MT5 for iPhone. */
+const iosBtn = "grid h-11 w-[42px] place-items-center press";
 
 export function ChartsScreen() {
   const android = useAppInterface() === "android";
@@ -25,6 +36,7 @@ export function ChartsScreen() {
   const [tfOpen, setTfOpen] = useState(false);
   const [symOpen, setSymOpen] = useState(false);
   const [indOpen, setIndOpen] = useState(false);
+  const [objOpen, setObjOpen] = useState(false);
 
   const setLot = (v: number) =>
     setState((st) => ({
@@ -45,34 +57,94 @@ export function ChartsScreen() {
 
   return (
     <Page>
-      <TopBar
-        title=""
-        actions={
-          <>
-            <IconBtn label="Crosshair" onClick={() => setCrosshair((c) => !c)} active={crosshair}>
-              <Crosshair className={android ? "h-6 w-6" : "size-7"} strokeWidth={1.6} />
-            </IconBtn>
-            <IconBtn label="Indicators" onClick={() => setIndOpen(true)} active={showMA}>
-              <IndicatorIcon size={android ? 26 : 28} />
-            </IconBtn>
+      {!android && (
+        <header
+          className="grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center bg-background px-3 text-icon"
+          aria-label="Chart toolbar"
+        >
+          <button
+            aria-label="Timeframe"
+            onClick={() => setTfOpen(true)}
+            className="h-11 justify-self-start px-2 font-condensed text-[20px] font-bold press"
+          >
+            {tf}
+          </button>
+          <div className="flex items-center">
             <button
-              onClick={() => setTfOpen(true)}
-              className={cn(
-                "grid h-11 min-w-11 place-items-center rounded-full px-1 font-condensed press",
-                android ? "text-[19px] font-medium" : "text-[22px] font-bold text-icon",
-              )}
+              aria-label="Crosshair"
+              title="Crosshair"
+              onClick={() => setCrosshair((c) => !c)}
+              className={cn(iosBtn, crosshair && "text-primary")}
             >
-              {tf}
+              <IosCrosshairIcon size={23} />
             </button>
-            <IconBtn label="Symbols" onClick={() => setSymOpen(true)}>
-              <SymbolsIcon size={android ? 26 : 30} />
-            </IconBtn>
-            <IconBtn label="One-click trading" onClick={() => setPanel((p) => !p)}>
-              <OneClickIcon size={android ? 26 : 32} />
-            </IconBtn>
-          </>
-        }
-      />
+            <button
+              aria-label="Indicators"
+              title="Indicators"
+              onClick={() => setIndOpen(true)}
+              className={cn(iosBtn, showMA && "text-primary")}
+            >
+              <IosIndicatorIcon size={23} />
+            </button>
+            <button
+              aria-label="Objects"
+              title="Objects"
+              onClick={() => setObjOpen(true)}
+              className={iosBtn}
+            >
+              <IosObjectsIcon size={23} />
+            </button>
+          </div>
+          <div className="flex items-center justify-self-end">
+            <button
+              aria-label="Symbols"
+              title="Symbols"
+              onClick={() => setSymOpen(true)}
+              className={iosBtn}
+            >
+              <IosChartClockIcon size={23} />
+            </button>
+            <button
+              aria-label="One-click trading"
+              title="One-click trading"
+              onClick={() => setPanel((p) => !p)}
+              className={iosBtn}
+            >
+              <OneClickIcon size={23} />
+            </button>
+          </div>
+        </header>
+      )}
+      {android && (
+        <TopBar
+          title=""
+          actions={
+            <>
+              <IconBtn label="Crosshair" onClick={() => setCrosshair((c) => !c)} active={crosshair}>
+                <Crosshair className={android ? "h-6 w-6" : "size-7"} strokeWidth={1.6} />
+              </IconBtn>
+              <IconBtn label="Indicators" onClick={() => setIndOpen(true)} active={showMA}>
+                <IndicatorIcon size={android ? 26 : 28} />
+              </IconBtn>
+              <button
+                onClick={() => setTfOpen(true)}
+                className={cn(
+                  "grid h-11 min-w-11 place-items-center rounded-full px-1 font-condensed press",
+                  android ? "text-[19px] font-medium" : "text-[22px] font-bold text-icon",
+                )}
+              >
+                {tf}
+              </button>
+              <IconBtn label="Symbols" onClick={() => setSymOpen(true)}>
+                <SymbolsIcon size={android ? 26 : 30} />
+              </IconBtn>
+              <IconBtn label="One-click trading" onClick={() => setPanel((p) => !p)}>
+                <OneClickIcon size={android ? 26 : 32} />
+              </IconBtn>
+            </>
+          }
+        />
+      )}
       {panel && (
         <div
           className={cn(
@@ -113,7 +185,7 @@ export function ChartsScreen() {
                 android ? "font-num" : "font-sans text-[20px] tabular-nums",
               )}
             >
-              {lot.toFixed(2)}
+              {android ? lot.toFixed(2) : String(Number(lot.toFixed(2)))}
             </span>
             <button
               aria-label="Increase volume"
@@ -165,24 +237,33 @@ export function ChartsScreen() {
             className="absolute inset-0"
             onClick={() => setTfOpen(false)}
           />
-          <div className="absolute right-16 top-12 grid grid-cols-3 gap-1 rounded-2xl bg-popover p-2 shadow-2xl animate-pop">
-            {TIMEFRAMES.map((t) => (
-              <button
-                key={t}
-                onClick={() => {
-                  setState((st) => ({ ...st, chart: { ...st.chart, tf: t } }));
-                  setTfOpen(false);
-                }}
-                className={cn(
-                  "h-11 w-16 rounded-lg font-condensed text-[17px] press",
-                  t === tf ? "bg-secondary text-primary" : "text-foreground",
-                )}
-              >
-                {t}
-              </button>
-            ))}
+          <div className={cn("absolute grid", android ? "right-16 top-12" : "left-3 top-14")}>
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-popover p-2 shadow-2xl animate-pop">
+              {TIMEFRAMES.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => {
+                    setState((st) => ({ ...st, chart: { ...st.chart, tf: t } }));
+                    setTfOpen(false);
+                  }}
+                  className={cn(
+                    "h-11 w-16 rounded-lg font-condensed text-[17px] press",
+                    t === tf ? "bg-secondary text-primary" : "text-foreground",
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
+      )}
+      {objOpen && (
+        <BottomSheet title="Objects" onClose={() => setObjOpen(false)}>
+          <div className="px-5 py-6 text-center text-[16px] text-muted-foreground">
+            No objects on this chart
+          </div>
+        </BottomSheet>
       )}
       {symOpen && (
         <BottomSheet title="Symbols" onClose={() => setSymOpen(false)}>

@@ -478,7 +478,8 @@ export function CandleChart({
             ticket: p.ticket,
             y: y - 17,
             side: p.type,
-            head: `${p.type.toUpperCase()} ${p.volume.toFixed(2)},`,
+            // iPhone MT5 trims the volume ("BUY 2.7,"); Android keeps two decimals.
+            head: `${p.type.toUpperCase()} ${iosRef.current ? String(Number(p.volume.toFixed(2))) : p.volume.toFixed(2)},`,
             profit,
           },
         ];
@@ -638,14 +639,22 @@ export function CandleChart({
         {tradeLabels.map((trade) => (
           <div
             key={trade.ticket}
-            className={`font-num absolute left-1 max-w-[calc(100%-96px)] ${ios ? "text-[15px] font-semibold tracking-[0.02em]" : "text-[14px] font-bold"} h-[18px] leading-[18px]`}
+            className={`font-num absolute left-1 max-w-[calc(100%-96px)] ${ios ? "text-[15px] font-medium tracking-[0.02em]" : "text-[14px] font-bold"} h-[18px] leading-[18px]`}
             style={{ top: trade.y }}
           >
             <span className="block truncate pl-1">
               <span className={trade.side === "buy" ? "text-up" : "text-down"}>{trade.head}</span>{" "}
-              <span className={trade.profit < 0 ? "text-down" : "text-up"}>
-                {fmtMoney(trade.profit)} USD
-              </span>
+              {ios ? (
+                // iPhone MT5 colours the whole label by direction: blue buys, red sells.
+                <span className={trade.side === "buy" ? "text-up" : "text-down"}>
+                  {trade.profit > 0 ? "+" : ""}
+                  {fmtMoney(trade.profit)} USD
+                </span>
+              ) : (
+                <span className={trade.profit < 0 ? "text-down" : "text-up"}>
+                  {fmtMoney(trade.profit)} USD
+                </span>
+              )}
             </span>
           </div>
         ))}
