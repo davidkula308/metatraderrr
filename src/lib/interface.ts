@@ -11,9 +11,20 @@ export function readTheme(storage: Pick<Storage, "getItem">): DeviceTheme | null
   try { const value = storage.getItem(THEME_KEY); return value === "dark" || value === "light" ? value : null; }
   catch { return null; }
 }
-/** This device's own Settings choice wins; without one the controller's theme applies. */
-export function resolveDark(device: DeviceTheme | null, remote: "auto" | "dark" | "light" | undefined, systemDark: boolean): boolean {
-  return device ? device === "dark" : isDarkTheme(remote, systemDark);
+/** The theme last put on screen, so startup and config gaps keep it instead of flashing the default. */
+export const APPLIED_THEME_KEY = "mt5sim:theme:applied:v1";
+export function readAppliedTheme(storage: Pick<Storage, "getItem">): DeviceTheme | null {
+  try { const value = storage.getItem(APPLIED_THEME_KEY); return value === "dark" || value === "light" ? value : null; }
+  catch { return null; }
+}
+export function saveAppliedTheme(storage: Pick<Storage, "setItem">, dark: boolean) {
+  try { storage.setItem(APPLIED_THEME_KEY, dark ? "dark" : "light"); } catch { /* keep the on-screen theme */ }
+}
+/** This device's own Settings choice wins; without one the controller's theme applies; until that loads, the last shown theme stays. */
+export function resolveDark(device: DeviceTheme | null, remote: "auto" | "dark" | "light" | undefined, systemDark: boolean, lastApplied: DeviceTheme | null = null): boolean {
+  if (device) return device === "dark";
+  if (remote) return isDarkTheme(remote, systemDark);
+  return lastApplied ? lastApplied === "dark" : true;
 }
 let current: AppInterface = "android";
 let deviceTheme: DeviceTheme | null = null;

@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { initialState } from '@/lib/trading/ops';
 import { applyRemoteConfig } from '@/lib/trading/remote';
-import { isDarkTheme } from '@/lib/interface';
+import { isDarkTheme, resolveDark } from '@/lib/interface';
+
+describe('theme stays put while the controller config is unavailable', () => {
+  it('keeps the last shown light theme instead of flashing dark', () => {
+    expect(resolveDark(null, undefined, true, 'light')).toBe(false);
+  });
+  it('the device choice still wins over the last shown theme', () => {
+    expect(resolveDark('dark', undefined, false, 'light')).toBe(true);
+  });
+  it('a loaded controller theme replaces the last shown theme', () => {
+    expect(resolveDark(null, 'light', true, 'dark')).toBe(false);
+  });
+});
 
 describe('remote theme persistence', () => {
   it('an HFT version counter restart still applies a newer dark selection', () => {

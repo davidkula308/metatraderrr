@@ -20,7 +20,7 @@ import { useTerminal } from "@/lib/trading/store";
 import { summarize } from "@/lib/trading/calc";
 import { cn } from "@/lib/utils";
 import { useMailUnread } from "./mail";
-import { hydrateInterface, readTheme, reportDark, resolveDark, useAppInterface, useDeviceTheme } from "@/lib/interface";
+import { hydrateInterface, readAppliedTheme, readTheme, reportDark, resolveDark, saveAppliedTheme, useAppInterface, useDeviceTheme } from "@/lib/interface";
 import { Button } from "@/components/ui/button";
 
 const DrawerCtx = createContext<{ open: boolean; setOpen: (v: boolean) => void }>({
@@ -43,8 +43,9 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const root = document.documentElement;
     const update = () => {
-      const dark = resolveDark(deviceTheme ?? readTheme(window.localStorage), config?.simTheme, media.matches);
-      root.classList.toggle('dark', dark);
+      const dark = resolveDark(deviceTheme ?? readTheme(window.localStorage), config?.simTheme, media.matches, readAppliedTheme(window.localStorage));
+      if (root.classList.contains('dark') !== dark) root.classList.toggle('dark', dark);
+      saveAppliedTheme(window.localStorage, dark);
       reportDark(dark);
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#ffffff');
       const android = (window as Window & { AndroidApp?: { setDarkTheme?: (dark: boolean) => void } }).AndroidApp;
