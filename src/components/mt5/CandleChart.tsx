@@ -15,14 +15,16 @@ import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import type { TerminalState } from "@/lib/trading/types";
 import { useAppInterface } from "@/lib/interface";
 import {
+  floorTo,
+  pickTimeStep,
   priceGridRows,
-  sixHourBoundaries,
-  sixHourFloor,
+  SIX_HOURS,
   spacedMarks,
+  timeBoundaries,
   usesSixHourGrid,
 } from "@/lib/market/chart-grid";
 
-/** Minimum spacing between time-axis divisions so a full "12 Dec 19:00" label fits. */
+/** Minimum spacing between time-axis labels: a full "12 Dec 19:00" plus a small gap. */
 const TIME_LABEL_GAP = 100;
 /** Approximate rendered width of a full time label, used to keep the last one on screen. */
 const TIME_LABEL_WIDTH = 92;
@@ -101,6 +103,7 @@ export function CandleChart({
   const [label, setLabel] = useState<{ y: number; price: string; w: number } | null>(null);
   const sixHourRef = useRef(false);
   const boundaryRef = useRef<Set<number>>(new Set());
+  const stepRef = useRef(SIX_HOURS);
   const gridKeyRef = useRef("");
   const [grid, setGrid] = useState<{
     rows: { y: number; text: string }[];
@@ -120,7 +123,6 @@ export function CandleChart({
     void (async () => {
       const lc = await import("lightweight-charts");
       if (disposed || !el.current) return;
-      const grid = cssColor("--border", 0.7);
       const chart = lc.createChart(el.current, {
         autoSize: true,
         layout: {
@@ -130,9 +132,9 @@ export function CandleChart({
           fontSize: 13,
           attributionLogo: false,
         },
+        // The chart background has no grid lines; price/time labels are drawn by the overlay.
         grid: {
-          vertLines: { color: grid, style: lc.LineStyle.Dashed },
-          // Price rows are drawn by the overlay so labels keep MT5-style decimals.
+          vertLines: { visible: false },
           horzLines: { visible: false },
         },
         // Labels are drawn by the overlay; reserve room for MT5's letter-spaced prices.
@@ -202,7 +204,6 @@ export function CandleChart({
       const border = cssColor("--border");
       chartRef.current?.applyOptions({
         layout: { background: { color: "rgba(0,0,0,0)" }, textColor: cssColor("--foreground") },
-        grid: { vertLines: { color: border }, horzLines: { color: border } },
         rightPriceScale: { borderColor: border },
         timeScale: { borderColor: border },
       });
@@ -239,7 +240,6 @@ export function CandleChart({
     const six = usesSixHourGrid(TF_SECONDS[tf]);
     sixHourRef.current = six;
     chartRef.current?.applyOptions({
-      grid: { vertLines: { visible: !six } },
       localization: { timeFormatter: (time: Time) => candleDateLabel(time, intraday, true) },
       timeScale: {
         visible: true,
@@ -387,12 +387,13 @@ export function CandleChart({
     updateTradeLabels(s);
   }
 
-  // Only 6-hour divisions of the trading day carry a label.
+  // Only round divisions (the adaptive step chosen in updateGrid) carry a label.
   function sixHourFormatter() {
     const marks = boundaryRef.current;
+    const step = stepRef.current;
     return (time: Time) =>
       typeof time === "number" && marks.has(time)
-        ? candleDateLabel(sixHourFloor(time) as Time, true)
+        ? candleDateLabel(floorTo(time, step) as Time, true)
         : "";
   }
 
@@ -406,11 +407,17 @@ export function CandleChart({
     const rows = priceGridRows(h, (y) => series.coordinateToPrice(y), getSpec(symbol).digits);
     let cols: { x: number; text: string }[] = [];
     if (sixHourRef.current) {
-      const marks = sixHourBoundaries(dataRef.current.map((c) => c.time));
+      const times = dataRef.current.map((c) => c.time);
+      const xOf = (t: number) => chart.timeScale().timeToCoordinate(t as UTCTimestamp);
+      // Label as densely as full labels fit, so several dates show at once.
+      const step = pickTimeStep(times, xOf, TIME_LABEL_GAP);
+      const marks = timeBoundaries(times, step);
       if (
+        step !== stepRef.current ||
         marks.length !== boundaryRef.current.size ||
         marks.some((t) => !boundaryRef.current.has(t))
       ) {
+        stepRef.current = step;
         boundaryRef.current = new Set(marks);
         // The chart caches tick labels; a new formatter makes it relabel the new divisions.
         chart.applyOptions({ timeScale: { tickMarkFormatter: sixHourFormatter() } });
@@ -418,10 +425,10 @@ export function CandleChart({
       const right = container.clientWidth - w;
       cols = spacedMarks(
         marks.flatMap((t) => {
-          const x = chart.timeScale().timeToCoordinate(t as UTCTimestamp);
+          const x = xOf(t);
           return x === null || x < 0 || x > right
             ? []
-            : [{ x: Math.round(x), text: candleDateLabel(sixHourFloor(t) as Time, true) }];
+            : [{ x: Math.round(x), text: candleDateLabel(floorTo(t, step) as Time, true) }];
         }),
         TIME_LABEL_GAP,
       );
@@ -543,10 +550,6 @@ export function CandleChart({
         >
           {grid.rows.map((row) => (
             <div key={`r${row.y}`} className="absolute left-0 right-0" style={{ top: row.y }}>
-              <div
-                className="absolute left-0 border-t border-dashed border-border"
-                style={{ right: grid.w }}
-              />
               <span
                 className="absolute right-0 flex -translate-y-1/2 items-center gap-1.5 font-sans text-[13px] leading-none tracking-[0.08em] text-foreground/75 tabular-nums"
                 style={{ width: grid.w }}
@@ -556,13 +559,6 @@ export function CandleChart({
                 {row.text}
               </span>
             </div>
-          ))}
-          {grid.cols.map((col) => (
-            <div
-              key={`c${col.x}`}
-              className="absolute top-0 border-l border-dashed border-border"
-              style={{ left: col.x, height: grid.h }}
-            />
           ))}
         </div>
       )}
