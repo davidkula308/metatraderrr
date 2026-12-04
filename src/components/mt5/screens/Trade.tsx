@@ -10,7 +10,13 @@ import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
 import { useAppInterface } from "@/lib/interface";
-import { AccountCardIcon, IosAccountCardIcon, IosTradeWatermark, NewOrderIcon, TradeSortIcon } from "../icons";
+import {
+  AccountCardIcon,
+  IosAccountCardIcon,
+  IosTradeWatermark,
+  NewOrderIcon,
+  TradeSortIcon,
+} from "../icons";
 import { IosBalanceDialog } from "../IosBalanceDialog";
 import { AndroidBalanceSheet } from "../AndroidBalanceSheet";
 
@@ -25,8 +31,21 @@ export function TradeSummary() {
       <Row label="Balance:" value={fmtMoney(sum.balance)} />
       <Row label="Equity:" value={fmtMoney(sum.equity)} />
       {running && <Row label="Margin:" value={fmtMoney(sum.margin)} />}
-      <Row label={<><span className="ios-free-margin-label">Free Margin:</span><span className="android-free-margin-label">Free margin:</span></>} value={fmtMoney(sum.freeMargin)} />
-      {running && <Row label="Margin Level (%):" value={sum.marginLevel === null ? "—" : fmtMoney(sum.marginLevel)} />}
+      <Row
+        label={
+          <>
+            <span className="ios-free-margin-label">Free Margin:</span>
+            <span className="android-free-margin-label">Free margin:</span>
+          </>
+        }
+        value={fmtMoney(sum.freeMargin)}
+      />
+      {running && (
+        <Row
+          label="Margin Level (%):"
+          value={sum.marginLevel === null ? "—" : fmtMoney(sum.marginLevel)}
+        />
+      )}
     </div>
   );
 }
@@ -68,17 +87,25 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-condensed text-[18px] leading-tight">
-            <span className="font-semibold text-foreground">{p.symbol},</span>{" "}
+          <div className="position-title font-condensed text-[18px] leading-tight">
+            <span className="font-semibold text-foreground">
+              {p.symbol}
+              <span className="position-comma">,</span>
+            </span>{" "}
             <span className={p.type === "buy" ? "text-up" : "text-down"}>
               {p.type} {p.volume.toFixed(2)}
             </span>
           </div>
-          <div className="font-num text-[18px] leading-tight text-muted-foreground">
+          <div className="position-prices font-num text-[18px] leading-tight text-muted-foreground">
             {fmtPrice(p.openPrice, spec.digits)} → {fmtPrice(shown, spec.digits)}
           </div>
         </div>
-        <div className={cn("font-num shrink-0 text-[21px] font-semibold", profit < 0 ? "text-down" : "text-up")}>
+        <div
+          className={cn(
+            "position-profit font-num shrink-0 text-[21px] font-semibold",
+            profit < 0 ? "text-down" : "text-up",
+          )}
+        >
           {fmtMoney(profit)}
         </div>
       </div>
@@ -107,7 +134,13 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
   );
 }
 
-export function PositionsList({ emptyText = "", sort = "open" as SortKey }: { emptyText?: string; sort?: SortKey }) {
+export function PositionsList({
+  emptyText = "",
+  sort = "open" as SortKey,
+}: {
+  emptyText?: string;
+  sort?: SortKey;
+}) {
   const s = useTerminal();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
@@ -119,8 +152,12 @@ export function PositionsList({ emptyText = "", sort = "open" as SortKey }: { em
     if (sort === "profit") {
       const aq = s.display[a.symbol];
       const bq = s.display[b.symbol];
-      const pa = aq ? positionProfit(a, closePrice(a.type, aq), s.display) + a.swap + a.commission : 0;
-      const pb = bq ? positionProfit(b, closePrice(b.type, bq), s.display) + b.swap + b.commission : 0;
+      const pa = aq
+        ? positionProfit(a, closePrice(a.type, aq), s.display) + a.swap + a.commission
+        : 0;
+      const pb = bq
+        ? positionProfit(b, closePrice(b.type, bq), s.display) + b.swap + b.commission
+        : 0;
       return pb - pa;
     }
     return a.openTime - b.openTime;
@@ -131,27 +168,43 @@ export function PositionsList({ emptyText = "", sort = "open" as SortKey }: { em
     const tickets = st.positions
       .filter((p) => {
         const q = st.display[p.symbol];
-        return q ? fn(p, positionProfit(p, closePrice(p.type, q), st.display) + p.swap + p.commission) : false;
+        return q
+          ? fn(p, positionProfit(p, closePrice(p.type, q), st.display) + p.swap + p.commission)
+          : false;
       })
       .map((p) => p.ticket);
     if (!tickets.length) return;
     void dispatch({ t: "close", tickets }).then((res) => {
-      if (res) toast.success(`${res.count ?? tickets.length} position(s) closed, ${(res.profit ?? 0).toFixed(2)} USD`);
+      if (res)
+        toast.success(
+          `${res.count ?? tickets.length} position(s) closed, ${(res.profit ?? 0).toFixed(2)} USD`,
+        );
       else toast.error("Could not close, check your connection");
     });
   };
 
   return (
     <>
-      <div className={cn("positions-heading flex h-11 items-center justify-between border-y border-border bg-section px-4", !list.length && "positions-empty-heading")}>
+      <div
+        className={cn(
+          "positions-heading flex h-11 items-center justify-between border-y border-border bg-section px-4",
+          !list.length && "positions-empty-heading",
+        )}
+      >
         <span className="font-condensed text-[18px] text-muted-foreground">Positions</span>
         {s.positions.length > 0 && (
-          <button aria-label="Positions menu" onClick={() => setMenu(true)} className="grid h-9 w-9 place-items-center rounded-full press">
+          <button
+            aria-label="Positions menu"
+            onClick={() => setMenu(true)}
+            className="grid h-9 w-9 place-items-center rounded-full press"
+          >
             <MoreHorizontal className="h-6 w-6 text-icon" />
           </button>
         )}
       </div>
-      {list.length === 0 && emptyText && <div className="py-10 text-center text-[16px] text-muted-foreground">{emptyText}</div>}
+      {list.length === 0 && emptyText && (
+        <div className="py-10 text-center text-[16px] text-muted-foreground">{emptyText}</div>
+      )}
       {list.map((p) => (
         <PositionRow key={p.ticket} p={p} onLong={setTarget} />
       ))}
@@ -171,7 +224,10 @@ export function PositionsList({ emptyText = "", sort = "open" as SortKey }: { em
           onClose={() => setTarget(null)}
           items={[
             { label: "Close position", onClick: () => setClosing(target) },
-            { label: "New order", onClick: () => navigate({ to: "/order", search: { symbol: target.symbol } }) },
+            {
+              label: "New order",
+              onClick: () => navigate({ to: "/order", search: { symbol: target.symbol } }),
+            },
             {
               label: "Chart",
               onClick: () => {
@@ -202,11 +258,18 @@ function CloseSheet({ p, onClose }: { p: Position; onClose: () => void }) {
   const cur = live.markPrice ?? closePrice(live.type, q);
   const profit = positionProfit(live, cur, s.display) + live.swap + live.commission;
   return (
-    <BottomSheet title={`#${p.ticket} ${p.type} ${p.volume.toFixed(2)} ${p.symbol}`} onClose={onClose}>
+    <BottomSheet
+      title={`#${p.ticket} ${p.type} ${p.volume.toFixed(2)} ${p.symbol}`}
+      onClose={onClose}
+    >
       <div className="px-5 py-2">
         <Row label="Open price" value={fmtPrice(p.openPrice, spec.digits)} />
         <Row label="Current price" value={fmtPrice(closePrice(live.type, q), spec.digits)} />
-        <Row label="Profit" value={fmtMoney(profit)} valueClass={profit < 0 ? "text-down" : "text-up"} />
+        <Row
+          label="Profit"
+          value={fmtMoney(profit)}
+          valueClass={profit < 0 ? "text-down" : "text-up"}
+        />
         <button
           onClick={() => {
             void dispatch({ t: "close", tickets: [p.ticket] }).then((res) => {
@@ -238,30 +301,66 @@ export function TradeScreen() {
   const has = s.positions.length > 0;
   return (
     <Page>
-      {ios ? <header className="ios-trade-toolbar grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
-        <IconBtn label="Account funds" onClick={() => setBalanceMenu(true)}><IosAccountCardIcon className="h-7 w-7" /></IconBtn>
-        <div className={cn("min-w-0 text-center text-[20px] font-semibold", has && (sum.profit < 0 ? "text-down" : "text-up"))}>{has ? `${fmtMoney(sum.profit)} USD` : "USD"}</div>
-        <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}><Plus className="h-7 w-7" strokeWidth={1.6} /></IconBtn>
-      </header> : <TopBar
-        title={has ? <span className={cn("font-num", sum.profit < 0 ? "text-down" : "text-up")}>{fmtMoney(sum.profit)} USD</span> : "Trade"}
-        actions={
-          <>
-            <IconBtn label="Account funds" onClick={() => setBalanceMenu(true)}>
-              <AccountCardIcon className="h-7 w-7" />
-            </IconBtn>
-            <IconBtn label="Sort" onClick={() => setSortMenu(true)}>
-              <TradeSortIcon className="h-7 w-7" />
-            </IconBtn>
-            <IconBtn label="New order" onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}>
-              <NewOrderIcon className="h-7 w-7" />
-            </IconBtn>
-          </>
-        }
-      />}
+      {ios ? (
+        <header className="ios-trade-toolbar grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+          <IconBtn label="Account funds" onClick={() => setBalanceMenu(true)}>
+            <IosAccountCardIcon className="h-7 w-7" />
+          </IconBtn>
+          <div
+            className={cn(
+              "min-w-0 text-center font-condensed text-[24px] font-bold",
+              has && (sum.profit < 0 ? "text-down" : "text-up"),
+            )}
+          >
+            {has ? `${fmtMoney(sum.profit)} USD` : "USD"}
+          </div>
+          <IconBtn
+            label="New order"
+            onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}
+          >
+            <Plus className="h-7 w-7" strokeWidth={1.6} />
+          </IconBtn>
+        </header>
+      ) : (
+        <TopBar
+          title={
+            has ? (
+              <span className={cn("font-num", sum.profit < 0 ? "text-down" : "text-up")}>
+                {fmtMoney(sum.profit)} USD
+              </span>
+            ) : (
+              "Trade"
+            )
+          }
+          actions={
+            <>
+              <IconBtn label="Account funds" onClick={() => setBalanceMenu(true)}>
+                <AccountCardIcon className="h-7 w-7" />
+              </IconBtn>
+              <IconBtn label="Sort" onClick={() => setSortMenu(true)}>
+                <TradeSortIcon className="h-7 w-7" />
+              </IconBtn>
+              <IconBtn
+                label="New order"
+                onClick={() => navigate({ to: "/order", search: { symbol: s.chart.symbol } })}
+              >
+                <NewOrderIcon className="h-7 w-7" />
+              </IconBtn>
+            </>
+          }
+        />
+      )}
       <Scroll className={ios ? "ios-trade-scroll relative" : ""}>
         <TradeSummary />
         <PositionsList sort={sort} />
-        {ios && !has && <div aria-hidden="true" className="ios-trade-watermark pointer-events-none absolute inset-x-0 top-[45%] flex justify-center"><IosTradeWatermark /></div>}
+        {ios && !has && (
+          <div
+            aria-hidden="true"
+            className="ios-trade-watermark pointer-events-none absolute inset-x-0 top-[45%] flex justify-center"
+          >
+            <IosTradeWatermark />
+          </div>
+        )}
       </Scroll>
       {ios && <IosBalanceDialog open={balanceMenu} onOpenChange={setBalanceMenu} />}
       {!ios && balanceMenu && <AndroidBalanceSheet onClose={() => setBalanceMenu(false)} />}

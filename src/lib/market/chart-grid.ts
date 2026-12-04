@@ -23,6 +23,21 @@ export function sixHourBoundaries(times: readonly number[]): number[] {
   return out;
 }
 
+/**
+ * Keep only marks at least `minGap` px apart (left to right) so every full
+ * "3 Dec 08:00" time label has room, as MT5 skips divisions when zoomed out.
+ */
+export function spacedMarks<T extends { x: number }>(marks: readonly T[], minGap: number): T[] {
+  const out: T[] = [];
+  let lastX = -Infinity;
+  for (const mark of [...marks].sort((a, b) => a.x - b.x)) {
+    if (mark.x - lastX < minGap) continue;
+    out.push(mark);
+    lastX = mark.x;
+  }
+  return out;
+}
+
 /** Start of the 6-hour block containing `time` (seconds). */
 export function sixHourFloor(time: number): number {
   return Math.floor(time / SIX_HOURS) * SIX_HOURS;
