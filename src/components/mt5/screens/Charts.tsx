@@ -27,7 +27,10 @@ export function ChartsScreen() {
   const [indOpen, setIndOpen] = useState(false);
 
   const setLot = (v: number) =>
-    setState((st) => ({ ...st, chart: { ...st.chart, lot: Math.max(0.01, Math.min(100, Math.round(v * 100) / 100)) } }));
+    setState((st) => ({
+      ...st,
+      chart: { ...st.chart, lot: Math.max(0.01, Math.min(100, Math.round(v * 100) / 100)) },
+    }));
 
   const trade = (side: "buy" | "sell") => {
     if (!getState().display[symbol]) {
@@ -47,44 +50,97 @@ export function ChartsScreen() {
         actions={
           <>
             <IconBtn label="Crosshair" onClick={() => setCrosshair((c) => !c)} active={crosshair}>
-              <Crosshair className="h-6 w-6" strokeWidth={1.6} />
+              <Crosshair className={android ? "h-6 w-6" : "size-7"} strokeWidth={1.6} />
             </IconBtn>
             <IconBtn label="Indicators" onClick={() => setIndOpen(true)} active={showMA}>
-              <IndicatorIcon />
+              <IndicatorIcon size={android ? 26 : 28} />
             </IconBtn>
             <button
               onClick={() => setTfOpen(true)}
-              className="grid h-11 min-w-11 place-items-center rounded-full px-1 font-condensed text-[19px] font-medium press"
+              className={cn(
+                "grid h-11 min-w-11 place-items-center rounded-full px-1 font-condensed press",
+                android ? "text-[19px] font-medium" : "text-[22px] font-bold text-icon",
+              )}
             >
               {tf}
             </button>
             <IconBtn label="Symbols" onClick={() => setSymOpen(true)}>
-              <SymbolsIcon />
+              <SymbolsIcon size={android ? 26 : 30} />
             </IconBtn>
             <IconBtn label="One-click trading" onClick={() => setPanel((p) => !p)}>
-              <OneClickIcon />
+              <OneClickIcon size={android ? 26 : 32} />
             </IconBtn>
           </>
         }
       />
       {panel && (
-        <div className={cn("grid shrink-0 grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] border-y border-border", android ? "h-[44px]" : "h-[54px]")}>
-          <Button onClick={() => trade("sell")} className="h-full min-h-0 min-w-0 flex-col items-start justify-between gap-0 overflow-hidden rounded-none bg-primary px-2 py-1 text-primary-foreground active:opacity-80">
+        <div
+          className={cn(
+            "grid shrink-0 grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] border-y border-border",
+            android ? "h-[44px]" : "h-[54px]",
+          )}
+        >
+          <Button
+            onClick={() => trade("sell")}
+            className="h-full min-h-0 min-w-0 flex-col items-start justify-between gap-0 overflow-hidden rounded-none bg-down px-2 py-1 text-destructive-foreground hover:bg-down active:opacity-80"
+          >
             <span className="text-[13px] font-medium leading-none">SELL</span>
-            {q && <BigPrice price={q.bid} digits={spec.digits} className={cn("ml-auto font-medium", android ? "text-[18px]" : "text-[22px]")} />}
+            {q && (
+              <BigPrice
+                price={q.bid}
+                digits={spec.digits}
+                className={cn(
+                  "ml-auto",
+                  android ? "text-[18px] font-medium" : "text-[24px] font-bold",
+                )}
+              />
+            )}
           </Button>
           <div className="flex items-center justify-between bg-background px-1">
-            <button aria-label="Decrease volume" onClick={() => setLot(lot - 0.01)} className="grid h-11 w-9 place-items-center press">
-              <ChevronDown className="h-4 w-4 text-icon" />
+            <button
+              aria-label="Decrease volume"
+              onClick={() => setLot(lot - 0.01)}
+              className="grid h-11 w-9 place-items-center press"
+            >
+              <ChevronDown
+                className={cn("text-icon", android ? "h-4 w-4" : "h-5 w-5")}
+                strokeWidth={android ? 2 : 2.6}
+              />
             </button>
-            <span className="font-num text-[19px]">{lot.toFixed(2)}</span>
-            <button aria-label="Increase volume" onClick={() => setLot(lot + 0.01)} className="grid h-11 w-9 place-items-center press">
-              <ChevronUp className="h-4 w-4 text-icon" />
+            <span
+              className={cn(
+                "text-[19px]",
+                android ? "font-num" : "font-sans text-[20px] tabular-nums",
+              )}
+            >
+              {lot.toFixed(2)}
+            </span>
+            <button
+              aria-label="Increase volume"
+              onClick={() => setLot(lot + 0.01)}
+              className="grid h-11 w-9 place-items-center press"
+            >
+              <ChevronUp
+                className={cn("text-icon", android ? "h-4 w-4" : "h-5 w-5")}
+                strokeWidth={android ? 2 : 2.6}
+              />
             </button>
           </div>
-          <Button onClick={() => trade("buy")} className="h-full min-h-0 min-w-0 flex-col items-start justify-between gap-0 overflow-hidden rounded-none bg-primary px-2 py-1 text-primary-foreground active:opacity-80">
+          <Button
+            onClick={() => trade("buy")}
+            className="h-full min-h-0 min-w-0 flex-col items-start justify-between gap-0 overflow-hidden rounded-none bg-primary px-2 py-1 text-primary-foreground hover:bg-primary active:opacity-80"
+          >
             <span className="text-[13px] font-medium leading-none">BUY</span>
-            {q && <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("ml-auto font-medium", android ? "text-[18px]" : "text-[22px]")} />}
+            {q && (
+              <BigPrice
+                price={shownAsk(q)}
+                digits={spec.digits}
+                className={cn(
+                  "ml-auto",
+                  android ? "text-[18px] font-medium" : "text-[24px] font-bold",
+                )}
+              />
+            )}
           </Button>
         </div>
       )}
@@ -104,7 +160,11 @@ export function ChartsScreen() {
 
       {tfOpen && (
         <div className="absolute inset-0 z-50">
-          <button aria-label="Close" className="absolute inset-0" onClick={() => setTfOpen(false)} />
+          <button
+            aria-label="Close"
+            className="absolute inset-0"
+            onClick={() => setTfOpen(false)}
+          />
           <div className="absolute right-16 top-12 grid grid-cols-3 gap-1 rounded-2xl bg-popover p-2 shadow-2xl animate-pop">
             {TIMEFRAMES.map((t) => (
               <button
@@ -134,7 +194,10 @@ export function ChartsScreen() {
                   setState((st) => ({ ...st, chart: { ...st.chart, symbol: sp.name } }));
                   setSymOpen(false);
                 }}
-                className={cn("flex w-full items-center gap-3 px-5 py-2.5 text-left press", sp.name === symbol && "bg-secondary")}
+                className={cn(
+                  "flex w-full items-center gap-3 px-5 py-2.5 text-left press",
+                  sp.name === symbol && "bg-secondary",
+                )}
               >
                 <SymbolIcon symbol={sp.name} size={30} />
                 <div className="min-w-0">
@@ -159,4 +222,3 @@ export function ChartsScreen() {
     </Page>
   );
 }
-

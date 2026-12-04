@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { priceGridRows, sixHourBoundaries, sixHourFloor, usesSixHourGrid } from "@/lib/market/chart-grid";
+import {
+  priceGridRows,
+  sixHourBoundaries,
+  sixHourFloor,
+  spacedMarks,
+  usesSixHourGrid,
+} from "@/lib/market/chart-grid";
 
 describe("chart grid", () => {
   it("vertical divisions fall every 6 hours of the same day", () => {
@@ -20,6 +26,11 @@ describe("chart grid", () => {
     expect(usesSixHourGrid(60)).toBe(false);
     expect(usesSixHourGrid(900)).toBe(true);
     expect(usesSixHourGrid(14400)).toBe(false);
+  });
+
+  it("time labels skip divisions too close to show a full date", () => {
+    const marks = [0, 40, 95, 120, 200, 290].map((x) => ({ x }));
+    expect(spacedMarks(marks, 90).map((m) => m.x)).toEqual([0, 95, 200, 290]);
   });
 
   it("price rows keep decimals with a 3–4 point step on gold", () => {
