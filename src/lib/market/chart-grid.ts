@@ -13,14 +13,53 @@ export function usesSixHourGrid(tfSeconds: number): boolean {
  * (or a new day) becomes a mark, even when the market gap skips the exact hour.
  */
 export function sixHourBoundaries(times: readonly number[]): number[] {
+  return timeBoundaries(times, SIX_HOURS);
+}
+
+/** Candle times that open a new block of `step` seconds (see `sixHourBoundaries`). */
+export function timeBoundaries(times: readonly number[], step: number): number[] {
   const out: number[] = [];
   for (let i = 1; i < times.length; i++) {
     const prev = times[i - 1];
     const cur = times[i];
     if (prev === undefined || cur === undefined) continue;
-    if (Math.floor(prev / SIX_HOURS) !== Math.floor(cur / SIX_HOURS)) out.push(cur);
+    if (Math.floor(prev / step) !== Math.floor(cur / step)) out.push(cur);
   }
   return out;
+}
+
+/** Round time-axis divisions, finest first, used to label the axis as densely as fits. */
+export const TIME_AXIS_STEPS = [1, 2, 3, 4, 6, 12, 24].map((h) => h * 3600);
+
+/** Start of the `step`-second block containing `time` (seconds). */
+export function floorTo(time: number, step: number): number {
+  return Math.floor(time / step) * step;
+}
+
+/**
+ * Finest round step whose divisions are typically at least `minGap` px apart.
+ * `xOf` maps a candle time to its chart x coordinate (null when unknown).
+ */
+export function pickTimeStep(
+  times: readonly number[],
+  xOf: (time: number) => number | null,
+  minGap: number,
+  steps: readonly number[] = TIME_AXIS_STEPS,
+): number {
+  for (const step of steps) {
+    const xs = timeBoundaries(times, step)
+      .map(xOf)
+      .filter((x): x is number => x !== null);
+    // Too few divisions to measure (zoomed far in): the finest remaining step fits.
+    if (xs.length < 2) return step;
+    const gaps = xs
+      .slice(1)
+      .map((x, i) => x - (xs[i] ?? x))
+      .sort((a, b) => a - b);
+    const median = gaps[Math.floor(gaps.length / 2)] ?? 0;
+    if (median >= minGap) return step;
+  }
+  return steps.at(-1) ?? SIX_HOURS;
 }
 
 /**

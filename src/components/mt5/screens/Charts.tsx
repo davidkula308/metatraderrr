@@ -161,6 +161,7 @@ export function ChartsScreen() {
               <BigPrice
                 price={q.bid}
                 digits={spec.digits}
+                level
                 className={cn(
                   "ml-auto",
                   android ? "text-[18px] font-medium" : "text-[24px] font-bold",
@@ -207,6 +208,7 @@ export function ChartsScreen() {
               <BigPrice
                 price={shownAsk(q)}
                 digits={spec.digits}
+                level
                 className={cn(
                   "ml-auto",
                   android ? "text-[18px] font-medium" : "text-[24px] font-bold",
