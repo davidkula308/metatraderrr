@@ -162,6 +162,13 @@
       "when": 1796194653633,
       "tag": "0022_remove_mt5_link_code_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796481365421,
+      "tag": "0023_keep_app_links_across_license_edits",
+      "breakpoints": true
     }
   ]
 }

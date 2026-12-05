@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const dispatch = vi.fn(async (_cmd: unknown) => null);
+const dispatch = vi.fn(async (_cmd: unknown): Promise<object | null> => ({}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/trading/store", () => ({ dispatch: (cmd: unknown) => dispatch(cmd) }));
 
 import { SpeedControl } from "@/components/mt5/screens/SpeedControl";
@@ -24,6 +26,15 @@ describe("Admin speed control", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save speed & execution settings" }));
     await waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1));
     expect(dispatch.mock.calls[0]?.[0]).toEqual({ t: "admin", patch: { markSpeed: 110, openStyle: "batch", batchSize: 6, cooldownAfter: 7, cooldownSeconds: 7 } });
+  });
+
+  it("a save the server did not accept is reported as failed, not saved", async () => {
+    dispatch.mockClear(); toast.success.mockClear(); toast.error.mockClear();
+    dispatch.mockResolvedValueOnce(null);
+    render(<SpeedControl admin={admin} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Save speed & execution settings" })[0]!);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("the preview moves its profit values while it is playing", async () => {

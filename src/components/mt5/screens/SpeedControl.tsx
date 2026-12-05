@@ -35,7 +35,7 @@ export function SpeedControl({ admin }: { admin: AdminConfig }) {
   const save = async () => {
     setSaving(true);
     try {
-      await dispatch({ t: "admin", patch: {
+      const res = await dispatch({ t: "admin", patch: {
         markSpeed: speed,
         openStyle: admin.openStyle ?? "rolling",
         batchSize: admin.batchSize ?? 6,
@@ -44,6 +44,7 @@ export function SpeedControl({ admin }: { admin: AdminConfig }) {
         ...(admin.lossSeconds !== undefined ? { lossSeconds: admin.lossSeconds } : {}),
         ...(admin.profitSeconds !== undefined ? { profitSeconds: admin.profitSeconds } : {}),
       } });
+      if (res === null) throw new Error("not saved");
       toast.success(`Speed and execution settings saved (${speed}%)`);
     } catch {
       toast.error("Could not save. Check your connection and try again.");

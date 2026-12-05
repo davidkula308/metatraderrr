@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { applyCommand, mergeLogs, type Command, type CommandResult, type LogEntry, type SharedState } from "./commands";
 import { initialState } from "./ops";
+import { scalpMark } from "./scalp";
 import type { Account, AdminConfig, TerminalState } from "./types";
 
 /**
@@ -28,6 +29,17 @@ export function nowMs() {
 
 export function setClockSkew(ms: number) {
   clockSkew = ms;
+}
+
+let bestTrip = Infinity;
+/** Keep the server-clock estimate from the quickest reply; slow replies would shift every step. */
+export function learnClock(skew: number, tripMs: number) {
+  if (tripMs <= bestTrip || Math.abs(skew - clockSkew) > 1500) {
+    clockSkew = skew;
+    bestTrip = tripMs;
+  } else {
+    bestTrip *= 1.02; // let a changed network be re-learned gradually
+  }
 }
 
 function persistLocal() {
@@ -156,7 +168,9 @@ export function applySnapshot(snap: Snapshot) {
   snapshotAccount = snap.accountId;
   setState((s) => {
     const base = snap.full || switched ? { deals: [], orders: [], history: [], journal: [] } : s;
-    return { ...s, ...snap.shared, ...mergeLogs(base, snap.logs), hydrated: true };
+    // The server marked these trades at its own moment; re-mark for this phone's current step so a
+    // late reply never flashes an older value between two steps of the saved speed.
+    return scalpMark({ ...s, ...snap.shared, ...mergeLogs(base, snap.logs), hydrated: true }, nowMs());
   });
   let max = snap.full ? 0 : cursor;
   for (const r of snap.logs) if (r.id > max) max = r.id;
@@ -171,7 +185,7 @@ export async function syncNow() {
   const sent = Date.now();
   const snap = await transport.sync({ since: cursor, epoch: state.epoch });
   if (pending > 0 || seq !== mutationSeq) return;
-  setClockSkew(snap.serverTime - (sent + Date.now()) / 2);
+  learnClock(snap.serverTime - (sent + Date.now()) / 2, Date.now() - sent);
   applySnapshot(snap);
 }
 
