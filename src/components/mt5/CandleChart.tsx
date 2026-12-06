@@ -13,21 +13,30 @@ import { getSpec, TF_SECONDS, type Timeframe } from "@/lib/market/symbols";
 import { getState, subscribe } from "@/lib/trading/store";
 import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import type { TerminalState } from "@/lib/trading/types";
-import { useAppInterface } from "@/lib/interface";
+import { useAppInterface, useChartGrid } from "@/lib/interface";
 import {
   floorTo,
   pickTimeStep,
   priceGridRows,
   SIX_HOURS,
   spacedMarks,
+  TIME_GRID_STEPS,
   timeBoundaries,
   usesSixHourGrid,
 } from "@/lib/market/chart-grid";
 
 /** Minimum spacing between time-axis labels: a full "12 Dec 19:00" plus a small gap. */
-const TIME_LABEL_GAP = 100;
+const TIME_LABEL_GAP = 84;
+/** Minimum spacing between vertical grid lines: compact, several per time label. */
+const GRID_LINE_GAP = 34;
 /** Approximate rendered width of a full time label, used to keep the last one on screen. */
-const TIME_LABEL_WIDTH = 92;
+const TIME_LABEL_WIDTH = 74;
+
+type Bar = CandlestickData<UTCTimestamp>;
+/** Last candles shown per pair and timeframe, so returning to Charts draws at once. */
+const candleCache = new Map<string, Bar[]>();
+// Warm the chart library as soon as the app loads so the Charts tab never waits for it.
+if (typeof window !== "undefined") void import("lightweight-charts");
 
 type TradeLine = {
   key: string;
@@ -91,6 +100,9 @@ export function CandleChart({
   showMA: boolean;
 }) {
   const ios = useAppInterface() === "ios";
+  const showGrid = useChartGrid();
+  const showGridRef = useRef(showGrid);
+  showGridRef.current = showGrid;
   const iosRef = useRef(ios);
   iosRef.current = ios;
   const el = useRef<HTMLDivElement>(null);
@@ -108,6 +120,7 @@ export function CandleChart({
   const [grid, setGrid] = useState<{
     rows: { y: number; text: string }[];
     cols: { x: number; text: string }[];
+    lines: number[];
     w: number;
     h: number;
   } | null>(null);
@@ -240,6 +253,8 @@ export function CandleChart({
     const six = usesSixHourGrid(TF_SECONDS[tf]);
     sixHourRef.current = six;
     chartRef.current?.applyOptions({
+      // Timeframes without the overlay time grid use the library's own dotted lines.
+      grid: { vertLines: { visible: showGrid && !six, style: 1, color: cssColor("--foreground", 0.22) } },
       localization: { timeFormatter: (time: Time) => candleDateLabel(time, intraday, true) },
       timeScale: {
         visible: true,
@@ -254,7 +269,7 @@ export function CandleChart({
     });
     updateGrid();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tf, ready]);
+  }, [tf, ready, showGrid]);
 
   // load history
   useEffect(() => {
@@ -291,6 +306,7 @@ export function CandleChart({
           else if (prevLast.time > last.time) data.push(prevLast);
         }
         dataRef.current = data;
+        candleCache.set(`${symbol}|${tf}`, data);
         seriesRef.current.setData(data);
         updateMA();
         if (fit)
@@ -302,8 +318,18 @@ export function CandleChart({
         /* retry next round */
       }
     };
-    dataRef.current = [];
-    void load(true);
+    // Draw the candles last shown for this pair straight away, then refresh behind them.
+    const cached = candleCache.get(`${symbol}|${tf}`);
+    dataRef.current = cached ? [...cached] : [];
+    seriesRef.current?.setData(dataRef.current);
+    if (cached) {
+      updateMA();
+      chartRef.current
+        ?.timeScale()
+        .setVisibleLogicalRange({ from: cached.length - 70, to: cached.length + 6 });
+      sync(getState());
+    }
+    void load(!cached);
     const id = setInterval(() => void load(false), 20_000);
     return () => {
       alive = false;
@@ -406,9 +432,21 @@ export function CandleChart({
     const h = container.clientHeight - chart.timeScale().height();
     const rows = priceGridRows(h, (y) => series.coordinateToPrice(y), getSpec(symbol).digits);
     let cols: { x: number; text: string }[] = [];
+    let lines: number[] = [];
     if (sixHourRef.current) {
       const times = dataRef.current.map((c) => c.time);
       const xOf = (t: number) => chart.timeScale().timeToCoordinate(t as UTCTimestamp);
+      if (showGridRef.current) {
+        const right = container.clientWidth - w;
+        const lineStep = pickTimeStep(times, xOf, GRID_LINE_GAP, TIME_GRID_STEPS);
+        lines = spacedMarks(
+          timeBoundaries(times, lineStep).flatMap((t) => {
+            const x = xOf(t);
+            return x === null || x < 0 || x > right ? [] : [{ x: Math.round(x) }];
+          }),
+          GRID_LINE_GAP * 0.6,
+        ).map((mark) => mark.x);
+      }
       // Label as densely as full labels fit, so several dates show at once.
       const step = pickTimeStep(times, xOf, TIME_LABEL_GAP);
       const marks = timeBoundaries(times, step);
@@ -433,10 +471,10 @@ export function CandleChart({
         TIME_LABEL_GAP,
       );
     } else boundaryRef.current = new Set();
-    const key = JSON.stringify([rows, cols, w, h]);
+    const key = JSON.stringify([rows, cols, lines, w, h]);
     if (key === gridKeyRef.current) return;
     gridKeyRef.current = key;
-    setGrid({ rows, cols, w, h });
+    setGrid({ rows, cols, lines, w, h });
   }
 
   function updateTradeLabels(s: TerminalState) {
@@ -550,6 +588,13 @@ export function CandleChart({
         >
           {grid.rows.map((row) => (
             <div key={`r${row.y}`} className="absolute left-0 right-0" style={{ top: row.y }}>
+              {showGrid && (
+                <div
+                  className="absolute left-0 h-px -translate-y-1/2 text-foreground/25"
+                  style={{ right: grid.w, backgroundImage: dashes(2, 3) }}
+                  data-testid="grid-row-line"
+                />
+              )}
               <span
                 className="absolute right-0 flex -translate-y-1/2 items-center gap-1.5 font-sans text-[13px] leading-none tracking-[0.08em] text-foreground/75 tabular-nums"
                 style={{ width: grid.w }}
@@ -560,6 +605,20 @@ export function CandleChart({
               </span>
             </div>
           ))}
+          {showGrid &&
+            grid.lines.map((x) => (
+              <div
+                key={`c${x}`}
+                className="absolute top-0 w-px text-foreground/25"
+                style={{
+                  left: x,
+                  height: grid.h,
+                  backgroundImage:
+                    "repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 5px)",
+                }}
+                data-testid="grid-col-line"
+              />
+            ))}
         </div>
       )}
       <div ref={el} className="absolute inset-0" />
@@ -581,8 +640,8 @@ export function CandleChart({
                   aria-hidden="true"
                 />
                 <span
-                  className="absolute top-2 whitespace-nowrap font-sans text-[13px] leading-none tracking-[0.06em] text-foreground/75 tabular-nums"
-                  style={{ left: left - col.x + 6 }}
+                  className="absolute top-2 whitespace-nowrap font-sans text-[12px] leading-none tracking-normal text-foreground/75 tabular-nums"
+                  style={{ left: left - col.x + 4 }}
                   data-testid="grid-time"
                 >
                   {col.text}

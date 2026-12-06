@@ -31,6 +31,9 @@ export function timeBoundaries(times: readonly number[], step: number): number[]
 /** Round time-axis divisions, finest first, used to label the axis as densely as fits. */
 export const TIME_AXIS_STEPS = [1, 2, 3, 4, 6, 12, 24].map((h) => h * 3600);
 
+/** Finer divisions for the vertical grid lines, which sit closer together than the labels. */
+export const TIME_GRID_STEPS = [0.25, 0.5, 1, 2, 3, 4, 6, 12, 24].map((h) => h * 3600);
+
 /** Start of the `step`-second block containing `time` (seconds). */
 export function floorTo(time: number, step: number): number {
   return Math.floor(time / step) * step;
@@ -83,20 +86,20 @@ export function sixHourFloor(time: number): number {
 }
 
 /**
- * Pixel gap between price rows: a 3–4 point step (scaled by powers of ten for other
- * symbols) when it fits legibly on screen, otherwise an even 56px spacing.
+ * Pixel gap between price rows, kept compact like MT5: a round step (3–4 points where
+ * that fits, scaled by powers of ten for other symbols), otherwise an even 30px spacing.
  */
-export function priceRowGap(pricePerPx: number, minGap = 26, maxGap = 90, preferred = 40): number {
-  if (!(pricePerPx > 0) || !Number.isFinite(pricePerPx)) return 56;
+export function priceRowGap(pricePerPx: number, minGap = 22, maxGap = 42, preferred = 30): number {
+  if (!(pricePerPx > 0) || !Number.isFinite(pricePerPx)) return 30;
   let best: number | null = null;
   for (let k = -6; k <= 6; k++) {
-    for (const m of [3, 3.5, 4]) {
+    for (const m of [1, 1.5, 2, 3, 3.5, 4, 5, 7.5]) {
       const gap = (m * 10 ** k) / pricePerPx;
       if (gap < minGap || gap > maxGap) continue;
       if (best === null || Math.abs(gap - preferred) < Math.abs(best - preferred)) best = gap;
     }
   }
-  return best ?? 56;
+  return best ?? 30;
 }
 
 /**

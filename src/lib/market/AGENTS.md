@@ -1,1 +1,2 @@
 - Chart grid spacing is calculated by browser-safe helpers and rendered behind transparent chart canvases; price labels use the exact coordinate price. Why: presentation spacing must not alter candles or execution prices.
+- Chart grid lines are a device-only switch (default on) and the last candles per pair/timeframe are cached in memory for instant redraw. Why: view preferences must not sync between phones, and returning to Charts must not blank.

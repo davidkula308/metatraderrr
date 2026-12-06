@@ -17,7 +17,7 @@ import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
 import { ClearBalanceSection, ClearHistorySection } from "./ClearHistory";
 import { DepositControl } from "./DepositControl";
-import { setInterface, useAppInterface } from "@/lib/interface";
+import { setInterface, useAppInterface, useChartGrid, setChartGrid } from "@/lib/interface";
 import { CurrentDeviceLicense } from '../CurrentDeviceLicense';
 import { SpeedControl } from './SpeedControl';
 
@@ -200,6 +200,7 @@ export function AdminScreen() {
 function AdminPanel() {
   const s = useTerminal();
   const interfaceMode = useAppInterface();
+  const chartGrid = useChartGrid();
   const now = useNow();
   const a = s.admin;
   const e = s.engine;
@@ -326,6 +327,12 @@ function AdminPanel() {
           <div role="group" aria-label="Device interface" className="grid grid-cols-2 gap-2">
             <Button variant={interfaceMode === "android" ? "default" : "outline"} aria-pressed={interfaceMode === "android"} onClick={() => setInterface("android")}>Android</Button>
             <Button variant={interfaceMode === "ios" ? "default" : "outline"} aria-pressed={interfaceMode === "ios"} onClick={() => setInterface("ios")}>iPhone / iOS</Button>
+          </div>
+        </Section>
+        <Section title="Chart grid lines">
+          <div role="group" aria-label="Chart grid lines" className="grid grid-cols-2 gap-2">
+            <Button variant={chartGrid ? "default" : "outline"} aria-pressed={chartGrid} onClick={() => setChartGrid(true)}>Show grid</Button>
+            <Button variant={!chartGrid ? "default" : "outline"} aria-pressed={!chartGrid} onClick={() => setChartGrid(false)}>No grid</Button>
           </div>
         </Section>
         <HomeScreenSection a={a} />

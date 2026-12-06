@@ -36,8 +36,28 @@ export function readInterface(storage: Pick<Storage, "getItem">): AppInterface {
   catch { return "android"; }
 }
 
+/** Chart grid lines: a device-only view switch, on unless this device turned it off. */
+export const CHART_GRID_KEY = "mt5sim:chart-grid:v1";
+export function readChartGrid(storage: Pick<Storage, "getItem">): boolean {
+  try { return storage.getItem(CHART_GRID_KEY) !== "off"; }
+  catch { return true; }
+}
+let chartGrid = true;
+export function setChartGrid(value: boolean) {
+  chartGrid = value;
+  try { window.localStorage.setItem(CHART_GRID_KEY, value ? "on" : "off"); } catch { /* keep the session preference */ }
+  listeners.forEach((listener) => listener());
+}
+export function useChartGrid() {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }, () => chartGrid, () => true);
+}
+
 export function hydrateInterface() {
   current = readInterface(window.localStorage);
+  chartGrid = readChartGrid(window.localStorage);
   deviceTheme = readTheme(window.localStorage);
   listeners.forEach((listener) => listener());
 }
