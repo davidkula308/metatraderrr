@@ -242,8 +242,8 @@ export function closePositions(s: TerminalState, tickets: number[], now: number)
   return { state: st, profit: total };
 }
 
-export const DEPOSIT_CAPTION = "Deposit-USDT(SOL)-CPS-APP";
-export const WITHDRAWAL_CAPTION = "Withdrawal-USDT(SOL)-CPS-APP";
+export const DEPOSIT_CAPTION = "Deposit-USDT(Tron)-CPS-APP";
+export const WITHDRAWAL_CAPTION = "Withdrawal-USDT(Tron)-CPS-APP";
 
 export function balanceOperation(s: TerminalState, amount: number, now: number, comment?: string): TerminalState {
   if (!Number.isFinite(amount) || amount === 0) return s;
