@@ -1,4 +1,4 @@
-import { getSpec, point } from "@/lib/market/symbols";
+import { acceptedLot, getSpec, point } from "@/lib/market/symbols";
 import { closePositions, openPosition, targetClosePrice } from "./ops";
 import type { Side } from "./calc";
 import type { AdminConfig, Position, TerminalState } from "./types";
@@ -82,9 +82,10 @@ export function tradeWins(sequence: number, outcome?: "win" | "winlose", lossesP
 
 /** Open one rapid simulated trade at its own price with its own close deadline. */
 export function scalpOpen(
-  s: TerminalState, symbol: string, side: Side, lot: number, at: number,
+  s: TerminalState, symbol: string, side: Side, requestedLot: number, at: number,
   rnd: () => number = Math.random, win = true, extra: Partial<Position> = {},
 ): { state: TerminalState; ticket: number | null } {
+  const lot = acceptedLot(symbol, requestedLot);
   const res = openPosition(s, symbol, side, lot, at, true);
   if (res.ticket === null) return res;
   const spec = getSpec(symbol);

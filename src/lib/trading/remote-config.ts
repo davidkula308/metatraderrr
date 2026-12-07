@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SYMBOLS } from "@/lib/market/symbols";
+import { resolveSymbol } from "@/lib/market/symbols";
 
 const money = z.number().finite().min(-1_000_000_000).max(1_000_000_000);
 const text = z.string().max(120);
@@ -18,7 +18,13 @@ export const remoteConfigSchema = z.object({
   outcome: z.enum(["win", "winlose"]),
   /** With outcome "winlose": small losses in every group of 6 trades. */
   lossesPerGroup: z.number().int().min(1).max(5),
-  symbol: z.string().refine((v) => SYMBOLS.some((s) => s.name === v), "Unsupported symbol"),
+  /** An MT5 pair or a Deriv index by Deriv's own name; saved under the app's spelling. */
+  symbol: z.string().max(60).transform((value, ctx) => {
+    const name = resolveSymbol(value);
+    if (name) return name;
+    ctx.addIssue({ code: "custom", message: "Unsupported symbol" });
+    return z.NEVER;
+  }),
   lot: z.number().min(0.01).max(100),
   entryPips: z.number().min(0).max(100_000),
   tradesPerWave: z.number().int().min(1).max(100),

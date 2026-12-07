@@ -1,4 +1,4 @@
-import { getSpec, point } from "@/lib/market/symbols";
+import { acceptedLot, getSpec, point } from "@/lib/market/symbols";
 import { dateInZone, zonedToUtc } from "@/lib/time";
 import { rateToUSD } from "./calc";
 import { applyAccountTarget, startEngine } from "./engine";
@@ -74,6 +74,9 @@ export function applyRemoteConfig(input: TerminalState, patch: RemoteConfig, now
     ...(patch.continuity !== undefined ? { mode: patch.continuity === "single" ? "once" as const : "auto" as const } : {}),
     ...(patch.outcome !== undefined ? { closeOn: "profit" as const } : {}),
   };
+  if (patch.symbol !== undefined) getSpec(admin.symbol);
+  // A lot below a Deriv index's minimum is raised; readings report the accepted lot.
+  if (patch.symbol !== undefined || patch.lot !== undefined) admin.lot = acceptedLot(admin.symbol, admin.lot);
   s = { ...s, account, admin, engine: { ...s.engine, config: admin } };
   if (patch.historyDeposit !== undefined && patch.historyDeposit !== old.historyDeposit) {
     s = setAccountDeposit(s, patch.historyDeposit, now);

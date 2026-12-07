@@ -61,6 +61,8 @@ export interface JournalEntry {
 
 export interface RealQuote {
   bid: number;
+  /** Real ask when the feed quotes both sides (Deriv indices); pairs use their fixed spread. */
+  ask?: number;
   prevClose: number;
   high: number;
   low: number;

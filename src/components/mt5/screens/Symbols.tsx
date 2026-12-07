@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
-import { SYMBOLS } from "@/lib/market/symbols";
+import { useSymbolGroup, type SymbolGroup } from "@/lib/market/use-symbols";
+import { SymbolGroupTabs } from "../SymbolPicker";
 import { setState, useTerminal } from "@/lib/trading/store";
 import { Page, Scroll, TopBar } from "../Shell";
 import { SymbolIcon } from "../SymbolIcon";
@@ -8,7 +9,8 @@ import { SymbolIcon } from "../SymbolIcon";
 export function SymbolsScreen() {
   const s = useTerminal();
   const [q, setQ] = useState("");
-  const list = SYMBOLS.filter((x) => (x.name + x.description).toLowerCase().includes(q.toLowerCase()));
+  const [group, setGroup] = useState<SymbolGroup>("pairs");
+  const list = useSymbolGroup(group).filter((x) => (x.name + x.description).toLowerCase().includes(q.toLowerCase()));
   return (
     <Page nav={false}>
       <TopBar back title="Add symbol" />
@@ -20,6 +22,7 @@ export function SymbolsScreen() {
           className="h-11 w-full rounded-full bg-muted px-4 text-[16px] outline-none"
         />
       </div>
+      <SymbolGroupTabs value={group} onChange={setGroup} className="mx-4 mb-2" />
       <Scroll>
         {list.map((x) => {
           const added = s.quotesList.includes(x.name);

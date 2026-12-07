@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { remoteConfigSchema, RemoteConfigError, type RemoteConfig } from "./remote-config";
 import { AccountAccessError } from '@/lib/licensing/accounts';
+import { resolveSymbol } from "@/lib/market/symbols";
 
 export const remoteCors = {
   "Access-Control-Allow-Origin": "*",
@@ -50,7 +51,17 @@ export async function handleRemoteRequest(request: Request, key: string | undefi
   if (new TextEncoder().encode(body).byteLength > 350_000) return Response.json({ ok: false }, { status: 413, headers: remoteCors });
   let data: unknown;
   try { data = JSON.parse(body); } catch { return Response.json({ ok: false }, { status: 400, headers: remoteCors }); }
+  const wanted = (data as { symbol?: unknown } | null)?.symbol;
+  if (typeof wanted === "string" && wanted.length <= 60 && !resolveSymbol(wanted)) {
+    // Not in the saved list: read Deriv's current index list once before deciding.
+    const { loadDerivSymbols } = await import("@/lib/market/deriv.server");
+    await loadDerivSymbols(true);
+  }
   const parsed = remoteConfigSchema.safeParse(data);
+  if (!parsed.success && parsed.error.issues.some((issue) => issue.path[0] === "symbol")) {
+    return Response.json({ ok: false, error: `Unknown symbol ${JSON.stringify(String(wanted).slice(0, 60))}: use an MT5 pair or a Deriv synthetic index name. Nothing was changed.`,
+      fields: parsed.error.issues.map((issue) => issue.path.join(".")) }, { status: 400, headers: remoteCors });
+  }
   if (!parsed.success) return Response.json({ ok: false, error: "Invalid settings", fields: parsed.error.issues.map((issue) => issue.path.join(".")) }, { status: 400, headers: remoteCors });
   try {
     const saved = Object.keys(parsed.data).length ? await save(parsed.data) : undefined;

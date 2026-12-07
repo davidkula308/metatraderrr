@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts";
-import { getSpec, shownAsk, SYMBOLS } from "@/lib/market/symbols";
-import { dispatch, getState, useTerminal } from "@/lib/trading/store";
+import { getSpec, minLot, shownAsk } from "@/lib/market/symbols";
+import { dispatch, getState, useTerminal, watchSymbol } from "@/lib/trading/store";
+import { SymbolSelect } from "../SymbolPicker";
 import { BigPrice } from "../PriceText";
 import { Page, Scroll, TopBar } from "../Shell";
 import { SymbolIcon } from "../SymbolIcon";
@@ -18,15 +19,19 @@ export function OrderScreen({ symbol: initial }: { symbol: string }) {
   const spec = getSpec(symbol);
   const q = s.display[symbol];
 
+  const min = minLot(symbol);
   useEffect(() => {
     setTicks([]);
-  }, [symbol]);
+    // A Deriv index has its own smallest lot; a smaller one would be raised when the order is placed.
+    setVol((v) => Math.max(v, min));
+    return watchSymbol(symbol);
+  }, [symbol, min]);
   useEffect(() => {
     if (!q) return;
     setTicks((t) => [...t.slice(-80), { i: counter.current++, v: q.bid }]);
   }, [q?.bid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const step = (d: number) => setVol((v) => Math.max(0.01, Math.min(100, Math.round((v + d) * 100) / 100)));
+  const step = (d: number) => setVol((v) => Math.max(min, Math.min(100, Math.round((v + d) * 100) / 100)));
   const submit = (side: "buy" | "sell") => {
     if (!getState().display[symbol]) {
       toast.error("No price yet");
@@ -45,17 +50,7 @@ export function OrderScreen({ symbol: initial }: { symbol: string }) {
       <Scroll className="px-4">
         <div className="flex items-center gap-3 pb-2">
           <SymbolIcon symbol={symbol} size={32} />
-          <select
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
-            className="h-11 flex-1 rounded-lg border border-input bg-background px-2 font-condensed text-[17px]"
-          >
-            {SYMBOLS.map((x) => (
-              <option key={x.name} value={x.name}>
-                {x.name} – {x.description}
-              </option>
-            ))}
-          </select>
+          <SymbolSelect value={symbol} onChange={setSymbol} />
         </div>
         <div className="border-b border-border py-3 text-center font-condensed text-[18px] text-foreground">Market Execution</div>
         <div className="grid grid-cols-7 items-center gap-1 py-4 text-center">

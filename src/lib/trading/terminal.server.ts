@@ -6,6 +6,8 @@ import {
   applyCommand,
   collectLogs,
   fromShared,
+  pruneSynthetic,
+  syntheticNeeds,
   toShared,
   withRealQuotes,
   type Command,
@@ -21,6 +23,8 @@ import { publicRemote, type RemoteConfig } from "./remote-config";
 import { fundingFromDeals, liveAccountTotals } from "./funding";
 import type { Deal, TerminalState } from "./types";
 import { OWNER_ACCOUNT } from '@/lib/licensing/accounts';
+import { fetchDerivQuotes, loadDerivSymbols } from "@/lib/market/deriv.server";
+import { findSpec, resolveSymbol, syntheticRows, type SyntheticRow } from "@/lib/market/symbols";
 
 /** Backfill funding metadata from all balance records, never a truncated history snapshot. */
 export async function ensureAccountFunding(s: TerminalState, accountId = OWNER_ACCOUNT): Promise<TerminalState> {
@@ -45,6 +49,34 @@ export interface TerminalSnapshot {
   full: boolean;
   serverTime: number;
   result: CommandResult | null;
+  /** Deriv indices this snapshot mentions, so a phone can label and round them. */
+  symbols?: SyntheticRow[];
+}
+
+/** Deriv indices each account used last, so their prices are requested alongside the pairs. */
+const derivHint = new Map<string, string[]>();
+/** A command waits for a Deriv price only when the saved one is older than this. */
+const DERIV_COMMAND_STALE_MS = 3000;
+
+/** Price the Deriv indices the account uses from Deriv's own ticks, and forget the ones it stopped using. */
+async function withDerivQuotes(input: TerminalState, opts: CycleOptions, now: number, command: boolean): Promise<TerminalState> {
+  const asked = [
+    opts.cmd?.t === "open" ? opts.cmd.symbol : undefined,
+    opts.cmd?.t === "admin" ? opts.cmd.patch.symbol : undefined,
+    opts.remoteConfig?.symbol,
+  ];
+  const named = [input.admin.symbol, input.engine.config.symbol, ...input.positions.map((p) => p.symbol), ...asked];
+  // A saved name this server does not know yet may be an index Deriv added after the bundled list.
+  if (named.some((n) => n && !findSpec(n))) await loadDerivSymbols(true);
+  const needed = syntheticNeeds(input, asked);
+  if (needed.length) derivHint.set(opts.accountId, needed);
+  else derivHint.delete(opts.accountId);
+  if (derivHint.size > 2000) derivHint.clear();
+  const s = pruneSynthetic(input, needed);
+  if (needed.length === 0) return s;
+  if (command && needed.every((n) => now - (s.real[n]?.time ?? 0) < DERIV_COMMAND_STALE_MS)) return s;
+  const quotes = await fetchDerivQuotes(needed, command ? 2000 : 2500);
+  return quotes.length ? withRealQuotes(s, quotes, now) : s;
 }
 
 /** Longest stretch of missed time simulated in one request; older idle time is skipped. */
@@ -126,13 +158,18 @@ export interface CycleOptions {
   idleRead?: boolean;
   /** Background tick: give up this turn when anything else changed the account. */
   background?: boolean;
+  /** Deriv indices the phone is showing; priced for the reply only, never saved. */
+  watch?: string[];
 }
 
 /** One pass over the account. Returns null only when a background tick stood aside. */
 async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result: CommandResult | null; saved: boolean } | null> {
   const command = Boolean(opts.cmd || opts.remoteConfig);
   // Commands use the durable latest quotes; external price services must not delay HFT starts.
+  const hint = command ? undefined : derivHint.get(opts.accountId);
+  const hinted = hint ? fetchDerivQuotes(hint) : null;
   let quotes = command ? null : await fetchQuotes();
+  await hinted;
   const deadline = Date.now() + COMMAND_WINDOW_MS;
   let claimed = false;
   try {
@@ -145,6 +182,7 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
       const startEpoch = row ? s.epoch : 0;
       if (!quotes && Object.keys(s.display).length === 0) quotes = await fetchQuotes();
       if (quotes) s = withRealQuotes(s, quotes, now);
+      s = await withDerivQuotes(s, opts, now, command);
       if (opts.idleRead && row && !isLive(s)) return { shared: toShared(s), result: null, saved: false };
       // Many phones and controllers polling one account share the latest save rather than each writing it.
       if (!command && row && now - s.lastTick < FRESH_SAVE_MS) return { shared: toShared(s), result: null, saved: false };
@@ -186,7 +224,15 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
 export async function runCycle(opts: CycleOptions): Promise<TerminalSnapshot> {
   const done = await cycle({ ...opts, background: false });
   if (!done) throw new TerminalUnavailableError("The terminal is busy, try again");
-  const { shared, result } = done;
+  let { shared } = done;
+  const { result } = done;
+  const watch = [...new Set((opts.watch ?? []).map((n) => resolveSymbol(n)).filter((n): n is string => n !== null))]
+    .filter((n) => findSpec(n)?.kind === "synthetic" && !shared.display[n]);
+  if (watch.length) {
+    const extra = await fetchDerivQuotes(watch);
+    if (extra.length) shared = withRealQuotes(shared, extra, Date.now());
+  }
+  const symbols = syntheticRows(Object.keys(shared.display));
 
   const full = !opts.since || opts.epoch !== shared.epoch;
   const logs = opts.noLogs ? [] : await readLogs(opts.accountId, full ? 0 : (opts.since ?? 0));
@@ -194,7 +240,7 @@ export async function runCycle(opts: CycleOptions): Promise<TerminalSnapshot> {
   const remote = publicRemote(shared.remote);
   return { accountId: opts.accountId, shared: { ...shared, remote: remote ? { ...remote, config: {
     ...remote.config, historyDeposit: totals.deposit, charge: totals.withdrawal, balance: totals.balance,
-  } } : null }, logs, full, serverTime: Date.now(), result };
+  } } : null }, logs, full, serverTime: Date.now(), result, ...(symbols.length ? { symbols } : {}) };
 }
 
 export async function loadPositionTickets(accountId: string): Promise<number[]> {

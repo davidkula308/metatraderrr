@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Crosshair } from "lucide-react";
 import { toast } from "sonner";
-import { getSpec, shownAsk, TIMEFRAMES, SYMBOLS } from "@/lib/market/symbols";
+import { getSpec, isSynthetic, minLot, shownAsk, TIMEFRAMES } from "@/lib/market/symbols";
+import { useSymbolGroup, type SymbolGroup } from "@/lib/market/use-symbols";
+import { SymbolGroupTabs } from "../SymbolPicker";
 import { dispatch, getState, setState, useTerminal } from "@/lib/trading/store";
 import { cn } from "@/lib/utils";
 import { CandleChart } from "../CandleChart";
@@ -35,13 +37,15 @@ export function ChartsScreen() {
   const [panel, setPanel] = useState(true);
   const [tfOpen, setTfOpen] = useState(false);
   const [symOpen, setSymOpen] = useState(false);
+  const [symGroup, setSymGroup] = useState<SymbolGroup>(isSynthetic(symbol) ? "deriv" : "pairs");
+  const symList = useSymbolGroup(symGroup);
   const [indOpen, setIndOpen] = useState(false);
   const [objOpen, setObjOpen] = useState(false);
 
   const setLot = (v: number) =>
     setState((st) => ({
       ...st,
-      chart: { ...st.chart, lot: Math.max(0.01, Math.min(100, Math.round(v * 100) / 100)) },
+      chart: { ...st.chart, lot: Math.max(minLot(st.chart.symbol), Math.min(100, Math.round(v * 100) / 100)) },
     }));
 
   const trade = (side: "buy" | "sell") => {
@@ -269,8 +273,9 @@ export function ChartsScreen() {
       )}
       {symOpen && (
         <BottomSheet title="Symbols" onClose={() => setSymOpen(false)}>
+          <SymbolGroupTabs value={symGroup} onChange={setSymGroup} className="mx-5 mb-1" />
           <div className="py-1">
-            {SYMBOLS.map((sp) => (
+            {symList.map((sp) => (
               <button
                 key={sp.name}
                 onClick={() => {

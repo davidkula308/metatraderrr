@@ -1,4 +1,4 @@
-import { getSpec, point, SYMBOLS } from "@/lib/market/symbols";
+import { acceptedLot, getSpec, point, SYMBOLS } from "@/lib/market/symbols";
 import { closePrice, marginFor, openPrice, positionProfit, rateToUSD, round2, summarize, type PriceMap, type Side } from "./calc";
 import type { AdminConfig, Position, Quote, TerminalState } from "./types";
 import { accountFunding } from "./funding";
@@ -79,7 +79,7 @@ export function initialState(now = Date.now()): TerminalState {
 }
 
 /** Recompute the displayed quotes (real price + simulation offset). */
-export function computeDisplay(s: TerminalState): Record<string, Quote> {
+export function computeDisplay(s: Pick<TerminalState, "real" | "display" | "offsets">): Record<string, Quote> {
   const out: Record<string, Quote> = {};
   for (const [sym, r] of Object.entries(s.real)) {
     const spec = getSpec(sym);
@@ -89,7 +89,7 @@ export function computeDisplay(s: TerminalState): Record<string, Quote> {
     out[sym] = {
       symbol: sym,
       bid,
-      ask: Number((bid + spec.spread * point(spec)).toFixed(spec.digits)),
+      ask: Number((bid + (r.ask !== undefined ? Math.max(0, r.ask - r.bid) : spec.spread * point(spec))).toFixed(spec.digits)),
       prevClose: r.prevClose,
       high: Math.max(r.high, bid),
       low: Math.min(r.low, bid),
@@ -119,13 +119,15 @@ export function openPosition(
   s: TerminalState,
   symbol: string,
   side: Side,
-  volume: number,
+  requested: number,
   now: number,
   sim = false,
 ): { state: TerminalState; ticket: number | null } {
-  const q = s.display[symbol];
-  if (!q || volume <= 0) return { state: s, ticket: null };
+  // An unknown name is refused here; it is never priced as another instrument.
   const spec = getSpec(symbol);
+  const q = s.display[symbol];
+  if (!q || requested <= 0) return { state: s, ticket: null };
+  const volume = acceptedLot(symbol, requested);
   const price = slip(openPrice(side, q), spec.digits);
   const summary = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
   const required = marginFor(spec, volume, price, s.account.leverage, s.display);

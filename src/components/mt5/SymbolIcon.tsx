@@ -21,8 +21,27 @@ function Coin({ ccy, size, pos }: { ccy: string; size: number; pos: "a" | "b" })
   );
 }
 
+/** Short badge text for a Deriv index: V75, B1K, C500, J25, S100. */
+export function syntheticBadge(name: string): string {
+  const n = /(\d+)/.exec(name)?.[1];
+  const num = n ? (Number(n) >= 1000 ? `${Number(n) / 1000}K` : n) : "";
+  return `${name.trim().charAt(0).toUpperCase()}${num}`;
+}
+
 export function SymbolIcon({ symbol, size = 40 }: { symbol: string; size?: number }) {
   const spec = getSpec(symbol);
+  if (spec.kind === "synthetic") {
+    const text = syntheticBadge(symbol);
+    return (
+      <span
+        aria-label={symbol}
+        className="font-num inline-grid shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary"
+        style={{ width: size, height: size, fontSize: Math.round(size * (text.length > 3 ? 0.3 : 0.36)) }}
+      >
+        {text}
+      </span>
+    );
+  }
   const s = Math.round(size * 0.62);
   return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }} aria-label={symbol}>

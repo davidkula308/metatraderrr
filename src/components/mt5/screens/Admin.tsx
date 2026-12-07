@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, Link } from "@tanstack/react-router";
 import { Pause, Play, Square, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { getSpec, SYMBOLS } from "@/lib/market/symbols";
+import { getSpec, minLot } from "@/lib/market/symbols";
+import { SymbolSelect } from "../SymbolPicker";
 import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import { computeStartAt, batchTarget } from "@/lib/trading/engine";
 import { dispatch, isAdminUnlocked, nowMs, patchAccount, patchAdmin, useTerminal } from "@/lib/trading/store";
@@ -413,18 +414,17 @@ function AdminPanel() {
               <NumInput value={a.trades} min={1} onChange={(v) => patchAdmin({ trades: Math.max(1, Math.round(v)) })} />
             </Field>}
             <Field label="Lot size">
-              <NumInput value={a.lot} step={0.01} min={0.01} onChange={(v) => patchAdmin({ lot: Math.max(0.01, Math.round(v * 100) / 100) })} />
+              <NumInput value={a.lot} step={0.01} min={minLot(a.symbol)} onChange={(v) => patchAdmin({ lot: Math.max(minLot(a.symbol), Math.round(v * 100) / 100) })} />
             </Field>
           </div>
           <Field label="Pair">
-            <select value={a.symbol} onChange={(ev) => patchAdmin({ symbol: ev.target.value })} className="h-11 w-full rounded-lg border border-input bg-background px-2 font-condensed text-[16px]">
-              {SYMBOLS.map((x) => (
-                <option key={x.name} value={x.name}>
-                  {x.name} – {x.description}
-                </option>
-              ))}
-            </select>
+            <SymbolSelect value={a.symbol} onChange={(symbol) => patchAdmin({ symbol })} label="Pair" />
           </Field>
+          {spec.kind === "synthetic" && (
+            <p className="text-[13px] text-muted-foreground">
+              Smallest lot for {a.symbol}: {minLot(a.symbol)}. A smaller lot is raised to it.
+            </p>
+          )}
           <div className="flex items-center justify-between rounded-lg bg-section px-3 py-2">
             <span className="font-condensed text-[16px] font-semibold">{a.symbol} live</span>
             <span className="font-num text-[16px]">

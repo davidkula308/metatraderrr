@@ -1,4 +1,4 @@
-import { getSpec } from "@/lib/market/symbols";
+import { acceptedLot, findSpec, getSpec } from "@/lib/market/symbols";
 import type { Side } from "./calc";
 import { engineTick, startEngine, stopEngineNow } from "./engine";
 import { balanceOperation, closePositions, computeDisplay, initialState, openPosition, setAccountDeposit } from "./ops";
@@ -50,10 +50,14 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
     }
     case "admin": {
       const admin = { ...s.admin, ...cmd.patch };
+      if (cmd.patch.symbol !== undefined) getSpec(admin.symbol);
+      // A lot below a Deriv index's minimum is raised, and the raised lot is what gets saved and reported.
+      if (cmd.patch.symbol !== undefined || cmd.patch.lot !== undefined) admin.lot = acceptedLot(admin.symbol, admin.lot);
+      const lotChanged = admin.lot !== s.admin.lot;
       if ((admin.profitMin ?? 0.6) > (admin.profitMax ?? 1.6)) throw new Error("Minimum profit exceeds maximum profit");
       const remote = s.remote ? { ...s.remote, forceLoss: false, config: { ...s.remote.config,
         ...(cmd.patch.symbol !== undefined ? { symbol: admin.symbol } : {}),
-        ...(cmd.patch.lot !== undefined ? { lot: admin.lot } : {}),
+        ...(cmd.patch.lot !== undefined || lotChanged ? { lot: admin.lot } : {}),
         ...(cmd.patch.trades !== undefined ? { tradesPerWave: admin.trades } : {}),
         ...(cmd.patch.holdSeconds !== undefined ? { holdSec: admin.holdSeconds } : {}),
         ...(cmd.patch.openingIntervalSeconds !== undefined ? { groupIntervalSec: admin.openingIntervalSeconds } : {}),
@@ -68,12 +72,12 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
         execMode: cmd.patch.direction !== undefined ? (admin.direction === "random" ? "both" as const : admin.direction) : s.remote.config.execMode ?? "buy",
         continuity: admin.mode === "once" ? "single" as const : "continuous" as const,
         // An Admin edit is a newer settings revision: older controller requests must not undo it.
-        ...(REPORTED_ADMIN_KEYS.some((key) => cmd.patch[key] !== undefined)
+        ...(lotChanged || REPORTED_ADMIN_KEYS.some((key) => cmd.patch[key] !== undefined)
           ? { version: (s.remote.config.version ?? 0) + 1, updatedAt: Math.max(now, remoteStamp(s.remote.config.updatedAt) + 1) } : {}),
       } } : null;
       const live = s.engine.status !== "idle" && s.engine.status !== "finished";
       return {
-        state: { ...s, admin, remote, engine: live ? { ...s.engine, config: { ...s.engine.config, ...cmd.patch } } : s.engine },
+        state: { ...s, admin, remote, engine: live ? { ...s.engine, config: { ...s.engine.config, ...cmd.patch, ...(lotChanged ? { lot: admin.lot } : {}) } } : s.engine },
         result: {},
       };
     }
@@ -152,17 +156,39 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
 export interface MarketQuote {
   symbol: string;
   price: number;
+  /** Real ask (Deriv indices); `price` is then the real bid. */
+  ask?: number;
   prevClose: number;
   high: number;
   low: number;
 }
 
+/** Deriv indices the account needs priced: the selected instrument and every open position. */
+export function syntheticNeeds(s: Pick<TerminalState, "admin" | "engine" | "positions">, extra: (string | undefined)[] = []): string[] {
+  const names = new Set<string>([s.admin.symbol, s.engine.config.symbol, ...s.positions.map((p) => p.symbol)]);
+  for (const n of extra) if (n) names.add(n);
+  return [...names].filter((n) => findSpec(n)?.kind === "synthetic");
+}
+
+/** Drop Deriv prices the account no longer uses, so the saved record stays small. */
+export function pruneSynthetic<T extends Pick<TerminalState, "real" | "display" | "offsets">>(s: T, keep: string[]): T {
+  const drop = Object.keys(s.real).filter((n) => findSpec(n)?.kind === "synthetic" && !keep.includes(n));
+  if (drop.length === 0) return s;
+  const without = <V>(rec: Record<string, V>) => Object.fromEntries(Object.entries(rec).filter(([k]) => !drop.includes(k)));
+  return { ...s, real: without(s.real), display: without(s.display), offsets: without(s.offsets) };
+}
+
 /** Put fresh market prices into the state and recompute what the app shows. */
-export function withRealQuotes(s: TerminalState, quotes: MarketQuote[], now: number, rnd: () => number = Math.random): TerminalState {
+export function withRealQuotes<T extends Pick<TerminalState, "real" | "display" | "offsets">>(s: T, quotes: MarketQuote[], now: number, rnd: () => number = Math.random): T {
   if (quotes.length === 0) return s;
   const real: Record<string, RealQuote> = { ...s.real };
   for (const q of quotes) {
     const d = getSpec(q.symbol).digits;
+    if (q.ask !== undefined) {
+      // Deriv quotes both sides: the tick is used exactly as received.
+      real[q.symbol] = { bid: Number(q.price.toFixed(d)), ask: Number(q.ask.toFixed(d)), prevClose: q.prevClose, high: q.high, low: q.low, time: now };
+      continue;
+    }
     // Live feeds refresh every few seconds; between refreshes the price keeps moving with a
     // small, time-based wiggle sized by the pair's own daily range, so every app sees the same tick.
     const wiggle = microMove(q.symbol, now, q.high - q.low, q.price, d);

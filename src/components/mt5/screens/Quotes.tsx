@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { getSpec, point, shownAsk } from "@/lib/market/symbols";
+import { findSpec, getSpec, minLot, point, shownAsk } from "@/lib/market/symbols";
 import { setState, useTerminal } from "@/lib/trading/store";
 import type { Quote } from "@/lib/trading/types";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,9 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
   const changeCls = pct >= 0 ? "text-up" : "text-down";
   const priceCls = q.dir < 0 ? "text-down" : "text-up";
   const spread = Math.round((shownAsk(q) - q.bid) / pt);
+  // Deriv index names and prices are longer than a pair's: slightly smaller so both prices still fit.
+  const long = spec.kind === "synthetic";
+  const priceSize = long ? "text-[19px]" : "text-[24px]";
   return (
     <div className="flex items-center gap-3 px-3 py-2.5 press" onClick={edit ? undefined : onTap}>
       {edit && (
@@ -40,14 +43,14 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
         <div className={cn("font-num text-[13px]", changeCls)}>
           {pct.toFixed(2)}% <span>{pts > 0 ? `+${pts}` : pts}</span>
         </div>
-        <div className="font-condensed text-[18px] font-semibold leading-tight text-foreground">{q.symbol}</div>
+        <div className={cn("font-condensed font-semibold leading-tight text-foreground", long ? "text-[15px]" : "text-[18px]")}>{q.symbol}</div>
         <div className="font-num flex items-center gap-1 text-[13px] text-muted-foreground">
           {hhmmss(q.time)} <SpreadIcon /> {spread}
         </div>
       </div>
       <div className="grid shrink-0 grid-cols-2 gap-x-3 text-right">
-        <BigPrice price={q.bid} digits={spec.digits} className={cn("justify-end text-[24px] font-semibold", priceCls)} />
-        <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("justify-end text-[24px] font-semibold", priceCls)} />
+        <BigPrice price={q.bid} digits={spec.digits} className={cn("justify-end font-semibold", priceSize, priceCls)} />
+        <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("justify-end font-semibold", priceSize, priceCls)} />
         <span className="font-num mt-1 text-[12px] text-muted-foreground">L: {q.low.toFixed(spec.digits)}</span>
         <span className="font-num mt-1 text-[12px] text-muted-foreground">H: {q.high.toFixed(spec.digits)}</span>
       </div>
@@ -62,7 +65,7 @@ export function QuotesScreen() {
   const [menu, setMenu] = useState<string | null>(null);
   const [props, setProps] = useState<string | null>(null);
   const [stats, setStats] = useState<string | null>(null);
-  const rows = s.quotesList.map((sym) => s.display[sym]).filter((q): q is Quote => !!q);
+  const rows = s.quotesList.map((sym) => s.display[sym]).filter((q): q is Quote => !!q && !!findSpec(q.symbol));
 
   return (
     <Page>
@@ -123,7 +126,7 @@ function PropertiesSheet({ symbol, onClose }: { symbol: string; onClose: () => v
         <Row label="Spread" value="floating" />
         <Row label="Margin currency" value={spec.base} />
         <Row label="Profit currency" value={spec.quote} />
-        <Row label="Minimal volume" value="0.01" />
+        <Row label="Minimal volume" value={String(minLot(symbol))} />
         <Row label="Maximal volume" value="100.00" />
         <Row label="Volume step" value="0.01" />
         <Row label="Execution" value="Market" />

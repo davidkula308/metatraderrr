@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { sendCommand, syncTerminal } from "@/lib/trading/terminal.functions";
+import { getSyntheticSymbols } from "@/lib/market/market.functions";
+import { registerSynthetic } from "@/lib/market/symbols";
 import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
 import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snapshot } from "@/lib/trading/store";
@@ -42,6 +44,11 @@ export function TerminalRunner() {
 
   const syncFn = useServerFn(syncTerminal);
   const sendFn = useServerFn(sendCommand);
+  const symbolsFn = useServerFn(getSyntheticSymbols);
+  // Deriv's current index list; the bundled list is used until (or unless) it arrives.
+  useEffect(() => {
+    symbolsFn().then((r) => registerSynthetic(r.symbols), () => undefined);
+  }, [symbolsFn]);
 
   useEffect(() => {
     hydrate();

@@ -2,14 +2,18 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Command } from "./commands";
 import { requireLicense } from "@/lib/licensing/middleware";
+import { resolveSymbol } from "@/lib/market/symbols";
 
 const ADMIN_CODE = "4030";
 
 const duration = z.object({ value: z.number().min(0).max(100000), unit: z.enum(["seconds", "minutes", "hours"]) });
 
+/** A pair or a Deriv index name; the command itself refuses a name the symbol list does not know. */
+const symbolName = z.string().min(3).max(60);
+
 const adminPatch = z
   .object({
-    symbol: z.string().min(3).max(12),
+    symbol: symbolName,
     trades: z.number().int().min(1).max(100),
     lot: z.number().min(0.01).max(100),
     holdSeconds: z.number().min(0).max(604_800),
@@ -46,7 +50,7 @@ const adminPatch = z
   .partial();
 
 const command = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("open"), symbol: z.string().min(3).max(12), side: z.enum(["buy", "sell"]), volume: z.number().min(0.01).max(100) }),
+  z.object({ t: z.literal("open"), symbol: symbolName, side: z.enum(["buy", "sell"]), volume: z.number().min(0.01).max(100) }),
   z.object({ t: z.literal("close"), tickets: z.array(z.number().int()).max(500) }),
   z.object({ t: z.literal("admin"), patch: adminPatch }),
   z.object({
@@ -64,7 +68,21 @@ const command = z.discriminatedUnion("t", [
   z.object({ t: z.literal("reset"), value: z.number().positive().max(1_000_000_000) }),
 ]);
 
-const syncInput = z.object({ since: z.number().int().min(0), epoch: z.number().int().min(0) });
+const syncInput = z.object({
+  since: z.number().int().min(0), epoch: z.number().int().min(0),
+  /** Deriv indices this phone is showing (quotes list, chart, order ticket). */
+  watch: z.array(z.string().max(60)).max(40).optional(),
+});
+
+/** A name the saved list does not know may be a new Deriv index: read Deriv's list once before the command runs. */
+async function knowSymbols(d: unknown) {
+  const cmd = (d as { cmd?: { symbol?: unknown; patch?: { symbol?: unknown } } } | null)?.cmd;
+  const names = [cmd?.symbol, cmd?.patch?.symbol].filter((n): n is string => typeof n === "string" && n.length <= 60);
+  if (names.some((n) => !resolveSymbol(n))) {
+    const { loadDerivSymbols } = await import("@/lib/market/deriv.server");
+    await loadDerivSymbols(true);
+  }
+}
 
 /** Refresh prices, advance the shared simulation and return the latest account. */
 export const syncTerminal = createServerFn({ method: "POST" })
@@ -72,7 +90,7 @@ export const syncTerminal = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => syncInput.parse(d))
   .handler(async ({ data, context }) => {
     const { runCycle } = await import("./terminal.server");
-    return runCycle({ accountId: context.accountId, since: data.since, epoch: data.epoch });
+    return runCycle({ accountId: context.accountId, since: data.since, epoch: data.epoch, ...(data.watch ? { watch: data.watch } : {}) });
   });
 
 /** Run one trade or admin action on the shared account. */
@@ -83,8 +101,9 @@ export const sendCommand = createServerFn({ method: "POST" })
     const { needsAdmin } = await import("./commands");
     const cmd = data.cmd as Command;
     if (needsAdmin(cmd) && data.code !== ADMIN_CODE) throw new Error("Admin code required");
+    await knowSymbols(data);
     const { runCycle } = await import("./terminal.server");
-    return runCycle({ accountId: context.accountId, cmd, since: data.since, epoch: data.epoch });
+    return runCycle({ accountId: context.accountId, cmd, since: data.since, epoch: data.epoch, ...(data.watch ? { watch: data.watch } : {}) });
   });
 
 /** Remove every deposit/withdrawal record, then add one deposit record equal to the current balance. */

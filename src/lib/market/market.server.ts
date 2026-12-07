@@ -5,6 +5,8 @@ const UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Geck
 export interface RealQuote {
   symbol: string;
   price: number;
+  /** Real ask, when the source quotes both sides (Deriv indices). */
+  ask?: number;
   prevClose: number;
   high: number;
   low: number;
@@ -386,6 +388,13 @@ export async function fetchCandles(symbol: string, tf: Timeframe): Promise<Candl
   const key = `${symbol}:${tf}`;
   const cached = candleCache.get(key);
   if (cached && Date.now() - cached.at < 10_000) return cached.data;
+
+  if (getSpec(symbol).kind === "synthetic") {
+    const { fetchDerivCandles } = await import("./deriv.server");
+    const bars = await fetchDerivCandles(symbol, tf);
+    if (bars.length > 0) candleCache.set(key, { at: Date.now(), data: bars });
+    return bars.length > 0 ? bars : (cached?.data ?? []);
+  }
 
   // Real market history first: exchange candles for BTCUSD, the bank feed for everything else.
   let out = symbol === "BTCUSD" ? await fetchBinanceCandles(symbol, tf) : [];

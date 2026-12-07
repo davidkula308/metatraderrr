@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import { applyCommand, mergeLogs, type Command, type CommandResult, type LogEntry, type SharedState } from "./commands";
 import { initialState } from "./ops";
 import { scalpMark } from "./scalp";
-import type { Account, AdminConfig, TerminalState } from "./types";
+import type { Account, AdminConfig, Quote, TerminalState } from "./types";
+import { findSpec, registerSynthetic, type SyntheticRow } from "@/lib/market/symbols";
 
 /**
  * Client copy of the shared terminal. The account, trades and admin settings come from the
@@ -104,12 +105,33 @@ export interface Snapshot {
   full: boolean;
   serverTime: number;
   result: CommandResult | null;
+  symbols?: SyntheticRow[];
 }
 
 interface Transport {
-  sync: (d: { since: number; epoch: number }) => Promise<Snapshot>;
-  send: (d: { since: number; epoch: number; cmd: Command; code?: string }) => Promise<Snapshot>;
+  sync: (d: { since: number; epoch: number; watch?: string[] }) => Promise<Snapshot>;
+  send: (d: { since: number; epoch: number; cmd: Command; code?: string; watch?: string[] }) => Promise<Snapshot>;
 }
+
+const extraWatch = new Map<string, number>();
+/** Keep a symbol priced while a screen outside the quotes list and chart shows it (the order ticket). */
+export function watchSymbol(name: string) {
+  extraWatch.set(name, (extraWatch.get(name) ?? 0) + 1);
+  return () => {
+    const left = (extraWatch.get(name) ?? 1) - 1;
+    if (left > 0) extraWatch.set(name, left);
+    else extraWatch.delete(name);
+  };
+}
+/** Deriv indices this phone is showing; the account's own instrument and positions are priced anyway. */
+export function watchedSynthetics(): string[] {
+  const names = new Set([...state.quotesList, state.chart.symbol, ...extraWatch.keys()]);
+  return [...names].filter((n) => findSpec(n)?.kind === "synthetic").slice(0, 40);
+}
+const watchField = () => {
+  const watch = watchedSynthetics();
+  return watch.length ? { watch } : {};
+};
 
 let transport: Transport | null = null;
 let cursor = 0;
@@ -144,8 +166,12 @@ export type SavedView = Pick<
 >;
 
 /** Show what was saved last time until the server answers; never replaces a server update. */
-export function restoreSavedView(saved: SavedView) {
+export function restoreSavedView(input: SavedView) {
+  let saved = input;
   if (snapshotAccount !== undefined || state.hydrated) return false;
+  // A saved symbol this version does not know yet waits for the server's answer.
+  const known = <V>(rec: Record<string, V> | undefined) => Object.fromEntries(Object.entries(rec ?? {}).filter(([k]) => findSpec(k)));
+  saved = { ...saved, positions: (saved.positions ?? []).filter((p) => findSpec(p.symbol)), real: known(saved.real), display: known(saved.display), offsets: known(saved.offsets) };
   setState((s) => ({
     ...s,
     account: { ...s.account, ...saved.account },
@@ -166,7 +192,20 @@ export function applySnapshot(snap: Snapshot) {
   const switched = snap.accountId !== undefined && snap.accountId !== snapshotAccount;
   if (switched) cursor = 0;
   snapshotAccount = snap.accountId;
+  if (snap.symbols?.length) registerSynthetic(snap.symbols);
   setState((s) => {
+    // Watched Deriv prices are not part of the saved account: keep the last one through a missed refresh
+    // and work out the tick direction against what this phone showed before.
+    const display: Record<string, Quote> = { ...snap.shared.display };
+    const real = { ...snap.shared.real };
+    for (const sym of watchedSynthetics()) {
+      const before = s.display[sym];
+      const now = display[sym];
+      if (!before) continue;
+      if (!now) { display[sym] = before; if (s.real[sym]) real[sym] = s.real[sym]; }
+      else if (now.dir === 0) display[sym] = { ...now, dir: now.bid > before.bid ? 1 : now.bid < before.bid ? -1 : before.dir };
+    }
+    snap = { ...snap, shared: { ...snap.shared, display, real } };
     const base = snap.full || switched ? { deals: [], orders: [], history: [], journal: [] } : s;
     // The server marked these trades at its own moment; re-mark for this phone's current step so a
     // late reply never flashes an older value between two steps of the saved speed.
@@ -183,7 +222,7 @@ export async function syncNow() {
   if (!transport || pending > 0) return;
   const seq = mutationSeq;
   const sent = Date.now();
-  const snap = await transport.sync({ since: cursor, epoch: state.epoch });
+  const snap = await transport.sync({ since: cursor, epoch: state.epoch, ...watchField() });
   if (pending > 0 || seq !== mutationSeq) return;
   learnClock(snap.serverTime - (sent + Date.now()) / 2, Date.now() - sent);
   applySnapshot(snap);
@@ -196,7 +235,7 @@ function send(cmd: Command): Promise<CommandResult | null> {
     try {
       if (!transport) throw new Error("Not connected");
       const code = getAdminCode();
-      const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}) });
+      const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}), ...watchField() });
       mutationSeq++;
       applySnapshot(snap);
       return snap.result ?? {};
