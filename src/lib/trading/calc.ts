@@ -29,6 +29,27 @@ export function openPrice(side: Side, p: PriceLike): number {
   return side === "buy" ? p.ask : p.bid;
 }
 
+/**
+ * Current price shown beside an open trade. Trades being marked share one price per pair
+ * and direction: the lot-weighted average of their own marks, so it moves in step with
+ * their profit and at the same pace. Display only; fills and settlement never read it.
+ */
+export function shownTradePrice(
+  pos: { symbol: string; type: Side; markPrice?: number },
+  positions: { symbol: string; type: Side; volume: number; markPrice?: number }[],
+  quote: PriceLike | undefined,
+): number | undefined {
+  if (pos.markPrice === undefined) return quote ? closePrice(pos.type, quote) : undefined;
+  let sum = 0;
+  let lots = 0;
+  for (const x of positions) {
+    if (x.symbol !== pos.symbol || x.type !== pos.type || x.markPrice === undefined) continue;
+    sum += x.markPrice * x.volume;
+    lots += x.volume;
+  }
+  return lots > 0 ? sum / lots : pos.markPrice;
+}
+
 export function positionProfit(
   pos: { symbol: string; type: Side; volume: number; openPrice: number; markPrice?: number },
   current: number,
