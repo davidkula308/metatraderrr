@@ -1,10 +1,18 @@
 import { z } from 'zod';
 import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
-import { hex, sha } from './crypto';
+import { hex, normalizeLicenseCredential, sha } from './crypto';
 import { brokerAuthorized } from '@/lib/trading/broker-feed.server';
 import { decryptLicenseKey, encryptLicenseKey } from './key-vault.server';
 
-export const redeemInput = z.object({ target: z.enum(['remote', 'exness', 'binance']), code: z.string().trim().toUpperCase().pipe(z.string().regex(/^MT5-LINK-[A-F0-9]{32}$/)) });
+const TARGET_ALIASES: Record<string, string> = { broker: 'exness', binancee: 'binance', bot: 'remote', hft: 'remote' };
+/** Apps forward what the customer pasted: a label, line breaks or mobile dashes must not make a valid code unreadable. */
+export function normalizeLinkCode(value: string) {
+  const text = normalizeLicenseCredential(value);
+  const found = [...new Set(text.match(/MT5-LINK-[A-F0-9]{32}/g) ?? [])];
+  return found.length === 1 ? found[0] ?? text : text;
+}
+const linkTarget = z.string().max(40).transform(value => { const name = value.trim().toLowerCase(); return TARGET_ALIASES[name] ?? name; }).pipe(z.enum(['remote', 'exness', 'binance']));
+export const redeemInput = z.object({ target: linkTarget, code: z.string().max(400).transform(normalizeLinkCode).pipe(z.string().regex(/^MT5-LINK-[A-F0-9]{32}$/)) });
 const claimed = z.object({ accountId: z.uuid(), licenseVersion: z.number().int(), encryptedToken: z.string(), scope: z.enum(['remote', 'broker-write', 'crypto-read']), sourceAccount: z.string().nullable(), usesRemaining: z.number().int().nonnegative() });
 const pairingFailure = z.object({ error: z.enum(['code_used_or_expired', 'wrong_target', 'customer_account_unavailable', 'customer_service_unavailable']) });
 
@@ -12,7 +20,11 @@ const pairingFailure = z.object({ error: z.enum(['code_used_or_expired', 'wrong_
 export async function redeemPairing(request: Request, body: unknown): Promise<Response> {
   const headers = { 'Cache-Control': 'no-store' };
   const parsed = redeemInput.safeParse(body);
-  if (!parsed.success) return Response.json({ ok: false, error: 'invalid_link_request' }, { status: 400, headers });
+  if (!parsed.success) {
+    // Paths and codes only: a refused request must be diagnosable without recording what was pasted.
+    console.warn('link code request refused', parsed.error.issues.map(issue => `${issue.path.join('.') || 'body'}:${issue.code}`).join(','));
+    return Response.json({ ok: false, error: 'invalid_link_request' }, { status: 400, headers });
+  }
   const { target, code } = parsed.data;
   const key = target === 'remote' ? process.env['REMOTE_CONTROL_KEY'] : target === 'exness' ? process.env['BROKER_KEY'] : process.env['BINANCEE_SIMULATOR_READ_KEY'];
   if (!await brokerAuthorized(request, key)) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers });
