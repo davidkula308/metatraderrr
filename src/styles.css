@@ -4,6 +4,29 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Locally bundled, iPhone-only face: reopening does not depend on Google Fonts. */
+@font-face {
+  font-family: "MT5 iPhone Condensed";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/roboto-condensed/files/roboto-condensed-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "MT5 iPhone Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/roboto-condensed/files/roboto-condensed-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "MT5 iPhone Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff2") format("woff2");
+}
+
 @theme inline {
   --font-sans: "Roboto", system-ui, sans-serif;
   --font-condensed: "Roboto Condensed", "Roboto", system-ui, sans-serif;
@@ -163,9 +186,9 @@
 
 /* Device-local iPhone presentation; account and trading data stay unchanged. */
 .ios-interface {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  /* MT5 for iPhone renders symbols, prices and profits in a bold condensed face. */
-  --font-condensed: "Roboto Condensed", "Arial Narrow", -apple-system, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
+  /* Reference uses regular system text and bold condensed trade figures. */
+  --font-condensed: "MT5 iPhone Condensed", "Arial Narrow", sans-serif;
   --ios-surface: oklch(0.967 0.006 285);
   --ios-selected: oklch(0.935 0 0);
   --ios-nav-surface: var(--background);
@@ -199,7 +222,7 @@
 .ios-interface .position-comma { display: none; }
 .ios-interface .position-title { font-size: 20px; font-weight: var(--font-weight-bold); }
 .ios-interface .position-title > span { font-weight: var(--font-weight-bold); }
-.ios-interface .position-prices { font-family: var(--font-sans); font-size: 18px; }
+.ios-interface .position-prices { font-family: var(--font-sans); font-size: 18px; font-weight: var(--font-weight-normal); }
 .ios-interface .position-profit { font-size: 25px; font-weight: var(--font-weight-bold); }
 .ios-interface .positions-heading > span:first-child { font-size: 18px; font-weight: var(--font-weight-bold); color: var(--foreground); }
 .ios-interface .app-topbar { position: relative; height: 64px; padding: 8px 16px; }
@@ -214,7 +237,7 @@
   background: var(--ios-nav-surface);
   box-shadow: var(--ios-nav-shadow);
 }
-.ios-interface .app-bottom-nav a { min-width: 0; gap: 3px; padding: 2px; border-radius: 999px; font-size: 12px; line-height: 16px; letter-spacing: 0; font-weight: var(--font-weight-semibold); }
+.ios-interface .app-bottom-nav a { min-width: 0; gap: 3px; padding: 2px; border-radius: 999px; font-size: 12px; line-height: 16px; letter-spacing: 0; font-weight: var(--font-weight-medium); }
 .ios-interface .app-bottom-nav a svg { width: 24px; height: 24px; flex-shrink: 0; color: inherit; }
 .ios-interface .app-bottom-nav a span { white-space: nowrap; }
 .ios-interface .app-bottom-nav a.text-primary { background: var(--ios-nav-selected); color: var(--ios-nav-active); }
@@ -232,7 +255,8 @@
 .ios-interface .trade-summary { border: 0; padding-top: 8px; }
 .ios-interface .trade-summary > div { min-height: 25px; }
 .ios-interface .trade-summary span:not(.dotted-leader) { font-size: 18px; }
-.ios-interface .trade-summary > div > span:first-child { font-weight: var(--font-weight-medium); }
+.ios-interface .trade-summary > div > span:first-child { font-family: var(--font-sans); font-weight: var(--font-weight-normal); }
+.ios-interface .trade-summary > div > span:last-child { font-family: var(--font-sans); font-weight: var(--font-weight-medium); }
 .ios-free-margin-label { display: none; }
 .ios-interface .ios-free-margin-label { display: inline; }
 .ios-interface .android-free-margin-label { display: none; }
