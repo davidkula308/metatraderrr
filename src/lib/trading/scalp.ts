@@ -4,8 +4,8 @@ import type { Side } from "./calc";
 import type { AdminConfig, Position, TerminalState } from "./types";
 
 /** Simulated trades stay open briefly, but long enough to appear on a live screen. */
-export const MAX_LIFE_MS = 4600;
-export const MIN_LIFE_MS = 3400;
+export const MAX_LIFE_MS = 5400;
+export const MIN_LIFE_MS = 4000;
 /** Winning trades show profit from their first mark unless Admin sets a loss phase. */
 export const LOSS_PHASE_MS = 0;
 
@@ -47,9 +47,14 @@ export function autoGroupSize(cfg: AdminConfig, rnd: () => number = Math.random)
   return cfg.openStyle === "batch" ? Math.max(1, Math.min(50, Math.round(cfg.batchSize ?? 6))) : rollingGroupSize(rnd);
 }
 
+/** With no cooldown saved, every group is followed by a short automatic pause so profit builds at a calmer rate. */
+export function autoBreather(cfg: AdminConfig, rnd: () => number = Math.random): number {
+  return Math.round(cfg.cooldownAfter ?? 0) > 0 ? 0 : 500 + Math.round(rnd() * 500);
+}
+
 /** Delay after an entry; batches open together, and a cooldown follows every N entries. */
 export function autoGap(cfg: AdminConfig, opened: number, left: number, rnd: () => number = Math.random): number {
-  let gap = left > 0 ? (cfg.openStyle === "batch" ? 0 : 100) : rollingGap(rnd);
+  let gap = left > 0 ? (cfg.openStyle === "batch" ? 0 : 100) : rollingGap(rnd) + autoBreather(cfg, rnd);
   const every = Math.round(cfg.cooldownAfter ?? 0);
   if (every > 0 && opened > 0 && opened % every === 0) gap += Math.max(0, cfg.cooldownSeconds ?? 7) * 1000;
   return gap;
@@ -66,7 +71,7 @@ export function phasedLife(cfg: AdminConfig): { life: number; lossMs: number } |
   const lossMs = Math.max(0, cfg.lossSeconds) * 1000;
   return { lossMs, life: Math.max(200, lossMs + cfg.profitSeconds * 1000) };
 }
-export function rollingLife(rnd: () => number = Math.random): number { return 1500 + Math.round(rnd() * 500); }
+export function rollingLife(rnd: () => number = Math.random): number { return 2200 + Math.round(rnd() * 800); }
 
 /**
  * Only an explicit mixed outcome selects losses: three wins then one small loss by default,

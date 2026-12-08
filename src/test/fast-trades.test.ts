@@ -4,7 +4,7 @@ import { initialState } from "@/lib/trading/ops";
 import { applyRemoteConfig } from "@/lib/trading/remote";
 import { startEngine } from "@/lib/trading/engine";
 import type { TerminalState } from "@/lib/trading/types";
-import { scalpOpen, scalpStep, scalpTarget } from "@/lib/trading/scalp";
+import { BASE_MARK_MS, scalpOpen, scalpStep, scalpTarget } from "@/lib/trading/scalp";
 import { accountTargetReached } from "@/lib/trading/engine";
 import { positionProfit, summarize } from "@/lib/trading/calc";
 
@@ -25,8 +25,8 @@ function checkRules(s: TerminalState) {
   const batch = s.history.slice(0, 8);
   expect(batch.length).toBe(8);
   for (const h of batch) {
-    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(3400);
-    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(4600);
+    expect(h.closeTime - h.openTime).toBeGreaterThanOrEqual(4000);
+    expect(h.closeTime - h.openTime).toBeLessThanOrEqual(5400);
     if (h.profit > 0) {
       expect(h.profit).toBeGreaterThanOrEqual(0.6);
       expect(h.profit).toBeLessThanOrEqual(1.6);
@@ -87,7 +87,8 @@ describe("fast simulated trades", () => {
     const first = opened.positions[0];
     if (!first) throw new Error("Missing position");
     const life = (first.closeAt ?? now) - first.openTime;
-    for (let age = Math.ceil(life * 0.86); age < life; age += 35) {
+    // The value on screen can be one mark step old, so the profit-only stretch is checked after that step.
+    for (let age = Math.ceil(life * 0.86) + BASE_MARK_MS; age < life; age += 35) {
       const state = scalpStep(opened, now + age, () => 0.5).state;
       const p = state.positions[0];
       if (!p) throw new Error("Closed too soon");

@@ -35,6 +35,9 @@ describe("batch opening mode and cooldown", () => {
     const cfg = { openStyle: "rolling", cooldownAfter: 7, cooldownSeconds: 7 } as AdminConfig;
     expect(autoGap(cfg, 7, 0, () => 0)).toBe(7500);
     expect(autoGap(cfg, 6, 0, () => 0)).toBe(500);
-    expect(autoGap({ ...cfg, cooldownAfter: 0 }, 7, 0, () => 0)).toBe(500);
+    // With no cooldown saved, each group is followed by a short automatic pause.
+    expect(autoGap({ ...cfg, cooldownAfter: 0 }, 7, 0, () => 0)).toBe(1000);
+    expect(autoGap({ ...cfg, cooldownAfter: 0 }, 7, 0, () => 1)).toBe(2000);
+    expect(autoGap({ ...cfg, cooldownAfter: 0 }, 6, 1, () => 0)).toBe(100);
   });
 });

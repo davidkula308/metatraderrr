@@ -29,10 +29,14 @@ export function openPrice(side: Side, p: PriceLike): number {
   return side === "buy" ? p.ask : p.bid;
 }
 
+/** Share of the trades' profit movement that the shown price follows, keeping it to a few points per change. */
+export const SHOWN_PRICE_DAMP = 0.12;
+
 /**
  * Current price shown beside an open trade. Trades being marked share one price per pair
- * and direction: the lot-weighted average of their own marks, so it moves in step with
- * their profit and at the same pace. Display only; fills and settlement never read it.
+ * and direction: the market closing price nudged towards the lot-weighted average of their
+ * own marks, so it rises and falls with their profit at the same pace but only by points.
+ * Display only; fills and settlement never read it.
  */
 export function shownTradePrice(
   pos: { symbol: string; type: Side; markPrice?: number },
@@ -47,7 +51,10 @@ export function shownTradePrice(
     sum += x.markPrice * x.volume;
     lots += x.volume;
   }
-  return lots > 0 ? sum / lots : pos.markPrice;
+  const mark = lots > 0 ? sum / lots : pos.markPrice;
+  if (!quote) return mark;
+  const base = closePrice(pos.type, quote);
+  return base + (mark - base) * SHOWN_PRICE_DAMP;
 }
 
 export function positionProfit(

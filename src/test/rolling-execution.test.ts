@@ -13,7 +13,7 @@ describe("continuous overlapping simulations", () => {
     const s = applyCommand(gold(), { t: "start" }, now).state;
     const two = advanceTo(s, now + 100, () => 0.5);
     expect(two.positions).toHaveLength(2);
-    const four = advanceTo(two, now + 950, () => 0.5);
+    const four = advanceTo(two, now + 1750, () => 0.5);
     expect(four.positions).toHaveLength(4);
     expect(four.history).toHaveLength(0);
   });
@@ -30,13 +30,13 @@ describe("continuous overlapping simulations", () => {
     expect(s.engine.status).toBe("running");
     expect(s.positions.length).toBeGreaterThan(0);
   });
-  it("continuous holds and group intervals remain within 0.5–2 seconds", () => {
+  it("continuous holds stay within 2.2–3 seconds and group intervals within 0.5–2 seconds", () => {
     for (const random of [0, 0.5, 1]) {
       const opened = scalpOpen(gold(), "XAUUSD", "buy", 0.01, now, () => random).state;
       const p = opened.positions[0];
       if (!p?.closeAt) throw new Error("No deadline");
-      expect(p.closeAt - p.openTime).toBeGreaterThanOrEqual(500);
-      expect(p.closeAt - p.openTime).toBeLessThanOrEqual(2000);
+      expect(p.closeAt - p.openTime).toBeGreaterThanOrEqual(2200);
+      expect(p.closeAt - p.openTime).toBeLessThanOrEqual(3000);
       expect(rollingGap(() => random)).toBeGreaterThanOrEqual(500);
       expect(rollingGap(() => random)).toBeLessThanOrEqual(2000);
       expect(scalpStep(opened, p.closeAt - 1).state.positions).toHaveLength(1);
@@ -46,9 +46,9 @@ describe("continuous overlapping simulations", () => {
   it('opens 2 then 3 while earlier trades remain open, independent of tradesPerWave and old HFT timing', () => {
     const base = gold();
     const start = applyRemoteConfig(base, { botRunning: true, continuity: 'continuous', tradesPerWave: 1, holdSec: 20, groupIntervalSec: 3 }, now);
-    const overlap = advanceTo(start, now + 1350, () => 0.5);
+    const overlap = advanceTo(start, now + 2150, () => 0.5);
     expect(overlap.positions.length).toBeGreaterThanOrEqual(4);
-    expect(overlap.positions.every(p => (p.closeAt ?? 0) - p.openTime <= 2000)).toBe(true);
+    expect(overlap.positions.every(p => (p.closeAt ?? 0) - p.openTime <= 3000)).toBe(true);
     expect(rollingGroupSize(() => 0)).toBe(2);
     expect(rollingGroupSize(() => 1)).toBe(3);
     expect(rollingLife(() => 0)).toBeGreaterThan(rollingGap(() => 1) + 200);
@@ -105,9 +105,9 @@ describe("continuous overlapping simulations", () => {
     expect(openGap(() => 0.5, 1)).toBe(100);
   });
   it("pausing stops new entries and drains existing positions individually", () => {
-    const s = advanceTo(applyCommand(gold(), { t: "start" }, now).state, now + 950, () => 0.5);
+    const s = advanceTo(applyCommand(gold(), { t: "start" }, now).state, now + 1750, () => 0.5);
     const count = s.engine.entriesOpened;
-    const paused = applyCommand(s, { t: "pause" }, now + 950).state;
+    const paused = applyCommand(s, { t: "pause" }, now + 1750).state;
     const drained = advanceTo(paused, now + 10000, () => 0.5);
     expect(drained.engine.entriesOpened).toBe(count);
     expect(drained.positions).toHaveLength(0);
