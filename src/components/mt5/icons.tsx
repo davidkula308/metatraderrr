@@ -109,9 +109,9 @@ export function SymbolsIcon({ size = 26, ...p }: P) {
 /** iPhone chart toolbar: crosshair with an open centre and a dot. */
 export function IosCrosshairIcon({ size = 28, ...p }: P) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} {...p}>
-      <path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6" />
-      <circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" {...p}>
+      <path d="M12 1.5v7M12 15.5v7M1.5 12h7M15.5 12h7" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
     </svg>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Crosshair } from "lucide-react";
 import { toast } from "sonner";
@@ -55,6 +55,11 @@ export function ChartsScreen() {
   const [setOpen, setSetOpen] = useState(false);
   const [tapMenu, setTapMenu] = useState<{ x: number; y: number } | null>(null);
   const press = useRef<{ x: number; y: number; at: number } | null>(null);
+  const openedAt = useRef(0);
+  /** Ignores the click a phone may still deliver right after the tap that opened the menu. */
+  const closeTapMenu = () => {
+    if (Date.now() - openedAt.current > 350) setTapMenu(null);
+  };
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -76,8 +81,11 @@ export function ChartsScreen() {
     else setCrosshair((c) => !c);
   };
 
-  /** A short tap opens the chart menu; dragging the chart does not. */
-  const chartTap = (e: MouseEvent<HTMLDivElement>) => {
+  /**
+   * A short tap opens the chart menu; dragging the chart does not. Runs on pointer-up
+   * because the chart library cancels the click that follows a touch.
+   */
+  const chartTap = (e: PointerEvent<HTMLDivElement>) => {
     const start = press.current;
     press.current = null;
     if (!start || Date.now() - start.at > 500) return;
@@ -93,6 +101,7 @@ export function ChartsScreen() {
     const scale = rect.width / frame.offsetWidth || 1;
     const half = WHEEL_SIZE / 2 + 4;
     const clamp = (v: number, size: number) => Math.max(half, Math.min(size - half, v));
+    openedAt.current = Date.now();
     setTapMenu({
       x: clamp((e.clientX - rect.left) / scale, frame.offsetWidth),
       y: clamp((e.clientY - rect.top) / scale, frame.offsetHeight),
@@ -138,7 +147,7 @@ export function ChartsScreen() {
               onClick={() => setCrosshair((c) => !c)}
               className={cn(iosBtn, crosshair && "text-primary")}
             >
-              <IosCrosshairIcon size={23} />
+              <IosCrosshairIcon size={25} />
             </button>
             <button
               aria-label="Indicators"
@@ -285,7 +294,10 @@ export function ChartsScreen() {
         onPointerDownCapture={(e) => {
           press.current = { x: e.clientX, y: e.clientY, at: Date.now() };
         }}
-        onClick={chartTap}
+        onPointerUp={chartTap}
+        onPointerCancel={() => {
+          press.current = null;
+        }}
       >
         <button
           onClick={() => setSymOpen(true)}
@@ -311,13 +323,13 @@ export function ChartsScreen() {
           crosshair={crosshair}
           onTf={pickTf}
           onAction={runAction}
-          onClose={() => setTapMenu(null)}
+          onClose={closeTapMenu}
         />
       )}
       {tapMenu && !android && (
         <IosChartDialog
           title={`${symbol}: ${spec.description}`}
-          onClose={() => setTapMenu(null)}
+          onClose={closeTapMenu}
           onPick={(choice) => {
             if (choice === "trade") {
               setTapMenu(null);
