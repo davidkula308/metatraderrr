@@ -66,7 +66,7 @@ export const SYMBOLS: SymbolSpec[] = [
     yahoo: "GC=F",
     digits: 2,
     contract: 100,
-    spread: 36,
+    spread: 50,
     base: "XAU",
     quote: "USD",
     kind: "metal",
@@ -255,11 +255,7 @@ export function flagUrl(ccy: string): string | null {
   return c ? `https://flagcdn.com/w80/${c}.png` : null;
 }
 
-/** Display-only widening of the bid/ask gap; execution always uses the real quote. */
-export const SHOWN_SPREAD_FACTOR = 2.5;
-/** Ask price as shown on screen, a little further from the bid than the traded ask. */
+/** Ask price as shown on screen: the same ask a Buy fills at, so entries match what is quoted. */
 export function shownAsk(q: { symbol: string; bid: number; ask: number }): number {
-  // Deriv indices show their real spread.
-  if (isSynthetic(q.symbol)) return q.ask;
-  return Number((q.bid + (q.ask - q.bid) * SHOWN_SPREAD_FACTOR).toFixed(getSpec(q.symbol).digits));
+  return q.ask;
 }

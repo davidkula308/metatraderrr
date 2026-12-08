@@ -163,12 +163,12 @@ describe("Deriv synthetic indices", () => {
 
   it("leaves the existing pairs as they were", async () => {
     expect(SYMBOLS.map((s) => s.name)).toContain("XAUUSD");
-    expect(getSpec("XAUUSD")).toMatchObject({ kind: "metal", digits: 2, contract: 100, spread: 36 });
+    expect(getSpec("XAUUSD")).toMatchObject({ kind: "metal", digits: 2, contract: 100, spread: 50 });
     const { view } = await remote({ symbol: "XAUUSD", lot: 0.01, continuity: "single", tradesPerWave: 1, botRunning: true });
     expect(view.config).toMatchObject({ symbol: "XAUUSD", lot: 0.01 });
     expect(view.positions[0]).toMatchObject({ symbol: "XAUUSD", volume: 0.01 });
     const gold = view.prices.find((q) => q.symbol === "XAUUSD")!;
-    expect(gold.ask - gold.bid).toBeCloseTo(0.36, 6);
+    expect(gold.ask - gold.bid).toBeCloseTo(0.5, 6);
     expect(Math.abs(gold.bid - 3620)).toBeLessThan(1);
     // No Deriv price was requested for an account that only uses pairs.
     expect(store.priced).toHaveLength(0);

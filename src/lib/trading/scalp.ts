@@ -105,7 +105,10 @@ export function scalpOpen(
     positions: res.state.positions.map((p) => {
     if (p.ticket !== res.ticket) return p;
     const openPrice = entryPrice;
-    return { ...p, ...extra, openPrice, markPrice: openPrice,
+    // A new trade is valued on the opposite side of the quote, so it starts down by the spread.
+    const gap = q ? Math.max(0, q.ask - q.bid) : spec.spread * point(spec);
+    const markPrice = Number((openPrice + (side === "buy" ? -gap : gap)).toFixed(spec.digits));
+    return { ...p, ...extra, openPrice, markPrice,
       closeAt: at + life, ...(phased ? { lossMs: phased.lossMs } : {}),
       targetProfit: win ? target : -round2(target * (0.1 + rnd() * 0.15)) };
   }) };
