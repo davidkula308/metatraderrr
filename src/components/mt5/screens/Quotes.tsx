@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { List, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useAppInterface } from "@/lib/interface";
 import { findSpec, getSpec, minLot, point, shownAsk } from "@/lib/market/symbols";
 import { setState, useTerminal } from "@/lib/trading/store";
 import type { Quote } from "@/lib/trading/types";
@@ -28,7 +29,7 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
   const long = spec.kind === "synthetic";
   const priceSize = long ? "text-[19px]" : "text-[24px]";
   return (
-    <div className="quote-row flex items-center gap-3 px-3 py-2.5 press" onClick={edit ? undefined : onTap}>
+    <div data-long={long || undefined} className="quote-row flex items-center gap-3 px-3 py-2.5 press" onClick={edit ? undefined : onTap}>
       {edit && (
         <button
           aria-label={`Remove ${q.symbol}`}
@@ -40,19 +41,19 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
       )}
       <SymbolIcon symbol={q.symbol} size={30} />
       <div className="min-w-0 flex-1">
-        <div className={cn("font-num text-[13px]", changeCls)}>
+        <div className={cn("quote-meta font-num text-[13px]", changeCls)}>
           {pct.toFixed(2)}% <span>{pts > 0 ? `+${pts}` : pts}</span>
         </div>
-        <div className={cn("font-condensed font-semibold leading-tight text-foreground", long ? "text-[15px]" : "text-[18px]")}>{q.symbol}</div>
-        <div className="font-num flex items-center gap-1 text-[13px] text-muted-foreground">
+        <div className={cn("quote-symbol font-condensed font-semibold leading-tight text-foreground", long ? "text-[15px]" : "text-[18px]")}>{q.symbol}</div>
+        <div className="quote-meta quote-spread font-num flex items-center gap-1 text-[13px] text-muted-foreground">
           {hhmmss(q.time)} <SpreadIcon /> {spread}
         </div>
       </div>
-      <div className="grid shrink-0 grid-cols-2 gap-x-3 text-right">
+      <div className="quote-prices grid shrink-0 grid-cols-2 gap-x-3 text-right">
         <BigPrice price={q.bid} digits={spec.digits} className={cn("quote-price justify-end font-semibold", priceSize, priceCls)} />
         <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("quote-price justify-end font-semibold", priceSize, priceCls)} />
-        <span className="font-num mt-1 text-[12px] text-muted-foreground">L: {q.low.toFixed(spec.digits)}</span>
-        <span className="font-num mt-1 text-[12px] text-muted-foreground">H: {q.high.toFixed(spec.digits)}</span>
+        <span className="quote-range font-num mt-1 text-[12px] text-muted-foreground">L: {q.low.toFixed(spec.digits)}</span>
+        <span className="quote-range font-num mt-1 text-[12px] text-muted-foreground">H: {q.high.toFixed(spec.digits)}</span>
       </div>
     </div>
   );
@@ -61,6 +62,7 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
 export function QuotesScreen() {
   const s = useTerminal();
   const navigate = useNavigate();
+  const ios = useAppInterface() === "ios";
   const [edit, setEdit] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [props, setProps] = useState<string | null>(null);
@@ -71,15 +73,28 @@ export function QuotesScreen() {
     <Page>
       <TopBar
         title="Quotes"
+        className="quotes-topbar"
+        menuIcon={ios ? <List className="h-5 w-5" strokeWidth={2.6} /> : undefined}
         actions={
-          <>
-            <Link to="/symbols" aria-label="Add symbol" className="grid h-11 w-11 place-items-center rounded-full press">
-              <Plus className="h-7 w-7" strokeWidth={1.6} />
-            </Link>
-            <IconBtn label="Edit list" onClick={() => setEdit((e) => !e)} active={edit}>
-              <Pencil className="h-6 w-6" strokeWidth={1.6} />
-            </IconBtn>
-          </>
+          ios ? (
+            <>
+              <IconBtn label="Edit list" onClick={() => setEdit((e) => !e)} active={edit}>
+                <Pencil className="h-5 w-5" strokeWidth={2} />
+              </IconBtn>
+              <Link to="/symbols" aria-label="Add symbol" className="grid h-11 w-11 place-items-center rounded-full press">
+                <Search className="h-6 w-6" strokeWidth={3} />
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/symbols" aria-label="Add symbol" className="grid h-11 w-11 place-items-center rounded-full press">
+                <Plus className="h-7 w-7" strokeWidth={1.6} />
+              </Link>
+              <IconBtn label="Edit list" onClick={() => setEdit((e) => !e)} active={edit}>
+                <Pencil className="h-6 w-6" strokeWidth={1.6} />
+              </IconBtn>
+            </>
+          )
         }
       />
       <Scroll>

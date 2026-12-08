@@ -299,6 +299,22 @@
 .ios-history-entry > div:last-child > span:last-child { grid-column: 2; grid-row: 1; font-size: 20px; text-align: right; font-weight: var(--font-weight-bold); }
 .ios-interface .quote-row .font-condensed,
 .ios-interface .quote-row .quote-price { font-weight: var(--font-weight-bold); }
+/* iPhone Quotes: compact three-line rows, system-font details, round top buttons. */
+.ios-interface .quote-row { gap: 10px; padding-top: 5px; padding-bottom: 5px; }
+.ios-interface .quote-row .quote-meta,
+.ios-interface .quote-row .quote-range { font-family: var(--font-sans); font-weight: var(--font-weight-normal); }
+.ios-interface .quote-row .quote-meta { font-size: 14px; line-height: 18px; }
+.ios-interface .quote-row .quote-symbol { line-height: 21px; }
+.ios-interface .quote-row .quote-spread { gap: 5px; }
+.ios-interface .quote-row .quote-spread svg { width: 15px; height: 15px; }
+.ios-interface .quote-row .quote-prices { column-gap: 14px; }
+.ios-interface .quote-row:not([data-long]) .quote-price { font-size: 26px; }
+.ios-interface .quote-row .quote-range { margin-top: 3px; font-size: 13px; line-height: 16px; }
+.ios-interface .quotes-topbar button,
+.ios-interface .quotes-topbar a { color: var(--foreground); border: 1px solid var(--ios-control-border); background: var(--ios-control-surface); box-shadow: var(--ios-nav-shadow); }
+.ios-interface .quotes-topbar > div:last-child { gap: 10px; padding-right: 0; }
+.ios-interface .quotes-topbar > div:nth-child(2) { position: absolute; left: 96px; right: 96px; pointer-events: none; }
+.ios-interface .quotes-topbar > div:last-child { margin-left: auto; }
 .ios-interface .history-summary { border: 0; padding-top: 16px; padding-bottom: 12px; }
 .ios-settings-scroll { background: var(--ios-surface); }
 .ios-interface:has(.ios-settings-scroll) { background: var(--ios-surface); }

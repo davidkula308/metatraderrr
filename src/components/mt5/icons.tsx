@@ -56,10 +56,32 @@ export function QuotesIcon({ size = 24, ...p }: P) {
   );
 }
 
+/** Spread mark: an open box facing up over an open box facing down. */
 export function SpreadIcon({ size = 14, ...p }: P) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4} {...p}>
-      <path d="M2 3h12M2 13h12M5 3v10M11 3v10M5 8h6" />
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.3} {...p}>
+      <path d="M2.5 2.5v4h11v-4M2.5 13.5v-4h11v4" />
+    </svg>
+  );
+}
+
+/** iPhone tab: a filled candlestick beside a smaller hollow one. */
+export function IosChartsIcon({ size = 24, ...p }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} {...p}>
+      <path d="M8 2.5v19M16.5 4.5v15" strokeLinecap="round" />
+      <rect x="5" y="6" width="6" height="12" rx="0.8" fill="currentColor" />
+      <rect x="14.2" y="8.2" width="4.6" height="7.6" rx="0.6" className="fill-background" />
+    </svg>
+  );
+}
+
+/** iPhone tab: a small down arrow beside a taller, raised up arrow. */
+export function IosQuotesIcon({ size = 24, ...p }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" {...p}>
+      <path d="M7.5 9.5V21M3.8 17.3l3.7 3.7 3.7-3.7" />
+      <path d="M16.5 17V3M12 7.5 16.5 3 21 7.5" />
     </svg>
   );
 }

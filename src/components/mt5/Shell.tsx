@@ -15,7 +15,7 @@ import {
   Settings,
   Users,
 } from "lucide-react";
-import { ChartsIcon, IosTradeIcon, Mt5Logo, QuotesIcon, TradeIcon } from "./icons";
+import { ChartsIcon, IosChartsIcon, IosQuotesIcon, IosTradeIcon, Mt5Logo, QuotesIcon, TradeIcon } from "./icons";
 import { useTerminal } from "@/lib/trading/store";
 import { summarize } from "@/lib/trading/calc";
 import { cn } from "@/lib/utils";
@@ -75,16 +75,21 @@ export function TopBar({
   subtitleClass,
   actions,
   back,
+  menuIcon,
+  className,
 }: {
   title: ReactNode;
   subtitle?: ReactNode | undefined;
   subtitleClass?: string | undefined;
   actions?: ReactNode | undefined;
   back?: boolean | undefined;
+  /** Replaces the default menu glyph; the button still opens the menu. */
+  menuIcon?: ReactNode | undefined;
+  className?: string | undefined;
 }) {
   const { setOpen } = useDrawer();
   return (
-    <header className="app-topbar flex h-14 shrink-0 items-center gap-2 bg-background px-1">
+    <header className={cn("app-topbar flex h-14 shrink-0 items-center gap-2 bg-background px-1", className)}>
       {back ? (
         <button
           aria-label="Back"
@@ -99,7 +104,7 @@ export function TopBar({
           onClick={() => setOpen(true)}
           className="grid h-11 w-11 place-items-center rounded-full text-icon press"
         >
-          <Menu className="h-6 w-6" />
+          {menuIcon ?? <Menu className="h-6 w-6" />}
         </button>
       )}
       <div className="min-w-0 flex-1 leading-tight">
@@ -149,8 +154,8 @@ export function BottomNav() {
   const sum = summarize(s.account.balance, s.positions, s.display, s.account.leverage);
   const hasPos = s.positions.length > 0;
   const tabs = [
-    { to: "/", label: "Quotes", icon: QuotesIcon },
-    { to: "/charts", label: ios ? "Chart" : "Charts", icon: ChartsIcon },
+    { to: "/", label: "Quotes", icon: ios ? IosQuotesIcon : QuotesIcon },
+    { to: "/charts", label: ios ? "Chart" : "Charts", icon: ios ? IosChartsIcon : ChartsIcon },
     { to: "/trade", label: "Trade", icon: ios ? IosTradeIcon : TradeIcon },
     { to: "/history", label: "History", icon: History },
     ios ? { to: "/settings", label: "Settings", icon: Settings } : { to: "/messages", label: "Messages", icon: MessagesSquare },
