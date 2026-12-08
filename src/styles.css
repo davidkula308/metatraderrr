@@ -297,7 +297,7 @@
 .ios-interface .trade-summary > div { min-height: 25px; }
 .ios-interface .trade-summary span:not(.dotted-leader) { font-size: 18px; }
 .ios-interface .ios-trade-scroll .trade-summary { --font-weight-medium: 500; }
-.ios-interface .ios-trade-scroll .trade-summary span:not(.dotted-leader) { font-family: var(--font-sans); font-weight: var(--font-weight-medium); }
+.ios-interface .ios-trade-scroll > .trade-summary:first-child span:not(.dotted-leader) { font-family: var(--font-sans); font-weight: var(--font-weight-medium); }
 .ios-free-margin-label { display: none; }
 .ios-interface .ios-free-margin-label { display: inline; }
 .ios-interface .android-free-margin-label { display: none; }
