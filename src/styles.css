@@ -27,6 +27,30 @@
   src: url("../node_modules/@fontsource/roboto-condensed/files/roboto-condensed-latin-700-normal.woff2") format("woff2");
 }
 
+/* iPhone Trade tab only: condensed humanist face and system-style text matching the Dec 8 13:15 reference. */
+@font-face {
+  font-family: "MT5 Trade Condensed";
+  font-style: normal;
+  font-weight: 300 800;
+  font-stretch: 75%;
+  font-display: swap;
+  src: url("../node_modules/@fontsource-variable/open-sans/files/open-sans-latin-wdth-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "MT5 Trade Text";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "MT5 Trade Text";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2") format("woff2");
+}
+
 @theme inline {
   --font-sans: "Roboto", system-ui, sans-serif;
   --font-condensed: "Roboto Condensed", "Roboto", system-ui, sans-serif;
@@ -220,6 +244,12 @@
   --ios-control-border: oklch(0.21 0 0);
   --ios-control-muted: oklch(0.47 0 0);
   --ios-watermark: oklch(0.13 0 0);
+}
+.ios-interface .ios-trade-toolbar,
+.ios-interface .ios-trade-scroll {
+  --font-sans: -apple-system, BlinkMacSystemFont, "MT5 Trade Text", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-condensed: "MT5 Trade Condensed", "MT5 iPhone Condensed", "Arial Narrow", sans-serif;
+  font-family: var(--font-sans);
 }
 .ios-interface .font-condensed, .ios-interface .font-num { font-family: var(--font-condensed); letter-spacing: 0; }
 .ios-interface .position-comma { display: none; }
