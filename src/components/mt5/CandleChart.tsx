@@ -14,6 +14,7 @@ import { getState, subscribe } from "@/lib/trading/store";
 import { closePrice, fmtMoney, positionProfit } from "@/lib/trading/calc";
 import type { TerminalState } from "@/lib/trading/types";
 import { useAppInterface, useChartGrid } from "@/lib/interface";
+import { useChartPrefs } from "@/lib/chart-prefs";
 import {
   floorTo,
   pickTimeStep,
@@ -101,6 +102,7 @@ export function CandleChart({
 }) {
   const ios = useAppInterface() === "ios";
   const showGrid = useChartGrid();
+  const showTrades = useChartPrefs().tradeOrders;
   const showGridRef = useRef(showGrid);
   showGridRef.current = showGrid;
   const iosRef = useRef(ios);
@@ -651,7 +653,7 @@ export function CandleChart({
           })}
         </div>
       )}
-      {grid && (
+      {grid && showTrades && (
         <div
           className="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden"
           style={{ height: grid.h }}
@@ -691,7 +693,7 @@ export function CandleChart({
         className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
         aria-label="Open chart trades"
       >
-        {tradeLabels.map((trade) => (
+        {(showTrades ? tradeLabels : []).map((trade) => (
           <div
             key={trade.ticket}
             className={`font-num absolute left-1 max-w-[calc(100%-96px)] ${ios ? "text-[15px] font-medium tracking-[0.02em]" : "text-[14px] font-bold"} h-[18px] leading-[18px]`}

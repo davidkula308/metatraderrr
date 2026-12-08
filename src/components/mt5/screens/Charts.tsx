@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Crosshair } from "lucide-react";
 import { toast } from "sonner";
-import { getSpec, isSynthetic, minLot, shownAsk, TIMEFRAMES } from "@/lib/market/symbols";
+import { getSpec, isSynthetic, minLot, shownAsk, type Timeframe } from "@/lib/market/symbols";
 import { useSymbolGroup, type SymbolGroup } from "@/lib/market/use-symbols";
 import { SymbolGroupTabs } from "../SymbolPicker";
 import { dispatch, getState, setState, useTerminal } from "@/lib/trading/store";
@@ -9,6 +10,17 @@ import { cn } from "@/lib/utils";
 import { CandleChart } from "../CandleChart";
 import { BigPrice } from "../PriceText";
 import { BottomSheet, IconBtn, Page, TopBar } from "../Shell";
+import {
+  ChartSettingsPage,
+  ChartWheel,
+  IndicatorsPage,
+  IosChartDialog,
+  ObjectsPage,
+  TimeframeStrip,
+  WHEEL_SIZE,
+  type ChartAction,
+} from "../ChartMenus";
+import { hydrateChartPrefs } from "@/lib/chart-prefs";
 import {
   IndicatorIcon,
   IosChartClockIcon,
@@ -19,7 +31,6 @@ import {
   SymbolsIcon,
 } from "../icons";
 import { SymbolIcon } from "../SymbolIcon";
-import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { useAppInterface } from "@/lib/interface";
 
@@ -41,6 +52,52 @@ export function ChartsScreen() {
   const symList = useSymbolGroup(symGroup);
   const [indOpen, setIndOpen] = useState(false);
   const [objOpen, setObjOpen] = useState(false);
+  const [setOpen, setSetOpen] = useState(false);
+  const [tapMenu, setTapMenu] = useState<{ x: number; y: number } | null>(null);
+  const press = useRef<{ x: number; y: number; at: number } | null>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    hydrateChartPrefs();
+  }, []);
+
+  const pickTf = (t: Timeframe) => {
+    setState((st) => ({ ...st, chart: { ...st.chart, tf: t } }));
+    setTfOpen(false);
+    setTapMenu(null);
+  };
+
+  const runAction = (action: ChartAction) => {
+    setTapMenu(null);
+    if (action === "indicators") setIndOpen(true);
+    else if (action === "objects") setObjOpen(true);
+    else if (action === "settings") setSetOpen(true);
+    else if (action === "symbols") setSymOpen(true);
+    else setCrosshair((c) => !c);
+  };
+
+  /** A short tap opens the chart menu; dragging the chart does not. */
+  const chartTap = (e: MouseEvent<HTMLDivElement>) => {
+    const start = press.current;
+    press.current = null;
+    if (!start || Date.now() - start.at > 500) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    if (crosshair) {
+      setCrosshair(false);
+      return;
+    }
+    const frame = e.currentTarget.offsetParent as HTMLElement | null;
+    if (!frame) return;
+    const rect = frame.getBoundingClientRect();
+    const scale = rect.width / frame.offsetWidth || 1;
+    const half = WHEEL_SIZE / 2 + 4;
+    const clamp = (v: number, size: number) => Math.max(half, Math.min(size - half, v));
+    setTapMenu({
+      x: clamp((e.clientX - rect.left) / scale, frame.offsetWidth),
+      y: clamp((e.clientY - rect.top) / scale, frame.offsetHeight),
+    });
+  };
 
   const setLot = (v: number) =>
     setState((st) => ({
@@ -61,7 +118,8 @@ export function ChartsScreen() {
 
   return (
     <Page>
-      {!android && (
+      {tfOpen && <TimeframeStrip tf={tf} onPick={pickTf} className={android ? "h-14" : "h-16"} />}
+      {!android && !tfOpen && (
         <header
           className="grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center bg-background px-3 text-icon"
           aria-label="Chart toolbar"
@@ -119,7 +177,7 @@ export function ChartsScreen() {
           </div>
         </header>
       )}
-      {android && (
+      {android && !tfOpen && (
         <TopBar
           title=""
           actions={
@@ -222,7 +280,13 @@ export function ChartsScreen() {
           </Button>
         </div>
       )}
-      <div className="relative min-h-0 flex-1">
+      <div
+        className="relative min-h-0 flex-1"
+        onPointerDownCapture={(e) => {
+          press.current = { x: e.clientX, y: e.clientY, at: Date.now() };
+        }}
+        onClick={chartTap}
+      >
         <button
           onClick={() => setSymOpen(true)}
           className="absolute left-2 top-1 z-10 text-left leading-tight"
@@ -237,40 +301,33 @@ export function ChartsScreen() {
       </div>
 
       {tfOpen && (
-        <div className="absolute inset-0 z-50">
-          <button
-            aria-label="Close"
-            className="absolute inset-0"
-            onClick={() => setTfOpen(false)}
-          />
-          <div className={cn("absolute grid", android ? "right-16 top-12" : "left-3 top-14")}>
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-popover p-2 shadow-2xl animate-pop">
-              {TIMEFRAMES.map((t) => (
-                <button
-                  key={t}
-                  onClick={() => {
-                    setState((st) => ({ ...st, chart: { ...st.chart, tf: t } }));
-                    setTfOpen(false);
-                  }}
-                  className={cn(
-                    "h-11 w-16 rounded-lg font-condensed text-[17px] press",
-                    t === tf ? "bg-secondary text-primary" : "text-foreground",
-                  )}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+        <button aria-label="Close timeframes" className="absolute inset-0 z-40" onClick={() => setTfOpen(false)} />
       )}
-      {objOpen && (
-        <BottomSheet title="Objects" onClose={() => setObjOpen(false)}>
-          <div className="px-5 py-6 text-center text-[16px] text-muted-foreground">
-            No objects on this chart
-          </div>
-        </BottomSheet>
+      {tapMenu && android && (
+        <ChartWheel
+          x={tapMenu.x}
+          y={tapMenu.y}
+          tf={tf}
+          crosshair={crosshair}
+          onTf={pickTf}
+          onAction={runAction}
+          onClose={() => setTapMenu(null)}
+        />
       )}
+      {tapMenu && !android && (
+        <IosChartDialog
+          title={`${symbol}: ${spec.description}`}
+          onClose={() => setTapMenu(null)}
+          onPick={(choice) => {
+            if (choice === "trade") {
+              setTapMenu(null);
+              void navigate({ to: "/order", search: { symbol } });
+            } else runAction(choice);
+          }}
+        />
+      )}
+      {objOpen && <ObjectsPage onBack={() => setObjOpen(false)} />}
+      {setOpen && <ChartSettingsPage onBack={() => setSetOpen(false)} />}
       {symOpen && (
         <BottomSheet title="Symbols" onClose={() => setSymOpen(false)}>
           <SymbolGroupTabs value={symGroup} onChange={setSymGroup} className="mx-5 mb-1" />
@@ -297,16 +354,7 @@ export function ChartsScreen() {
           </div>
         </BottomSheet>
       )}
-      {indOpen && (
-        <BottomSheet title="Indicators" onClose={() => setIndOpen(false)}>
-          <div className="px-5 py-2">
-            <label className="flex items-center justify-between py-3 text-[16px]">
-              Moving Average (14)
-              <Switch checked={showMA} onCheckedChange={setShowMA} />
-            </label>
-          </div>
-        </BottomSheet>
-      )}
+      {indOpen && <IndicatorsPage showMA={showMA} onShowMA={setShowMA} onBack={() => setIndOpen(false)} />}
     </Page>
   );
 }
