@@ -223,10 +223,10 @@
 }
 .ios-interface .font-condensed, .ios-interface .font-num { font-family: var(--font-condensed); letter-spacing: 0; }
 .ios-interface .position-comma { display: none; }
-.ios-interface .position-title { font-size: 20px; font-weight: var(--font-weight-bold); }
+.ios-interface .position-title { font-size: 18px; font-weight: var(--font-weight-bold); }
 .ios-interface .position-title > span { font-weight: var(--font-weight-bold); }
 .ios-interface .position-prices { font-family: var(--font-sans); font-size: 18px; font-weight: var(--font-weight-normal); }
-.ios-interface .position-profit { font-size: 25px; font-weight: var(--font-weight-bold); }
+.ios-interface .position-profit { font-size: 22px; font-weight: var(--font-weight-bold); }
 .ios-interface .positions-heading > span:first-child { font-size: 18px; font-weight: var(--font-weight-bold); color: var(--foreground); }
 .ios-interface .app-topbar { position: relative; z-index: 10; height: 64px; min-height: 64px; padding: 8px 16px; background: var(--background); }
 .ios-interface .ios-trade-toolbar,
@@ -266,8 +266,8 @@
 .ios-interface .trade-summary { border: 0; padding-top: 8px; }
 .ios-interface .trade-summary > div { min-height: 25px; }
 .ios-interface .trade-summary span:not(.dotted-leader) { font-size: 18px; }
-.ios-interface .trade-summary > div > span:first-child { font-family: var(--font-sans); font-weight: var(--font-weight-bold); }
-.ios-interface .trade-summary > div > span:last-child { font-family: var(--font-sans); font-weight: var(--font-weight-bold); }
+.ios-interface .trade-summary > div > span:first-child { font-family: var(--font-sans); font-weight: 600; }
+.ios-interface .trade-summary > div > span:last-child { font-family: var(--font-sans); font-weight: 600; }
 .ios-free-margin-label { display: none; }
 .ios-interface .ios-free-margin-label { display: inline; }
 .ios-interface .android-free-margin-label { display: none; }
@@ -291,12 +291,12 @@
 .ios-history-tabs { padding: 3px; border: 1px solid var(--border); border-radius: 999px; }
 .ios-history-tabs .history-tab { height: 38px; padding: 0 4px; border: 0; border-radius: 999px; font-size: 14px; font-weight: var(--font-weight-semibold); }
 .ios-history-tabs .history-tab[aria-pressed="true"] { background: var(--ios-selected); }
-.ios-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding-top: 9px; padding-bottom: 9px; border: 0; }
+.ios-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 6px; padding-top: 6px; padding-bottom: 6px; border: 0; line-height: 1.25; }
 .ios-history-entry > div { display: contents; }
-.ios-history-entry > div:first-child > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; font-size: 17px; font-weight: var(--font-weight-bold); }
-.ios-history-entry > div:first-child > span:last-child { grid-column: 2; grid-row: 2; font-size: 12px; text-align: right; align-self: center; }
-.ios-history-entry > div:last-child > span:first-child { grid-column: 1; grid-row: 2; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
-.ios-history-entry > div:last-child > span:last-child { grid-column: 2; grid-row: 1; font-size: 18px; text-align: right; font-weight: var(--font-weight-bold); }
+.ios-history-entry > div:first-child > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; font-size: 18px; font-weight: var(--font-weight-bold); }
+.ios-history-entry > div:first-child > span:last-child { grid-column: 2; grid-row: 2; font-family: var(--font-sans); font-size: 15px; font-weight: var(--font-weight-normal); white-space: nowrap; text-align: right; align-self: center; }
+.ios-history-entry > div:last-child > span:first-child { grid-column: 1; grid-row: 2; font-family: var(--font-sans); font-size: 15px; font-weight: var(--font-weight-normal); min-width: 0; overflow-wrap: anywhere; }
+.ios-history-entry > div:last-child > span:last-child { grid-column: 2; grid-row: 1; font-size: 20px; text-align: right; font-weight: var(--font-weight-bold); }
 .ios-interface .quote-row .font-condensed,
 .ios-interface .quote-row .quote-price { font-weight: var(--font-weight-bold); }
 .ios-interface .history-summary { border: 0; padding-top: 16px; padding-bottom: 12px; }
