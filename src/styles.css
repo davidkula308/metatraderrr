@@ -249,7 +249,11 @@
 .ios-interface .ios-trade-scroll {
   --font-sans: -apple-system, BlinkMacSystemFont, "MT5 Trade Text", system-ui, "Helvetica Neue", Arial, sans-serif;
   --font-condensed: "MT5 Trade Condensed", "MT5 iPhone Condensed", "Arial Narrow", sans-serif;
+  --font-weight-medium: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600;
   font-family: var(--font-sans);
+  font-weight: var(--font-weight-normal);
 }
 .ios-interface .font-condensed, .ios-interface .font-num { font-family: var(--font-condensed); letter-spacing: 0; }
 .ios-interface .position-comma { display: none; }
@@ -261,7 +265,7 @@
 .ios-interface .app-topbar { position: relative; z-index: 10; height: 64px; min-height: 64px; padding: 8px 16px; background: var(--background); }
 .ios-interface .ios-trade-toolbar,
 .ios-interface .ios-history-toolbar { position: relative; z-index: 10; min-height: 68px; flex-shrink: 0; background: var(--background); }
-.ios-interface .ios-trade-toolbar > div { overflow-wrap: anywhere; line-height: 1.2; }
+.ios-interface .ios-trade-toolbar > div { overflow-wrap: anywhere; line-height: 1.2; font-weight: var(--font-weight-semibold); }
 .ios-interface .ios-trade-toolbar button,
 .ios-interface .ios-history-toolbar > button { flex-shrink: 0; opacity: 1; }
 .ios-interface .ios-trade-toolbar [aria-label="Account funds"] { color: var(--icon); }
@@ -296,7 +300,7 @@
 .ios-interface .trade-summary { border: 0; padding-top: 8px; }
 .ios-interface .trade-summary > div { min-height: 25px; }
 .ios-interface .trade-summary span:not(.dotted-leader) { font-size: 18px; }
-.ios-interface .ios-trade-scroll .trade-summary { --font-weight-medium: 500; }
+.ios-interface .ios-trade-scroll .trade-summary { --font-weight-medium: 400; }
 .ios-interface .ios-trade-scroll > .trade-summary:first-child span:not(.dotted-leader) { font-family: var(--font-sans); font-weight: var(--font-weight-medium); }
 .ios-free-margin-label { display: none; }
 .ios-interface .ios-free-margin-label { display: inline; }
