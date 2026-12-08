@@ -28,7 +28,7 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
   const long = spec.kind === "synthetic";
   const priceSize = long ? "text-[19px]" : "text-[24px]";
   return (
-    <div className="flex items-center gap-3 px-3 py-2.5 press" onClick={edit ? undefined : onTap}>
+    <div className="quote-row flex items-center gap-3 px-3 py-2.5 press" onClick={edit ? undefined : onTap}>
       {edit && (
         <button
           aria-label={`Remove ${q.symbol}`}
@@ -49,8 +49,8 @@ function QuoteRow({ q, edit, onTap }: { q: Quote; edit: boolean; onTap: () => vo
         </div>
       </div>
       <div className="grid shrink-0 grid-cols-2 gap-x-3 text-right">
-        <BigPrice price={q.bid} digits={spec.digits} className={cn("justify-end font-semibold", priceSize, priceCls)} />
-        <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("justify-end font-semibold", priceSize, priceCls)} />
+        <BigPrice price={q.bid} digits={spec.digits} className={cn("quote-price justify-end font-semibold", priceSize, priceCls)} />
+        <BigPrice price={shownAsk(q)} digits={spec.digits} className={cn("quote-price justify-end font-semibold", priceSize, priceCls)} />
         <span className="font-num mt-1 text-[12px] text-muted-foreground">L: {q.low.toFixed(spec.digits)}</span>
         <span className="font-num mt-1 text-[12px] text-muted-foreground">H: {q.high.toFixed(spec.digits)}</span>
       </div>

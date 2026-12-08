@@ -187,8 +187,10 @@
 /* Device-local iPhone presentation; account and trading data stay unchanged. */
 .ios-interface {
   --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", Arial, sans-serif;
-  /* Reference uses regular system text and bold condensed trade figures. */
+  /* Bold primary figures; secondary dates and prices retain system text. */
   --font-condensed: "MT5 iPhone Condensed", "Arial Narrow", sans-serif;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
   --ios-surface: oklch(0.967 0.006 285);
   --ios-selected: oklch(0.935 0 0);
   --ios-nav-surface: var(--background);
@@ -207,6 +209,7 @@
   --service-journal: oklch(0.78 0.012 255);
   font-family: var(--font-sans);
   letter-spacing: 0;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 .dark .ios-interface {
   --ios-surface: var(--section);
@@ -225,7 +228,15 @@
 .ios-interface .position-prices { font-family: var(--font-sans); font-size: 18px; font-weight: var(--font-weight-normal); }
 .ios-interface .position-profit { font-size: 25px; font-weight: var(--font-weight-bold); }
 .ios-interface .positions-heading > span:first-child { font-size: 18px; font-weight: var(--font-weight-bold); color: var(--foreground); }
-.ios-interface .app-topbar { position: relative; height: 64px; padding: 8px 16px; }
+.ios-interface .app-topbar { position: relative; z-index: 10; height: 64px; min-height: 64px; padding: 8px 16px; background: var(--background); }
+.ios-interface .ios-trade-toolbar,
+.ios-interface .ios-history-toolbar { position: relative; z-index: 10; min-height: 68px; flex-shrink: 0; background: var(--background); }
+.ios-interface .ios-trade-toolbar > div { overflow-wrap: anywhere; line-height: 1.2; }
+.ios-interface .ios-trade-toolbar button,
+.ios-interface .ios-history-toolbar > button { flex-shrink: 0; opacity: 1; }
+.ios-interface .ios-trade-toolbar [aria-label="Account funds"] { color: var(--icon); }
+.ios-interface .ios-trade-scroll,
+.ios-interface .ios-history-scroll { isolation: isolate; }
 .ios-interface .app-topbar > div:nth-child(2) { text-align: center; }
 .ios-interface .app-topbar > div:nth-child(2) > div:first-child { font-weight: var(--font-weight-bold); }
 .ios-interface .app-bottom-nav {
@@ -255,8 +266,8 @@
 .ios-interface .trade-summary { border: 0; padding-top: 8px; }
 .ios-interface .trade-summary > div { min-height: 25px; }
 .ios-interface .trade-summary span:not(.dotted-leader) { font-size: 18px; }
-.ios-interface .trade-summary > div > span:first-child { font-family: var(--font-sans); font-weight: var(--font-weight-normal); }
-.ios-interface .trade-summary > div > span:last-child { font-family: var(--font-sans); font-weight: var(--font-weight-medium); }
+.ios-interface .trade-summary > div > span:first-child { font-family: var(--font-sans); font-weight: var(--font-weight-bold); }
+.ios-interface .trade-summary > div > span:last-child { font-family: var(--font-sans); font-weight: var(--font-weight-bold); }
 .ios-free-margin-label { display: none; }
 .ios-interface .ios-free-margin-label { display: inline; }
 .ios-interface .android-free-margin-label { display: none; }
@@ -282,10 +293,12 @@
 .ios-history-tabs .history-tab[aria-pressed="true"] { background: var(--ios-selected); }
 .ios-history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding-top: 9px; padding-bottom: 9px; border: 0; }
 .ios-history-entry > div { display: contents; }
-.ios-history-entry > div:first-child > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; font-size: 17px; }
+.ios-history-entry > div:first-child > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; font-size: 17px; font-weight: var(--font-weight-bold); }
 .ios-history-entry > div:first-child > span:last-child { grid-column: 2; grid-row: 2; font-size: 12px; text-align: right; align-self: center; }
 .ios-history-entry > div:last-child > span:first-child { grid-column: 1; grid-row: 2; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
-.ios-history-entry > div:last-child > span:last-child { grid-column: 2; grid-row: 1; font-size: 18px; text-align: right; }
+.ios-history-entry > div:last-child > span:last-child { grid-column: 2; grid-row: 1; font-size: 18px; text-align: right; font-weight: var(--font-weight-bold); }
+.ios-interface .quote-row .font-condensed,
+.ios-interface .quote-row .quote-price { font-weight: var(--font-weight-bold); }
 .ios-interface .history-summary { border: 0; padding-top: 16px; padding-bottom: 12px; }
 .ios-settings-scroll { background: var(--ios-surface); }
 .ios-interface:has(.ios-settings-scroll) { background: var(--ios-surface); }
