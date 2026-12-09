@@ -7,11 +7,11 @@ import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
 import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snapshot } from "@/lib/trading/store";
 import { isFreshLaunch } from "@/lib/app/launch";
-import { markInterval, scalpMark } from "@/lib/trading/scalp";
+import { flickReady, markInterval, scalpMark } from "@/lib/trading/scalp";
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
-  const { admin, positions, engine } = useTerminal();
+  const { admin, positions, engine, hydrated } = useTerminal();
   // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
   const live = positions.length > 0 || ['scheduled', 'running', 'stopping'].includes(engine.status);
   const appName = admin.appName ?? "";
@@ -34,7 +34,7 @@ export function TerminalRunner() {
 
   // Between server updates, keep open trades flicking quickly between their profit values.
   // The pace is the speed saved in Admin, whichever app sent the trades.
-  const fast = positions.some((p) => p.sim);
+  const fast = flickReady({ hydrated, positions });
   const markMs = markInterval(admin.markSpeed);
   useEffect(() => {
     if (!fast) return;

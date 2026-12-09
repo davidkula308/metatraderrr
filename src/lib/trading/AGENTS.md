@@ -13,6 +13,6 @@
 - The phone re-marks every applied snapshot at its own current step and keeps the server-clock estimate from the quickest reply. Why: late replies must not flash older values faster than the saved speed.
 - Automatic pacing (autoBreather, default lives) applies only where no cooldown/hold/phase is saved, in the shared scalp helpers. Why: Admin and HFT runs must slow down identically without overriding saved settings.
 - The price beside open trades is the live quote shared per pair and direction, offset to the side the group is heading (`shownTradePrice`); entries are immutable after open; display only. Why: like MT5, entries stay fixed and one market price ticks for all rows without jumping on profit flicker.
-- Phone and controller requests replay at most `LIVE_CATCH_UP_MS` of missed time; only the background tick uses `MAX_CATCH_UP_MS`. Why: a returning screen must not receive a burst of trades.
+- Phone and controller requests replay at most `LIVE_CATCH_UP_MS` (one group of time) and marks flick only after the first server reply (`flickReady`). Why: a refresh must not deliver a burst or run at the default speed.
 - A speed below 100% stretches automatic gaps and trade lives by `tradePace`; saved seconds stay exact and speeds above 100% never shorten them. Why: the user wants one slider to slow trades too, without bursts.
 - A due entry time more than `OPEN_LAG_LIMIT_MS` behind restarts from now (`dueOpenAt`), in Admin and bot runs. Why: bounding replayed time alone left the old schedule to be made up as a burst of instant trades.

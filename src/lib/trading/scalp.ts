@@ -162,6 +162,11 @@ export const DIP_FREE_TAIL = 0.15;
  * loss (no slow drift through zero), small losers between small loss values. Display only:
  * closes still settle at the assigned result. Safe to run between server updates.
  */
+/** Profit values flick on this phone only once the server has answered: a just-reopened screen shows
+ *  saved trades without the saved speed, and would otherwise race at the default pace. */
+export function flickReady(s: Pick<TerminalState, "hydrated" | "positions">): boolean {
+  return s.hydrated === true && s.positions.some((p) => p.sim);
+}
 export function scalpMark(s: TerminalState, now: number): TerminalState {
   if (!s.positions.some((p) => p.sim && p.closeAt !== undefined && p.targetProfit !== undefined)) return s;
   // Values change once per step of the saved speed, whoever asks and however often.

@@ -72,7 +72,7 @@ describe('background catch-up is bounded', () => {
     expect(MAX_CATCH_UP_MS).toBe(20_000);
     expect(boundedCatchUp({ lastTick: now - 20 * 60_000 }, now).lastTick).toBe(now - 20_000);
     expect(boundedCatchUp({ lastTick: now - 5_000 }, now).lastTick).toBe(now - 5_000);
-    // A phone coming back after a pause replays 3 seconds, not a burst of 20.
-    expect(boundedCatchUp({ lastTick: now - 15_000 }, now, LIVE_CATCH_UP_MS).lastTick).toBe(now - 3_000);
+    // A phone coming back after a pause replays 1 second, not a burst of 20.
+    expect(boundedCatchUp({ lastTick: now - 15_000 }, now, LIVE_CATCH_UP_MS).lastTick).toBe(now - 1_000);
   });
 });

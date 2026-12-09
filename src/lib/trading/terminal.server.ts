@@ -85,8 +85,9 @@ export const MAX_CATCH_UP_MS = 20_000;
 export function boundedCatchUp<T extends { lastTick: number }>(s: T, now: number, limit = MAX_CATCH_UP_MS): T {
   return s.lastTick && now - s.lastTick > limit ? { ...s, lastTick: now - limit } : s;
 }
-/** A phone or controller that comes back after a pause replays only this much, so trades never arrive in a burst. */
-export const LIVE_CATCH_UP_MS = 3_000;
+/** A phone or controller that comes back after a pause or a page refresh replays only this much: at most
+ *  one group's worth of time, so the trades it missed never arrive together. */
+export const LIVE_CATCH_UP_MS = 1_000;
 
 /** The database could not be reached or could not accept the save; callers may retry. */
 export class TerminalUnavailableError extends Error {}

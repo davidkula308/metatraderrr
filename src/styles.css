@@ -251,6 +251,23 @@ html.dark:has(.ios-settings-scroll),
   position: relative;
   z-index: 20;
 }
+/* A real, opaque, full-width fixed strip touching the top edge: iPhone takes the status area's colour
+   from it and stops fading the page under the status bar. A pseudo-element or page colour is not read. */
+.ios-status-fill { display: none; }
+@media (max-width: 480px) {
+  .ios-status-fill {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(env(safe-area-inset-top, 0px) + 8px);
+    background-color: var(--background);
+    z-index: 30;
+    pointer-events: none;
+  }
+  .ios-interface:has(.ios-settings-scroll) .ios-status-fill { background-color: var(--ios-surface); }
+}
 .dark .ios-interface {
   --ios-surface: var(--section);
   --ios-selected: var(--accent);

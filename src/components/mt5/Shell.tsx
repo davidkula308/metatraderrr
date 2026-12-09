@@ -62,6 +62,8 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   return (
     <DrawerCtx.Provider value={{ open, setOpen }}>
       <div data-interface={interfaceMode} className={cn("phone-frame relative mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-background shadow-xl", interfaceMode === "ios" && "ios-interface")}>
+        {/* iPhone colours and fades its status area from a full-width fixed element at the top edge. */}
+        {interfaceMode === "ios" && <div aria-hidden className="ios-status-fill" />}
         {children}
         {open && <SideDrawer onClose={() => setOpen(false)} />}
       </div>
