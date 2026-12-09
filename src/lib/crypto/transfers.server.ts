@@ -5,6 +5,7 @@ import { debitState, type BinanceeClient, type Transfer, type TransferStore } fr
 import { assertBinanceEnvironment, CryptoAccessError, type CryptoAccount } from "./access";
 import { identityAuthorityForHash } from '@/lib/licensing/accounts.server';
 import { proofForIdentity, requireCurrentIdentity } from '@/lib/licensing/identity.server';
+import { boundedCatchUp, LIVE_CATCH_UP_MS } from "@/lib/trading/terminal.server";
 import { fundingFromDeals } from "@/lib/trading/funding";
 import type { Deal } from "@/lib/trading/types";
 import { round2, summarize } from "@/lib/trading/calc";
@@ -50,7 +51,7 @@ export async function accountTotals(account: CryptoAccount) {
   const { data, error } = await supabaseAdmin.from("trading_accounts").select("state").eq("id", account.accountId).maybeSingle();
   if (error || !data) throw new CryptoAccessError(503, "customer_account_unavailable");
   const now = Date.now();
-  const sh = toShared(advanceTo(fromShared(data.state as unknown as Partial<SharedState>, now), now));
+  const sh = toShared(advanceTo(boundedCatchUp(fromShared(data.state as unknown as Partial<SharedState>, now), now, LIVE_CATCH_UP_MS), now));
   const sum = summarize(sh.account.balance, sh.positions, sh.display, sh.account.leverage);
   return { balance: round2(sum.balance), equity: round2(sum.equity), freeMargin: round2(sum.freeMargin) };
 }
@@ -92,7 +93,8 @@ export function accountTransferStore(account: CryptoAccount): TransferStore {
           }
           state = { ...state, account: { ...state.account, ...(deals.length ? fundingFromDeals(deals) : { deposit: state.account.balance, withdrawal: 0 }) } };
         }
-        state = advanceTo(state, now);
+        // Missed time is replayed with the same short limit as any other request, never as a burst of trades.
+        state = advanceTo(boundedCatchUp(state, now, LIVE_CATCH_UP_MS), now);
         const debit = debitState(state, input.amount, now, input.comment);
         if (!debit) return { kind: "insufficient" };
         const transfer = { transfer_id: input.transferId, account_id: account.accountId, source_account: account.sourceAccount, destination_address: input.address, wallet_id: input.walletId, debit_usd: input.amount, credit_usdt: input.amount, created_at: new Date(now).toISOString(), ...(input.channel ? { channel: input.channel } : {}) };
