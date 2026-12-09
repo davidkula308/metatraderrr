@@ -238,12 +238,16 @@
 /* Keep the phone's status area separate from controls and scrolling content. */
 html:has(.ios-interface),
 body:has(.ios-interface) { background-color: var(--background); }
+html:has(.ios-settings-scroll),
+body:has(.ios-settings-scroll) { background-color: oklch(0.967 0.006 285); }
+html.dark:has(.ios-settings-scroll),
+.dark body:has(.ios-settings-scroll) { background-color: var(--section); }
 .ios-interface::before {
   content: "";
   display: block;
   height: env(safe-area-inset-top, 0px);
   flex: 0 0 env(safe-area-inset-top, 0px);
-  background: var(--background);
+  background: inherit;
   position: relative;
   z-index: 20;
 }
@@ -415,6 +419,12 @@ body:has(.ios-interface) { background-color: var(--background); }
   --sidebar-foreground: var(--foreground);
 }
 
+/* On a phone the app fills the screen, so the page behind it uses the app's own colour from the
+   first paint: iPhone tints and fades the status area with the page colour, and the grey desktop
+   surround showed there as a haze over the top icons. */
+@media (max-width: 480px) {
+  html, body { background-color: var(--background); }
+}
 @layer base {
   * {
     border-color: var(--color-border);

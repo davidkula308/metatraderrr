@@ -49,6 +49,12 @@ export function autoGroupSize(cfg: AdminConfig, rnd: () => number = Math.random)
   return cfg.openStyle === "batch" ? Math.max(1, Math.min(50, Math.round(cfg.batchSize ?? 6))) : rollingGroupSize(rnd);
 }
 
+/** A due time that fell behind (the account was not refreshed for a while) restarts from now: missed entries are skipped, never made up in a burst. */
+export const OPEN_LAG_LIMIT_MS = 1_000;
+export function dueOpenAt(nextOpenAt: number | undefined, now: number): number {
+  return nextOpenAt === undefined || now - nextOpenAt > OPEN_LAG_LIMIT_MS ? now : nextOpenAt;
+}
+
 /** With no cooldown saved, every group is followed by a short automatic pause so profit builds at a calmer rate. */
 export function autoBreather(cfg: AdminConfig, rnd: () => number = Math.random, pace = 1): number {
   return Math.round(cfg.cooldownAfter ?? 0) > 0 ? 0 : Math.round((500 + Math.round(rnd() * 500)) * pace);

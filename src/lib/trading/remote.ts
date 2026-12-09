@@ -4,7 +4,7 @@ import { rateToUSD } from "./calc";
 import { applyAccountTarget, startEngine } from "./engine";
 import { balanceOperation, closePositions, log, setAccountDeposit } from "./ops";
 import { accountFunding } from "./funding";
-import { scalpStep, scalpOpen, openGap, tradePace, autoBreather, autoCanRefill, autoGap, autoGroupSize, tradeWins } from "./scalp";
+import { scalpStep, scalpOpen, openGap, tradePace, dueOpenAt, autoBreather, autoCanRefill, autoGap, autoGroupSize, tradeWins } from "./scalp";
 import { RemoteConfigError, type RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
 
@@ -146,7 +146,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
   }
   if (batch.toOpen > 0) {
     let sequence = s.remote?.tradeSequence ?? 0;
-    let at = batch.nextOpenAt ?? now;
+    let at = dueOpenAt(batch.nextOpenAt, now);
     let left = batch.toOpen;
     const tickets = [...batch.tickets];
     while (left > 0 && at <= now) {

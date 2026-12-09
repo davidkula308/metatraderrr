@@ -2,7 +2,7 @@ import { getSpec, point } from "@/lib/market/symbols";
 import { unitMs, zonedToUtc } from "@/lib/time";
 import { closePrice, positionProfit, summarize } from "./calc";
 import { closePositions, computeDisplay, log } from "./ops";
-import { tradePace, autoBreather, autoCanRefill, autoGap, autoGroupSize, openGap, scalpOpen, scalpStep, tradeWins } from "./scalp";
+import { tradePace, dueOpenAt, autoBreather, autoCanRefill, autoGap, autoGroupSize, openGap, scalpOpen, scalpStep, tradeWins } from "./scalp";
 import type { AdminConfig, Batch, TerminalState } from "./types";
 
 /** Optional accumulated account target, not a batch or position target. */
@@ -158,7 +158,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     nb = { ...nb, toOpen: autoGroupSize(cfg, rnd), tickets: nb.tickets.filter(t => s.positions.some(p => p.ticket === t)),
       ...(drained ? { nextOpenAt: Math.max(nb.nextOpenAt ?? now, now + autoBreather(cfg, rnd, tradePace(s.admin.markSpeed))) } : {}) };
   }
-  let at = nb.nextOpenAt ?? now;
+  let at = dueOpenAt(nb.nextOpenAt, now);
   let sequence = s.engine.entriesOpened ?? 0;
   while (nb.toOpen > 0 && at <= now) {
     const side = cfg.direction === "random" ? (rnd() < 0.5 ? "buy" : "sell") : nb.side;
