@@ -267,7 +267,10 @@ html.dark:has(.ios-settings-scroll),
     pointer-events: none;
   }
   .ios-interface:has(.ios-settings-scroll) .ios-status-fill { background-color: var(--ios-surface); }
+  /* Full-screen chart pages sit above the app; the strip rises with them and takes their colour. */
+  .phone-frame:has(.chart-page) .ios-status-fill { z-index: 60; background-color: var(--ios-surface, var(--background)); }
 }
+.ios-interface .chart-page { padding-top: env(safe-area-inset-top, 0px); }
 .dark .ios-interface {
   --ios-surface: var(--section);
   --ios-selected: var(--accent);

@@ -202,7 +202,7 @@ function ChartPage({ title, onBack, children }: { title: string; onBack: () => v
     <div
       role="dialog"
       aria-label={title}
-      className="absolute inset-0 z-50 flex flex-col bg-[var(--ios-surface,var(--background))] font-sans text-foreground"
+      className="chart-page absolute inset-0 z-50 flex flex-col bg-[var(--ios-surface,var(--background))] font-sans text-foreground"
     >
       <header className="relative grid h-[72px] shrink-0 place-items-center px-4">
         <button
