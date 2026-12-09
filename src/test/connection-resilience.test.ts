@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { boundedCatchUp, MAX_CATCH_UP_MS } from '@/lib/trading/terminal.server';
+import { boundedCatchUp, LIVE_CATCH_UP_MS, MAX_CATCH_UP_MS } from '@/lib/trading/terminal.server';
 
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {} }));
 const account = '11111111-1111-4111-8111-111111111111';
@@ -72,5 +72,7 @@ describe('background catch-up is bounded', () => {
     expect(MAX_CATCH_UP_MS).toBe(20_000);
     expect(boundedCatchUp({ lastTick: now - 20 * 60_000 }, now).lastTick).toBe(now - 20_000);
     expect(boundedCatchUp({ lastTick: now - 5_000 }, now).lastTick).toBe(now - 5_000);
+    // A phone coming back after a pause replays 3 seconds, not a burst of 20.
+    expect(boundedCatchUp({ lastTick: now - 15_000 }, now, LIVE_CATCH_UP_MS).lastTick).toBe(now - 3_000);
   });
 });

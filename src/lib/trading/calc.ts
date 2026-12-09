@@ -1,4 +1,4 @@
-import { getSpec, type SymbolSpec } from "@/lib/market/symbols";
+import { getSpec, point, type SymbolSpec } from "@/lib/market/symbols";
 
 export type Side = "buy" | "sell";
 
@@ -29,32 +29,45 @@ export function openPrice(side: Side, p: PriceLike): number {
   return side === "buy" ? p.ask : p.bid;
 }
 
-/** Share of the trades' profit movement that the shown price follows, keeping it to a few points per change. */
-export const SHOWN_PRICE_DAMP = 0.12;
+/** Smallest and largest distance of the shown price from the entry, as shares of the bid/ask gap. */
+export const SHOWN_PRICE_NEAR = 0.6;
+export const SHOWN_PRICE_FAR = 1;
 
 /**
  * Current price shown beside an open trade. Trades being marked share one price per pair
- * and direction: the market closing price nudged towards the lot-weighted average of their
- * own marks, so it rises and falls with their profit at the same pace but only by points.
+ * and direction, placed on the side of the entry that their combined profit says: above
+ * the entry for Buys in profit and below it for Sells (the reverse while in loss), by a
+ * small distance of about the bid/ask gap that moves only by points as profit changes.
  * Display only; fills and settlement never read it.
  */
 export function shownTradePrice(
-  pos: { symbol: string; type: Side; markPrice?: number },
-  positions: { symbol: string; type: Side; volume: number; markPrice?: number }[],
+  pos: { symbol: string; type: Side; openPrice: number; markPrice?: number },
+  positions: { symbol: string; type: Side; volume: number; openPrice: number; markPrice?: number }[],
   quote: PriceLike | undefined,
 ): number | undefined {
   if (pos.markPrice === undefined) return quote ? closePrice(pos.type, quote) : undefined;
+  const dir = pos.type === "buy" ? 1 : -1;
   let sum = 0;
   let lots = 0;
+  let high = pos.openPrice;
+  let low = pos.openPrice;
   for (const x of positions) {
     if (x.symbol !== pos.symbol || x.type !== pos.type || x.markPrice === undefined) continue;
-    sum += x.markPrice * x.volume;
+    sum += (x.markPrice - x.openPrice) * dir * x.volume;
     lots += x.volume;
+    high = Math.max(high, x.openPrice);
+    low = Math.min(low, x.openPrice);
   }
-  const mark = lots > 0 ? sum / lots : pos.markPrice;
-  if (!quote) return mark;
-  const base = closePrice(pos.type, quote);
-  return base + (mark - base) * SHOWN_PRICE_DAMP;
+  // Combined profit of the group as a price distance; positive means in profit.
+  const move = lots > 0 ? sum / lots : (pos.markPrice - pos.openPrice) * dir;
+  if (move === 0) return pos.openPrice;
+  const spec = getSpec(pos.symbol);
+  const spread = Math.max(quote ? quote.ask - quote.bid : 0, spec.spread * point(spec));
+  const gap = spread > 0 ? spread : Math.max(Math.abs(move) * 0.3, point(spec));
+  const distance = gap * (SHOWN_PRICE_NEAR + (SHOWN_PRICE_FAR - SHOWN_PRICE_NEAR) * Math.tanh(Math.abs(move) / (2 * gap)));
+  // Measured from the entry furthest that way, so every row of the group sits on the right side of its own entry.
+  const up = (move > 0) === (dir > 0);
+  return Number(((up ? high : low) + (up ? distance : -distance)).toFixed(spec.digits));
 }
 
 export function positionProfit(

@@ -82,9 +82,11 @@ async function withDerivQuotes(input: TerminalState, opts: CycleOptions, now: nu
 /** Longest stretch of missed time simulated in one request; older idle time is skipped. */
 export const MAX_CATCH_UP_MS = 20_000;
 /** Bound catch-up work so a long-unvisited running account can always be opened again. */
-export function boundedCatchUp<T extends { lastTick: number }>(s: T, now: number): T {
-  return s.lastTick && now - s.lastTick > MAX_CATCH_UP_MS ? { ...s, lastTick: now - MAX_CATCH_UP_MS } : s;
+export function boundedCatchUp<T extends { lastTick: number }>(s: T, now: number, limit = MAX_CATCH_UP_MS): T {
+  return s.lastTick && now - s.lastTick > limit ? { ...s, lastTick: now - limit } : s;
 }
+/** A phone or controller that comes back after a pause replays only this much, so trades never arrive in a burst. */
+export const LIVE_CATCH_UP_MS = 3_000;
 
 /** The database could not be reached or could not accept the save; callers may retry. */
 export class TerminalUnavailableError extends Error {}
@@ -186,7 +188,7 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
       if (opts.idleRead && row && !isLive(s)) return { shared: toShared(s), result: null, saved: false };
       // Many phones and controllers polling one account share the latest save rather than each writing it.
       if (!command && row && now - s.lastTick < FRESH_SAVE_MS) return { shared: toShared(s), result: null, saved: false };
-      s = advanceTo(boundedCatchUp(s, now), now);
+      s = advanceTo(boundedCatchUp(s, now, opts.background ? MAX_CATCH_UP_MS : LIVE_CATCH_UP_MS), now);
       if (opts.remoteConfig) s = applyRemoteConfig(s, opts.remoteConfig, now);
       let result: CommandResult | null = null;
       if (opts.cmd) {
