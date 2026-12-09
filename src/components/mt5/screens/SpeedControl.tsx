@@ -73,7 +73,7 @@ export function SpeedControl({ admin }: { admin: AdminConfig }) {
         <span>Faster</span>
       </div>
       <p className="text-[12px] text-muted-foreground">
-        About {(1000 / ms).toFixed(ms > 150 ? 1 : 0)} changes a second{speed !== saved ? ` · saved: ${saved}%` : ""}
+        About {(1000 / ms).toFixed(ms > 150 ? 1 : 0)} changes a second{speed !== saved ? ` · saved: ${saved}%` : ""}{speed < 100 ? ` · trades open and close about ${(100 / speed).toFixed(1)}× slower` : ""}
       </p>
 
       <div className="rounded-lg border border-border bg-background">
