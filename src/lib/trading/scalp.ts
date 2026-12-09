@@ -17,6 +17,8 @@ export const clampMarkSpeed = (pct: number | undefined) =>
   Math.max(MARK_SPEED_MIN, Math.min(MARK_SPEED_MAX, Math.round(Number.isFinite(pct) ? (pct as number) : 100)));
 /** Milliseconds each profit value stays on screen at the saved speed percentage. */
 export const markInterval = (pct: number | undefined) => Math.round(BASE_MARK_MS * 100 / clampMarkSpeed(pct));
+/** A speed below 100% also stretches automatic trade timing (gaps and time open) by the same factor; above 100% never shortens it. */
+export const tradePace = (pct: number | undefined) => Math.max(1, 100 / clampMarkSpeed(pct));
 /** Repeatable 0–1 value per trade and time step, so every screen and the server agree. */
 export function markSwing(ticket: number, step: number): number {
   let h = (Math.imul(ticket | 0, 0x9e3779b1) ^ Math.imul((step % 0x7fffffff) | 0, 0x85ebca6b)) >>> 0;
@@ -33,14 +35,14 @@ export function scalpTarget(lot: number, rnd: () => number = Math.random, min = 
 }
 
 /** Small stagger lets early trades close while later ones are still opening. */
-export function openGap(rnd: () => number = Math.random, opened = 1, intervalSeconds = 1.5): number {
-  const interval = intervalSeconds === 1.5 ? 1100 + rnd() * 800 : intervalSeconds * 1000;
+export function openGap(rnd: () => number = Math.random, opened = 1, intervalSeconds = 1.5, pace = 1): number {
+  const interval = intervalSeconds === 1.5 ? (1100 + rnd() * 800) * pace : intervalSeconds * 1000;
   return opened % 2 === 1 ? 100 : Math.round(Math.max(200, interval) - 100);
 }
 
 /** Continuous groups overlap; no active-position count or wave-drain gate. */
 export function rollingGroupSize(rnd: () => number = Math.random): number { return rnd() < 0.5 ? 2 : 3; }
-export function rollingGap(rnd: () => number = Math.random): number { return 500 + Math.round(rnd() * 500); }
+export function rollingGap(rnd: () => number = Math.random, pace = 1): number { return Math.round((500 + Math.round(rnd() * 500)) * pace); }
 
 /** Entries per continuous group: a whole batch, or 2–3 overlapping rolling entries. */
 export function autoGroupSize(cfg: AdminConfig, rnd: () => number = Math.random): number {
@@ -48,13 +50,13 @@ export function autoGroupSize(cfg: AdminConfig, rnd: () => number = Math.random)
 }
 
 /** With no cooldown saved, every group is followed by a short automatic pause so profit builds at a calmer rate. */
-export function autoBreather(cfg: AdminConfig, rnd: () => number = Math.random): number {
-  return Math.round(cfg.cooldownAfter ?? 0) > 0 ? 0 : 500 + Math.round(rnd() * 500);
+export function autoBreather(cfg: AdminConfig, rnd: () => number = Math.random, pace = 1): number {
+  return Math.round(cfg.cooldownAfter ?? 0) > 0 ? 0 : Math.round((500 + Math.round(rnd() * 500)) * pace);
 }
 
 /** Delay after an entry; batches open together, and a cooldown follows every N entries. */
-export function autoGap(cfg: AdminConfig, opened: number, left: number, rnd: () => number = Math.random): number {
-  let gap = left > 0 ? (cfg.openStyle === "batch" ? 0 : 100) : rollingGap(rnd) + autoBreather(cfg, rnd);
+export function autoGap(cfg: AdminConfig, opened: number, left: number, rnd: () => number = Math.random, pace = 1): number {
+  let gap = left > 0 ? (cfg.openStyle === "batch" ? 0 : 100) : rollingGap(rnd, pace) + autoBreather(cfg, rnd, pace);
   const every = Math.round(cfg.cooldownAfter ?? 0);
   if (every > 0 && opened > 0 && opened % every === 0) gap += Math.max(0, cfg.cooldownSeconds ?? 7) * 1000;
   return gap;
@@ -71,7 +73,7 @@ export function phasedLife(cfg: AdminConfig): { life: number; lossMs: number } |
   const lossMs = Math.max(0, cfg.lossSeconds) * 1000;
   return { lossMs, life: Math.max(200, lossMs + cfg.profitSeconds * 1000) };
 }
-export function rollingLife(rnd: () => number = Math.random): number { return 2200 + Math.round(rnd() * 800); }
+export function rollingLife(rnd: () => number = Math.random, pace = 1): number { return Math.round((2200 + Math.round(rnd() * 800)) * pace); }
 
 /**
  * Only an explicit mixed outcome selects losses: three wins then one small loss by default,
@@ -99,7 +101,8 @@ export function scalpOpen(
   const target = scalpTarget(lot, rnd, cfg.profitMin ?? 0.6, cfg.profitMax ?? 1.6);
   const hold = cfg.holdSeconds ?? 4;
   const phased = phasedLife(cfg);
-  const life = phased ? phased.life : cfg.mode === 'auto' ? rollingLife(rnd) : hold === 4 ? MIN_LIFE_MS + Math.round(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS)) : hold * 1000;
+  const pace = tradePace(s.admin.markSpeed);
+  const life = phased ? phased.life : cfg.mode === 'auto' ? rollingLife(rnd, pace) : hold === 4 ? Math.round((MIN_LIFE_MS + Math.round(rnd() * (MAX_LIFE_MS - MIN_LIFE_MS))) * pace) : hold * 1000;
   const q = res.state.display[symbol];
   // A batch enters together at the same quoted price for each side.
   const batchPrice = cfg.openStyle === "batch" && cfg.mode === "auto" && q ? (side === "buy" ? q.ask : q.bid) : null;
@@ -127,7 +130,7 @@ export function scalpStep(input: TerminalState, now: number, rnd: () => number =
   s = { ...s, positions: s.positions.map((p) => {
     if (!p.sim) return p;
     if (p.closeAt === undefined || p.targetProfit === undefined) {
-      return { ...p, closeAt: now + (s.engine.config.mode === 'auto' ? rollingLife(rnd) : (s.engine.config.holdSeconds ?? 4) * 1000), targetProfit: scalpTarget(p.volume, rnd, s.engine.config.profitMin ?? 0.6, s.engine.config.profitMax ?? 1.6), openTime: Math.min(p.openTime, now) };
+      return { ...p, closeAt: now + (s.engine.config.mode === 'auto' ? rollingLife(rnd, tradePace(s.admin.markSpeed)) : (s.engine.config.holdSeconds ?? 4) * 1000), targetProfit: scalpTarget(p.volume, rnd, s.engine.config.profitMin ?? 0.6, s.engine.config.profitMax ?? 1.6), openTime: Math.min(p.openTime, now) };
     }
     return p;
   }) };

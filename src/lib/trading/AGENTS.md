@@ -14,3 +14,4 @@
 - Automatic pacing (autoBreather, default lives) applies only where no cooldown/hold/phase is saved, in the shared scalp helpers. Why: Admin and HFT runs must slow down identically without overriding saved settings.
 - The price beside open trades is anchored to the group's entry, on the profit or loss side by about one bid/ask gap (`shownTradePrice`), never to the live quote; display only. Why: it must sit beyond the entry like MT5 and change only at the saved speed.
 - Phone and controller requests replay at most `LIVE_CATCH_UP_MS` of missed time; only the background tick uses `MAX_CATCH_UP_MS`. Why: a returning screen must not receive a burst of trades.
+- A speed below 100% stretches automatic gaps and trade lives by `tradePace`; saved seconds stay exact and speeds above 100% never shorten them. Why: the user wants one slider to slow trades too, without bursts.

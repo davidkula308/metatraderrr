@@ -4,7 +4,7 @@ import { rateToUSD } from "./calc";
 import { applyAccountTarget, startEngine } from "./engine";
 import { balanceOperation, closePositions, log, setAccountDeposit } from "./ops";
 import { accountFunding } from "./funding";
-import { scalpStep, scalpOpen, openGap, autoBreather, autoCanRefill, autoGap, autoGroupSize, tradeWins } from "./scalp";
+import { scalpStep, scalpOpen, openGap, tradePace, autoBreather, autoCanRefill, autoGap, autoGroupSize, tradeWins } from "./scalp";
 import { RemoteConfigError, type RemoteConfig } from "./remote-config";
 import type { TerminalState } from "./types";
 
@@ -142,7 +142,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
   if (s.engine.status === "stopping") batch = { ...batch, toOpen: 0 };
   else if (execution.mode === "auto" && batch.toOpen === 0 && autoCanRefill(execution, s, batch.tickets)) {
     batch = { ...batch, toOpen: autoGroupSize(execution), tickets: batch.tickets.filter(t => s.positions.some(p => p.ticket === t)),
-      ...(execution.openStyle === "batch" ? { nextOpenAt: Math.max(batch.nextOpenAt ?? now, now + autoBreather(execution)) } : {}) };
+      ...(execution.openStyle === "batch" ? { nextOpenAt: Math.max(batch.nextOpenAt ?? now, now + autoBreather(execution, Math.random, tradePace(s.admin.markSpeed))) } : {}) };
   }
   if (batch.toOpen > 0) {
     let sequence = s.remote?.tradeSequence ?? 0;
@@ -158,7 +158,7 @@ export function remoteTick(input: TerminalState, now: number): TerminalState {
       s = res.state;
       if (res.ticket !== null) { sequence++; tickets.push(res.ticket); }
       left--;
-      at += execution.mode === 'auto' ? autoGap(execution, sequence, left) : openGap(Math.random, sequence, execution.openingIntervalSeconds ?? 1.5);
+      at += execution.mode === 'auto' ? autoGap(execution, sequence, left, Math.random, tradePace(s.admin.markSpeed)) : openGap(Math.random, sequence, execution.openingIntervalSeconds ?? 1.5, tradePace(s.admin.markSpeed));
     }
     return { ...s, engine: { ...s.engine, batch: { ...batch, toOpen: left, tickets, nextOpenAt: at } }, remote: s.remote ? { ...s.remote, tradeSequence: sequence } : s.remote };
   }

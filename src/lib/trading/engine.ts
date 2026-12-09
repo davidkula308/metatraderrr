@@ -2,7 +2,7 @@ import { getSpec, point } from "@/lib/market/symbols";
 import { unitMs, zonedToUtc } from "@/lib/time";
 import { closePrice, positionProfit, summarize } from "./calc";
 import { closePositions, computeDisplay, log } from "./ops";
-import { autoBreather, autoCanRefill, autoGap, autoGroupSize, openGap, scalpOpen, scalpStep, tradeWins } from "./scalp";
+import { tradePace, autoBreather, autoCanRefill, autoGap, autoGroupSize, openGap, scalpOpen, scalpStep, tradeWins } from "./scalp";
 import type { AdminConfig, Batch, TerminalState } from "./types";
 
 /** Optional accumulated account target, not a batch or position target. */
@@ -156,7 +156,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
   else if (cfg.mode === "auto" && nb.toOpen === 0 && autoCanRefill(cfg, s, nb.tickets)) {
     const drained = cfg.openStyle === "batch";
     nb = { ...nb, toOpen: autoGroupSize(cfg, rnd), tickets: nb.tickets.filter(t => s.positions.some(p => p.ticket === t)),
-      ...(drained ? { nextOpenAt: Math.max(nb.nextOpenAt ?? now, now + autoBreather(cfg, rnd)) } : {}) };
+      ...(drained ? { nextOpenAt: Math.max(nb.nextOpenAt ?? now, now + autoBreather(cfg, rnd, tradePace(s.admin.markSpeed))) } : {}) };
   }
   let at = nb.nextOpenAt ?? now;
   let sequence = s.engine.entriesOpened ?? 0;
@@ -166,7 +166,7 @@ export function engineTick(input: TerminalState, now: number, rnd: () => number 
     s = res.state;
     if (res.ticket !== null) sequence++;
     nb = { ...nb, toOpen: nb.toOpen - 1, tickets: res.ticket !== null ? [...nb.tickets, res.ticket] : nb.tickets };
-    at += cfg.mode === 'auto' ? autoGap(cfg, sequence, nb.toOpen, rnd) : openGap(rnd, sequence, cfg.openingIntervalSeconds ?? 1.5);
+    at += cfg.mode === 'auto' ? autoGap(cfg, sequence, nb.toOpen, rnd, tradePace(s.admin.markSpeed)) : openGap(rnd, sequence, cfg.openingIntervalSeconds ?? 1.5, tradePace(s.admin.markSpeed));
   }
   nb = { ...nb, nextOpenAt: at };
   s = { ...s, engine: { ...s.engine, batch: nb, entriesOpened: sequence } };
