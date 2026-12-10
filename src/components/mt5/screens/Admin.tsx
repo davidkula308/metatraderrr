@@ -319,7 +319,8 @@ function AdminPanel() {
 
         {/* Live view */}
         <Section title="Live view (Trade section)">
-          <div className="-mx-4">
+          {/* Same wrapper class as the Trade tab so the iPhone look's saved boldness shows here too. */}
+          <div className="ios-trade-scroll -mx-4">
             <TradeSummary />
             <PositionsList emptyText="No trades" />
           </div>
