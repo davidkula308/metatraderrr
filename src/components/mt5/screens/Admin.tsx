@@ -21,6 +21,7 @@ import { DepositControl } from "./DepositControl";
 import { setInterface, useAppInterface, useChartGrid, setChartGrid } from "@/lib/interface";
 import { CurrentDeviceLicense } from '../CurrentDeviceLicense';
 import { SpeedControl } from './SpeedControl';
+import { TradeBoldness } from './TradeBoldness';
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -335,6 +336,9 @@ function AdminPanel() {
             <Button variant={chartGrid ? "default" : "outline"} aria-pressed={chartGrid} onClick={() => setChartGrid(true)}>Show grid</Button>
             <Button variant={!chartGrid ? "default" : "outline"} aria-pressed={!chartGrid} onClick={() => setChartGrid(false)}>No grid</Button>
           </div>
+        </Section>
+        <Section title="Trade text boldness (iPhone look)">
+          <TradeBoldness />
         </Section>
         <HomeScreenSection a={a} />
 

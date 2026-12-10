@@ -55,7 +55,48 @@ export function useChartGrid() {
   }, () => chartGrid, () => true);
 }
 
+/** iPhone Trade tab text boldness: a device-only view setting, 0 (lightest) to 10 (boldest). */
+export const TRADE_BOLDNESS_KEY = "mt5sim:trade-boldness:v1";
+export const TRADE_BOLDNESS_DEFAULT = 4;
+export const TRADE_BOLDNESS_MAX = 10;
+export function clampTradeBoldness(value: number): number {
+  if (!Number.isFinite(value)) return TRADE_BOLDNESS_DEFAULT;
+  return Math.min(TRADE_BOLDNESS_MAX, Math.max(0, Math.round(value)));
+}
+export function readTradeBoldness(storage: Pick<Storage, "getItem">): number {
+  try {
+    const raw = storage.getItem(TRADE_BOLDNESS_KEY);
+    return raw === null || raw.trim() === "" ? TRADE_BOLDNESS_DEFAULT : clampTradeBoldness(Number(raw));
+  } catch { return TRADE_BOLDNESS_DEFAULT; }
+}
+/** Headings, symbols and profits take the heavy weight; balance rows and prices stay 200 lighter. */
+export function tradeWeights(level: number): { heavy: number; light: number } {
+  const heavy = 300 + clampTradeBoldness(level) * 50;
+  return { heavy, light: Math.max(300, heavy - 200) };
+}
+let tradeBoldness = TRADE_BOLDNESS_DEFAULT;
+function applyTradeBoldness() {
+  if (typeof document === "undefined") return;
+  const { heavy, light } = tradeWeights(tradeBoldness);
+  document.documentElement.style.setProperty("--trade-weight-heavy", String(heavy));
+  document.documentElement.style.setProperty("--trade-weight-light", String(light));
+}
+export function setTradeBoldness(value: number) {
+  tradeBoldness = clampTradeBoldness(value);
+  try { window.localStorage.setItem(TRADE_BOLDNESS_KEY, String(tradeBoldness)); } catch { /* keep the session preference */ }
+  applyTradeBoldness();
+  listeners.forEach((listener) => listener());
+}
+export function useTradeBoldness() {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }, () => tradeBoldness, () => TRADE_BOLDNESS_DEFAULT);
+}
+
 export function hydrateInterface() {
+  tradeBoldness = readTradeBoldness(window.localStorage);
+  applyTradeBoldness();
   current = readInterface(window.localStorage);
   chartGrid = readChartGrid(window.localStorage);
   deviceTheme = readTheme(window.localStorage);
