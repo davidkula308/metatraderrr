@@ -3,7 +3,7 @@ import { Minus, Plus, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { TRADE_BOLDNESS_DEFAULT, TRADE_BOLDNESS_MAX, setTradeBoldness, tradeWeights, useTradeBoldness } from "@/lib/interface";
+import { TRADE_BOLDNESS_DEFAULT, TRADE_BOLDNESS_MAX, setTradeBoldness, tradeWeights, useAppInterface, useTradeBoldness } from "@/lib/interface";
 
 const HEAVY = { fontFamily: "var(--font-condensed)", fontWeight: "var(--font-weight-bold)" } as const;
 const LIGHT = { fontFamily: "var(--font-sans)", fontWeight: "var(--font-weight-normal)" } as const;
@@ -23,6 +23,7 @@ const TRADES = [
 /** Unsaved changes affect only the sample; Save applies the same weights to this phone's Trade tab. */
 export function TradeBoldness() {
   const saved = useTradeBoldness();
+  const androidLook = useAppInterface() === "android";
   const [input, setInput] = useState(String(saved));
   const [confirmed, setConfirmed] = useState(false);
   useEffect(() => { setInput(String(saved)); }, [saved]);
@@ -39,6 +40,7 @@ export function TradeBoldness() {
   };
   return (
     <div className="space-y-3">
+      {androidLook && <p role="note" className="rounded-md border border-border bg-section px-3 py-2 text-sm text-foreground">This phone is using the Android look, so the Trade tab will not change. Choose iPhone / iOS under Interface above to see the saved boldness.</p>}
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
         <Button variant="outline" size="icon" aria-label="Less bold" disabled={!valid || percent <= 0} onClick={() => change(String(percent - 1))}>
           <Minus />

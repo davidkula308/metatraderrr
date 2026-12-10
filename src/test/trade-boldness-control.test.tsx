@@ -1,12 +1,22 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TradeBoldness } from "@/components/mt5/screens/TradeBoldness";
-import { TRADE_BOLDNESS_KEY, hydrateInterface, setTradeBoldness, useTradeBoldness } from "@/lib/interface";
+import { TRADE_BOLDNESS_KEY, hydrateInterface, setInterface, setTradeBoldness, useTradeBoldness } from "@/lib/interface";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 beforeEach(() => { localStorage.clear(); setTradeBoldness(40); });
 
 describe("Admin Trade boldness control", () => {
+  it("says the Trade tab will not change while the phone uses the Android look", () => {
+    setInterface("android");
+    const view = render(<TradeBoldness />);
+    expect(screen.getByRole("note").textContent).toContain("Android look");
+    view.unmount();
+    setInterface("ios");
+    render(<TradeBoldness />);
+    expect(screen.queryByRole("note")).toBeNull();
+    setInterface("android");
+  });
   it("notifies other screens on Save and restores the saved percentage after reopening", () => {
     let observed = 0;
     function TradePreference() {
