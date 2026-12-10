@@ -323,6 +323,7 @@ export function TradeScreen() {
         </header>
       ) : (
         <TopBar
+          className="android-trade-toolbar"
           title={
             has ? (
               <span className={cn("font-num", sum.profit < 0 ? "text-down" : "text-up")}>
@@ -350,7 +351,7 @@ export function TradeScreen() {
           }
         />
       )}
-      <Scroll className={ios ? "ios-trade-scroll relative" : ""}>
+      <Scroll className={ios ? "ios-trade-scroll relative" : "android-trade-scroll"}>
         <TradeSummary />
         <PositionsList sort={sort} />
         {ios && !has && (

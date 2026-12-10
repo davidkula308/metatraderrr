@@ -3,9 +3,8 @@ import { Minus, Plus, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { TRADE_BOLDNESS_DEFAULT, TRADE_BOLDNESS_MAX, setTradeBoldness, tradeWeights, useAppInterface, useTradeBoldness } from "@/lib/interface";
+import { TRADE_BOLDNESS_DEFAULT, TRADE_BOLDNESS_MAX, setTradeBoldness, tradeWeights, useTradeBoldness } from "@/lib/interface";
 
-const HEAVY = { fontFamily: "var(--font-condensed)", fontWeight: "var(--font-weight-bold)" } as const;
 const LIGHT = { fontFamily: "var(--font-sans)", fontWeight: "var(--font-weight-normal)" } as const;
 const ROWS = [
   ["Balance:", "5 000.00"],
@@ -20,10 +19,9 @@ const TRADES = [
   { symbol: "XAUUSD", side: "sell", lot: "0.01", prices: "3633.78 → 3633.84", profit: "−0.06", positive: false },
 ] as const;
 
-/** Unsaved changes affect only the sample; Save applies the same weights to this phone's Trade tab. */
+/** Unsaved changes affect only the sample, drawn with the Trade tab's own classes for the phone's current look; Save applies the same weights to this phone's Trade tab. */
 export function TradeBoldness() {
   const saved = useTradeBoldness();
-  const androidLook = useAppInterface() === "android";
   const [input, setInput] = useState(String(saved));
   const [confirmed, setConfirmed] = useState(false);
   useEffect(() => { setInput(String(saved)); }, [saved]);
@@ -40,7 +38,6 @@ export function TradeBoldness() {
   };
   return (
     <div className="space-y-3">
-      {androidLook && <p role="note" className="rounded-md border border-border bg-section px-3 py-2 text-sm text-foreground">This phone is using the Android look, so the Trade tab will not change. Choose iPhone / iOS under Interface above to see the saved boldness.</p>}
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
         <Button variant="outline" size="icon" aria-label="Less bold" disabled={!valid || percent <= 0} onClick={() => change(String(percent - 1))}>
           <Minus />
@@ -62,18 +59,18 @@ export function TradeBoldness() {
       </div>
       {!valid && <p id="trade-boldness-error" role="alert" className="text-sm text-destructive">Enter a whole percentage from 0 to 100.</p>}
       <div data-testid="trade-boldness-preview" className="trade-weight-preview overflow-hidden rounded-md border border-border bg-background text-foreground" style={previewStyle}>
-        <div className="px-4 py-2 text-center text-[17px] leading-tight" style={HEAVY}><span className="text-up">1.04 USD</span></div>
-        <div className="px-4 pb-2" style={LIGHT}>
+        <div className="trade-total-preview px-4 py-2 text-center text-[17px] leading-tight"><span className="text-up">1.04 USD</span></div>
+        <div className="trade-summary px-4 pb-2" style={LIGHT}>
           {ROWS.map(([label, value]) => <div key={label} className="flex justify-between gap-2 text-[17px] leading-6"><span>{label}</span><span>{value}</span></div>)}
         </div>
-        <div className="bg-section px-4 py-2 text-[18px] leading-tight" style={HEAVY}>Positions</div>
+        <div className="positions-heading bg-section px-4 py-2 leading-tight"><span className="font-condensed text-[18px] text-muted-foreground">Positions</span></div>
         {TRADES.map((trade, index) => (
           <div key={index} className="flex items-center justify-between gap-2 px-4 py-2">
             <div className="min-w-0">
-              <div className="text-[18px] leading-tight" style={HEAVY}>{trade.symbol} <span className={trade.side === "buy" ? "text-up" : "text-down"}>{trade.side} {trade.lot}</span></div>
-              <div className="text-[18px] leading-tight text-muted-foreground" style={LIGHT}>{trade.prices}</div>
+              <div className="position-title font-condensed text-[18px] leading-tight"><span className="text-foreground">{trade.symbol}</span> <span className={trade.side === "buy" ? "text-up" : "text-down"}>{trade.side} {trade.lot}</span></div>
+              <div className="position-prices font-num text-[18px] leading-tight text-muted-foreground">{trade.prices}</div>
             </div>
-            <div className={`shrink-0 text-[22px] ${trade.positive ? "text-up" : "text-down"}`} style={HEAVY}>{trade.profit}</div>
+            <div className={`position-profit font-num shrink-0 text-[21px] ${trade.positive ? "text-up" : "text-down"}`}>{trade.profit}</div>
           </div>
         ))}
       </div>

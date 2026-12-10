@@ -44,6 +44,22 @@
   src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
 }
 
+/* Android Trade tab only: Roboto with a weight axis, so every saved boldness percentage is visible. */
+@font-face {
+  font-family: "MT5 Android Text";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../node_modules/@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "MT5 Android Condensed";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../node_modules/@fontsource-variable/roboto-condensed/files/roboto-condensed-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 @theme inline {
   --font-sans: "Roboto", system-ui, sans-serif;
   --font-condensed: "Roboto Condensed", "Roboto", system-ui, sans-serif;
@@ -200,6 +216,26 @@
 .phone-frame:not(.ios-interface) .trade-summary span:not(.dotted-leader) { font-family: var(--font-sans); font-size: 20px; font-weight: var(--font-weight-bold); }
 .phone-frame:not(.ios-interface) .positions-empty-heading { display: none; }
 .phone-frame:not(.ios-interface) .app-bottom-nav { border-top: 0; }
+
+/* Android Trade tab follows the same saved boldness; offsets keep the default percentage equal to the original Android weights (400/600/700). */
+.phone-frame:not(.ios-interface) .android-trade-toolbar,
+.phone-frame:not(.ios-interface) .android-trade-scroll,
+.phone-frame:not(.ios-interface) .trade-weight-preview {
+  --font-sans: "MT5 Android Text", "Roboto", system-ui, sans-serif;
+  --font-condensed: "MT5 Android Condensed", "Roboto Condensed", "Roboto", system-ui, sans-serif;
+  --font-weight-normal: calc(var(--trade-weight-light, 300) + 100);
+  --font-weight-semibold: calc(var(--trade-weight-heavy, 500) + 100);
+  --font-weight-bold: min(calc(var(--trade-weight-heavy, 500) + 200), 900);
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-normal);
+}
+.phone-frame:not(.ios-interface) :is(.android-trade-toolbar, .android-trade-scroll, .trade-weight-preview) :is(.font-condensed, .font-num) { font-family: var(--font-condensed); }
+.phone-frame:not(.ios-interface) :is(.android-trade-scroll, .trade-weight-preview) .position-title > span:first-child,
+.phone-frame:not(.ios-interface) :is(.android-trade-scroll, .trade-weight-preview) .position-profit { font-weight: var(--font-weight-semibold); }
+.phone-frame:not(.ios-interface) :is(.android-trade-scroll, .trade-weight-preview) .trade-summary span:not(.dotted-leader) { font-family: var(--font-sans); font-weight: var(--font-weight-bold); }
+/* The Admin sample's total line: heading weight in the iPhone look, regular title weight in the Android look. */
+.trade-weight-preview .trade-total-preview { font-family: var(--font-condensed); font-weight: var(--font-weight-semibold); }
+.phone-frame:not(.ios-interface) .trade-weight-preview .trade-total-preview { font-weight: var(--font-weight-normal); }
 
 /* Device-local iPhone presentation; account and trading data stay unchanged. */
 .ios-interface {

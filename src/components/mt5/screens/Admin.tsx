@@ -319,8 +319,8 @@ function AdminPanel() {
 
         {/* Live view */}
         <Section title="Live view (Trade section)">
-          {/* Same wrapper class as the Trade tab so the iPhone look's saved boldness shows here too. */}
-          <div className="ios-trade-scroll -mx-4">
+          {/* Same wrapper classes as the Trade tab so the saved boldness shows here in both looks. */}
+          <div className="ios-trade-scroll android-trade-scroll -mx-4">
             <TradeSummary />
             <PositionsList emptyText="No trades" />
           </div>
@@ -338,7 +338,7 @@ function AdminPanel() {
             <Button variant={!chartGrid ? "default" : "outline"} aria-pressed={!chartGrid} onClick={() => setChartGrid(false)}>No grid</Button>
           </div>
         </Section>
-        <Section title="Trade text boldness (iPhone look)">
+        <Section title="Trade text boldness">
           <TradeBoldness />
         </Section>
         <HomeScreenSection a={a} />
