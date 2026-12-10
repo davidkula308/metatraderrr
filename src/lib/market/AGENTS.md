@@ -4,3 +4,4 @@
 - Deriv prices come from short server-side feed connections (cached about a second, one retry), carry the real bid and ask, and are saved in an account only for its selected instrument and open positions; indices a phone merely watches are added to that reply alone. Why: server requests cannot share a socket, and saved account records must stay small.
 
 - Quote refreshes share one bounded provider request; partial failures retain the last real price per symbol. Apply API prices without synthetic wiggles or legacy offsets. Why: polling must not stall or invent market movements.
+- Quote prices are the live bid from the tick feeds (Swissquote for currencies and metals, Coinbase then Bitstamp for bitcoin); the TradingView scanner only supplies day high/low/previous close and the price when a tick feed is silent. Why: the scanner's last price lags the market by several dollars on gold.

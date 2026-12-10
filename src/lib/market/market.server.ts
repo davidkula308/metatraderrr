@@ -32,9 +32,9 @@ let quoteCache: { at: number; data: RealQuote[] } | null = null;
 let quoteRequest: Promise<RealQuote[]> | null = null;
 const candleCache = new Map<string, { at: number; data: Candle[] }>();
 
-async function fetchJson<T>(url: string): Promise<T | null> {
+async function fetchJson<T>(url: string, timeoutMs = 4000): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(4000) });
+    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -131,15 +131,66 @@ async function fetchYahooQuotes(names: Set<string>): Promise<RealQuote[]> {
   return out;
 }
 
+type SwissquoteRow = { spreadProfilePrices?: { bid?: number; ask?: number }[] };
+
+/** Live bid of a currency or metal pair from Swissquote's public tick feed (no key needed). */
+async function fetchSwissquoteBid(name: string): Promise<number | null> {
+  const rows = await fetchJson<SwissquoteRow[]>(
+    `https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/${name.slice(0, 3)}/${name.slice(3)}`,
+    2500,
+  );
+  if (!Array.isArray(rows)) return null;
+  for (const row of rows) {
+    const bid = row?.spreadProfilePrices?.[0]?.bid;
+    if (typeof bid === "number" && bid > 0) return bid;
+  }
+  return null;
+}
+
+/** Live bitcoin bid from the exchange's public ticker, with a second exchange as backup. */
+async function fetchBitcoinBid(): Promise<number | null> {
+  const a = await fetchJson<{ bid?: string }>("https://api.exchange.coinbase.com/products/BTC-USD/ticker", 2500);
+  const first = Number(a?.bid);
+  if (first > 0) return first;
+  const b = await fetchJson<{ bid?: string }>("https://www.bitstamp.net/api/v2/ticker/btcusd/", 2500);
+  const second = Number(b?.bid);
+  return second > 0 ? second : null;
+}
+
+/** Tick-by-tick bids for every listed pair; a pair the feed does not answer for is simply absent. */
+export async function fetchLiveBids(): Promise<Map<string, number>> {
+  const rows = await Promise.all(
+    SYMBOLS.map(async (spec) => {
+      const bid = spec.kind === "crypto" ? (spec.name === "BTCUSD" ? await fetchBitcoinBid() : null) : await fetchSwissquoteBid(spec.name);
+      return [spec.name, bid] as const;
+    }),
+  );
+  const out = new Map<string, number>();
+  for (const [name, bid] of rows) if (bid !== null) out.set(name, bid);
+  return out;
+}
+
+/** The scanner's last price lags the market by seconds to minutes: it supplies day statistics, the tick feed the price. */
+export function withLiveBids(quotes: RealQuote[], live: Map<string, number>, now: number): RealQuote[] {
+  const out = quotes.map((q) => {
+    const bid = live.get(q.symbol);
+    return bid === undefined ? q : { ...q, price: bid, high: Math.max(q.high, bid), low: Math.min(q.low, bid), time: now };
+  });
+  for (const [symbol, bid] of live) {
+    if (!out.some((q) => q.symbol === symbol)) out.push({ symbol, price: bid, prevClose: bid, high: bid, low: bid, time: now });
+  }
+  return out;
+}
+
 export async function fetchQuotes(): Promise<RealQuote[]> {
   if (quoteCache && Date.now() - quoteCache.at < 800) return quoteCache.data;
 
   if (quoteRequest) return quoteRequest;
   quoteRequest = (async () => {
-    const primary = await fetchTradingView();
-    const missing = new Set(SYMBOLS.map((s) => s.name).filter((n) => !primary.some((q) => q.symbol === n)));
+    const [primary, live] = await Promise.all([fetchTradingView(), fetchLiveBids()]);
+    const missing = new Set(SYMBOLS.map((s) => s.name).filter((n) => !primary.some((q) => q.symbol === n) && !live.has(n)));
     const backup = missing.size > 0 ? await fetchYahooQuotes(missing) : [];
-    const fresh = [...primary, ...backup];
+    const fresh = withLiveBids([...primary, ...backup], live, Date.now());
     if (fresh.length === 0) return quoteCache?.data ?? [];
     // A partial provider failure must not discard other pairs' last real prices.
     const bySymbol = new Map((quoteCache?.data ?? []).map((q) => [q.symbol, q]));
