@@ -59,4 +59,3 @@ use the editor.
 - Canvas charts observe document theme changes; account surfaces honour dark tokens and personal install manifests use verified snapshots. Why: canvas and locally shadowed colours do not inherit themes, and public owner branding must not overwrite customer branding.
 - Manager-issued single-use link codes are redeemed server-to-server at /api/public/account-pairing for a scoped account token. Why: apps get customer tokens without license keys.
 
-- iPhone Trade tab font weights come from the device-only boldness level in `src/lib/interface.ts` via `--trade-weight-heavy/light` on the document; CSS reads them with fallbacks and never hard-codes weights. Why: Admin's boldness bar and its preview must drive the real tab, and Tailwind `font-*` utilities inline theme values so they cannot follow the variable.
