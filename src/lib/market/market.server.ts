@@ -29,11 +29,12 @@ type SparkEntry = {
 };
 
 let quoteCache: { at: number; data: RealQuote[] } | null = null;
+let quoteRequest: Promise<RealQuote[]> | null = null;
 const candleCache = new Map<string, { at: number; data: Candle[] }>();
 
 async function fetchJson<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" } });
+    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(4000) });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -65,6 +66,7 @@ async function fetchTradingView(): Promise<RealQuote[]> {
     const tickers = SYMBOLS.map((s) => tvTicker(s.name));
     const res = await fetch("https://scanner.tradingview.com/global/scan", {
       method: "POST",
+      signal: AbortSignal.timeout(4000),
       headers: { "Content-Type": "application/json", "User-Agent": UA },
       body: JSON.stringify({ symbols: { tickers }, columns: ["close", "high", "low", "change"] }),
     });
@@ -132,12 +134,25 @@ async function fetchYahooQuotes(names: Set<string>): Promise<RealQuote[]> {
 export async function fetchQuotes(): Promise<RealQuote[]> {
   if (quoteCache && Date.now() - quoteCache.at < 800) return quoteCache.data;
 
-  const primary = await fetchTradingView();
-  const missing = new Set(SYMBOLS.map((s) => s.name).filter((n) => !primary.some((q) => q.symbol === n)));
-  const backup = missing.size > 0 ? await fetchYahooQuotes(missing) : [];
-  const out = [...primary, ...backup];
-  if (out.length > 0) quoteCache = { at: Date.now(), data: out };
-  return out.length > 0 ? out : (quoteCache?.data ?? []);
+  if (quoteRequest) return quoteRequest;
+  quoteRequest = (async () => {
+    const primary = await fetchTradingView();
+    const missing = new Set(SYMBOLS.map((s) => s.name).filter((n) => !primary.some((q) => q.symbol === n)));
+    const backup = missing.size > 0 ? await fetchYahooQuotes(missing) : [];
+    const fresh = [...primary, ...backup];
+    if (fresh.length === 0) return quoteCache?.data ?? [];
+    // A partial provider failure must not discard other pairs' last real prices.
+    const bySymbol = new Map((quoteCache?.data ?? []).map((q) => [q.symbol, q]));
+    for (const q of fresh) bySymbol.set(q.symbol, q);
+    const data = [...bySymbol.values()];
+    quoteCache = { at: Date.now(), data };
+    return data;
+  })();
+  try {
+    return await quoteRequest;
+  } finally {
+    quoteRequest = null;
+  }
 }
 
 const TF_QUERY: Record<Timeframe, { interval: string; range: string; group: number }> = {

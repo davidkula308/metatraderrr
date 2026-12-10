@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { microMove } from "@/lib/trading/commands";
+import { withRealQuotes } from "@/lib/trading/commands";
+import { initialState } from "@/lib/trading/ops";
 
 describe("live price ticks", () => {
-  it("moves between feed refreshes and stays within the pair's volatility", () => {
-    const vals = Array.from({ length: 20 }, (_, i) => microMove("XAUUSD", 1_000_000 + i * 500, 40, 3600, 2));
-    expect(new Set(vals.map((v) => v.toFixed(2))).size).toBeGreaterThan(10);
-    for (const v of vals) expect(Math.abs(v)).toBeLessThanOrEqual(40 * 0.004);
+  const source = [{ symbol: "XAUUSD", price: 3785.03, prevClose: 3800, high: 3843, low: 3754 }];
+  it("waits for a new API price instead of inventing ticks between refreshes", () => {
+    let s = initialState(0);
+    for (let time = 1000; time < 10000; time += 500) {
+      s = withRealQuotes(s, source, time);
+      expect(s.display["XAUUSD"]?.bid).toBe(3785.03);
+    }
   });
-  it("is identical for every app at the same moment", () => {
-    expect(microMove("BTCUSD", 123456, 2000, 90000, 2)).toBe(microMove("BTCUSD", 123456, 2000, 90000, 2));
+  it("applies the identical provider price on different phones at different refresh times", () => {
+    const first = withRealQuotes(initialState(0), source, 123456);
+    const second = withRealQuotes(initialState(0), source, 123999);
+    expect(first.display["XAUUSD"]?.bid).toBe(3785.03);
+    expect(second.display["XAUUSD"]?.bid).toBe(3785.03);
   });
 });
