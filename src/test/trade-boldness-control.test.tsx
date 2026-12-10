@@ -1,12 +1,29 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TradeBoldness } from "@/components/mt5/screens/TradeBoldness";
-import { TRADE_BOLDNESS_KEY, setTradeBoldness } from "@/lib/interface";
+import { TRADE_BOLDNESS_KEY, hydrateInterface, setTradeBoldness, useTradeBoldness } from "@/lib/interface";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 beforeEach(() => { localStorage.clear(); setTradeBoldness(40); });
 
 describe("Admin Trade boldness control", () => {
+  it("notifies other screens on Save and restores the saved percentage after reopening", () => {
+    let observed = 0;
+    function TradePreference() {
+      observed = useTradeBoldness();
+      return null;
+    }
+    const view = render(<><TradeBoldness /><TradePreference /></>);
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Trade boldness percentage" }), { target: { value: "63" } });
+    expect(observed).toBe(40);
+    fireEvent.click(screen.getByRole("button", { name: "Save boldness" }));
+    expect(observed).toBe(63);
+    view.unmount();
+    localStorage.setItem(TRADE_BOLDNESS_KEY, "64");
+    hydrateInterface();
+    render(<TradePreference />);
+    expect(observed).toBe(64);
+  });
   it("plus and minus change the percentage by exactly one without saving", () => {
     render(<TradeBoldness />);
     const input = screen.getByRole("spinbutton", { name: "Trade boldness percentage" });

@@ -34,21 +34,14 @@
   font-weight: 300 800;
   font-stretch: 75%;
   font-display: swap;
-  src: url("../node_modules/@fontsource-variable/open-sans/files/open-sans-latin-wdth-normal.woff2") format("woff2-variations");
+  src: url("../node_modules/@fontsource-variable/open-sans/files/open-sans-latin-standard-normal.woff2") format("woff2-variations");
 }
 @font-face {
   font-family: "MT5 Trade Text";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 100 900;
   font-display: swap;
-  src: url("../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: "MT5 Trade Text";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2") format("woff2");
+  src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
 }
 
 @theme inline {

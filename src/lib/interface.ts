@@ -74,7 +74,7 @@ export function readTradeBoldness(storage: Pick<Storage, "getItem">): number {
 /** Headings, symbols and profits take the heavy weight; balance rows and prices stay 200 lighter. */
 export function tradeWeights(level: number): { heavy: number; light: number } {
   const heavy = 300 + clampTradeBoldness(level) * 5;
-  return { heavy, light: Math.max(300, heavy - 200) };
+  return { heavy, light: heavy - 200 };
 }
 let tradeBoldness = TRADE_BOLDNESS_DEFAULT;
 function applyTradeBoldness() {
