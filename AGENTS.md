@@ -60,4 +60,4 @@ use the editor.
 - Manager-issued single-use link codes are redeemed server-to-server at /api/public/account-pairing for a scoped account token. Why: apps get customer tokens without license keys.
 
 
-- Follow src/lib/market/AGENTS.md for quote refreshes to avoid fake ticks.
+- Use src/lib/{market/,}AGENTS.md for feeds/views to avoid fake/shared settings.

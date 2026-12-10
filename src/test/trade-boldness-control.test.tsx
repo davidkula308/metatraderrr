@@ -1,24 +1,48 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TradeBoldness } from "@/components/mt5/screens/TradeBoldness";
-import { TRADE_BOLDNESS_DEFAULT, TRADE_BOLDNESS_KEY, setTradeBoldness } from "@/lib/interface";
+import { TRADE_BOLDNESS_KEY, setTradeBoldness } from "@/lib/interface";
 
-class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
-globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+beforeEach(() => { localStorage.clear(); setTradeBoldness(40); });
 
 describe("Admin Trade boldness control", () => {
-  it("plus and minus move the saved boldness one step and Reset returns to the default", () => {
-    setTradeBoldness(TRADE_BOLDNESS_DEFAULT);
+  it("plus and minus change the percentage by exactly one without saving", () => {
     render(<TradeBoldness />);
-    expect(screen.getByTestId("trade-boldness-value").textContent).toBe("Boldness 40%");
+    const input = screen.getByRole("spinbutton", { name: "Trade boldness percentage" });
     fireEvent.click(screen.getByRole("button", { name: "More bold" }));
-    expect(screen.getByTestId("trade-boldness-value").textContent).toBe("Boldness 50%");
-    expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("5");
-    expect(document.documentElement.style.getPropertyValue("--trade-weight-heavy")).toBe("550");
+    expect(input).toHaveValue(41);
+    expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("40");
     fireEvent.click(screen.getByRole("button", { name: "Less bold" }));
-    fireEvent.click(screen.getByRole("button", { name: "Less bold" }));
-    expect(screen.getByTestId("trade-boldness-value").textContent).toBe("Boldness 30%");
+    expect(input).toHaveValue(40);
+  });
+  it("accepts a typed percentage and applies it only when Save is clicked", () => {
+    render(<TradeBoldness />);
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Trade boldness percentage" }), { target: { value: "63" } });
+    expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("40");
+    fireEvent.click(screen.getByRole("button", { name: "Save boldness" }));
+    expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("63");
+  });
+  it("slider keyboard steps advance by exactly one percentage", () => {
+    render(<TradeBoldness />);
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+    expect(screen.getByRole("spinbutton", { name: "Trade boldness percentage" })).toHaveValue(41);
+  });
+  it("does not save an empty, fractional, negative or over-100 percentage", () => {
+    render(<TradeBoldness />);
+    for (const value of ["", "41.5", "-1", "101"]) {
+      fireEvent.change(screen.getByRole("spinbutton", { name: "Trade boldness percentage" }), { target: { value } });
+      expect(screen.getByRole("button", { name: "Save boldness" })).toBeDisabled();
+      expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("40");
+    }
+  });
+  it("Reset prepares the default but preserves the saved preference until Save", () => {
+    setTradeBoldness(63);
+    render(<TradeBoldness />);
     fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
-    expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe(String(TRADE_BOLDNESS_DEFAULT));
+    expect(screen.getByRole("spinbutton", { name: "Trade boldness percentage" })).toHaveValue(40);
+    expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("63");
+    fireEvent.click(screen.getByRole("button", { name: "Save boldness" }));
+    expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("40");
   });
 });

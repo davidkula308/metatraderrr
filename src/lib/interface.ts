@@ -55,10 +55,10 @@ export function useChartGrid() {
   }, () => chartGrid, () => true);
 }
 
-/** iPhone Trade tab text boldness: a device-only view setting, 0 (lightest) to 10 (boldest). */
-export const TRADE_BOLDNESS_KEY = "mt5sim:trade-boldness:v1";
-export const TRADE_BOLDNESS_DEFAULT = 4;
-export const TRADE_BOLDNESS_MAX = 10;
+/** iPhone Trade tab text boldness: a device-only view setting, 0% (lightest) to 100% (boldest). */
+export const TRADE_BOLDNESS_KEY = "mt5sim:trade-boldness:v2";
+export const TRADE_BOLDNESS_DEFAULT = 40;
+export const TRADE_BOLDNESS_MAX = 100;
 export function clampTradeBoldness(value: number): number {
   if (!Number.isFinite(value)) return TRADE_BOLDNESS_DEFAULT;
   return Math.min(TRADE_BOLDNESS_MAX, Math.max(0, Math.round(value)));
@@ -66,12 +66,14 @@ export function clampTradeBoldness(value: number): number {
 export function readTradeBoldness(storage: Pick<Storage, "getItem">): number {
   try {
     const raw = storage.getItem(TRADE_BOLDNESS_KEY);
-    return raw === null || raw.trim() === "" ? TRADE_BOLDNESS_DEFAULT : clampTradeBoldness(Number(raw));
+    if (raw !== null && raw.trim() !== "") return clampTradeBoldness(Number(raw));
+    const legacy = storage.getItem("mt5sim:trade-boldness:v1");
+    return legacy === null || legacy.trim() === "" ? TRADE_BOLDNESS_DEFAULT : clampTradeBoldness(Number(legacy) * 10);
   } catch { return TRADE_BOLDNESS_DEFAULT; }
 }
 /** Headings, symbols and profits take the heavy weight; balance rows and prices stay 200 lighter. */
 export function tradeWeights(level: number): { heavy: number; light: number } {
-  const heavy = 300 + clampTradeBoldness(level) * 50;
+  const heavy = 300 + clampTradeBoldness(level) * 5;
   return { heavy, light: Math.max(300, heavy - 200) };
 }
 let tradeBoldness = TRADE_BOLDNESS_DEFAULT;
