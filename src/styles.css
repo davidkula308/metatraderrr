@@ -354,6 +354,45 @@ html.dark:has(.ios-settings-scroll),
 .ios-interface .ios-free-margin-label { display: inline; }
 .ios-interface .android-free-margin-label { display: none; }
 .ios-trade-watermark { color: var(--ios-watermark); }
+/* December 10 Trade reference: crisp white surface, outlined circles and regular account text.
+   Only the light iPhone Trade view changes; dark mode and Android retain their presentation. */
+html:not(.dark) .ios-interface .ios-trade-toolbar {
+  min-height: 86px;
+  padding: 12px 17px 18px;
+  background: var(--background);
+}
+html:not(.dark) .ios-interface .ios-trade-toolbar button {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--ios-control-surface);
+  border-color: var(--ios-control-border);
+  box-shadow: none;
+}
+html:not(.dark) .ios-interface .ios-trade-toolbar [aria-label="Account funds"] {
+  color: var(--ios-control-muted);
+}
+html:not(.dark) .ios-interface .ios-trade-toolbar [aria-label="New order"] svg {
+  width: 30px;
+  height: 30px;
+}
+html:not(.dark) .ios-interface .ios-trade-scroll {
+  background: var(--background);
+}
+html:not(.dark) .ios-interface .ios-trade-scroll > .trade-summary:first-child {
+  padding: 2px 17px 12px;
+}
+html:not(.dark) .ios-interface .ios-trade-scroll > .trade-summary:first-child > div {
+  min-height: 22px;
+  padding: 0;
+  line-height: 22px;
+}
+html:not(.dark) .ios-interface .ios-trade-scroll > .trade-summary:first-child span:not(.dotted-leader) {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--foreground);
+}
+html:not(.dark) .ios-interface .ios-trade-watermark { display: none; }
 /* Portaled iPhone alert shares the document theme without affecting Android controls. */
 .ios-balance-overlay { background: var(--overlay); }
 .ios-balance-dialog { --ios-alert-surface: oklch(0.95 0 0); --ios-alert-action: oklch(0.88 0 0); --ios-alert-border: oklch(0.9 0 0); position: fixed; z-index: 51; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(290px, calc(100vw - 48px)); border: 1px solid var(--ios-alert-border); border-radius: 30px; background: var(--ios-alert-surface); color: var(--foreground); padding: 23px 14px 14px; }
