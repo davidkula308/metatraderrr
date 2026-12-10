@@ -218,12 +218,15 @@ export function applySnapshot(snap: Snapshot) {
 }
 
 /** Pull the latest shared account from the server (skipped while this phone is saving a change). */
+let syncGen = 0;
 export async function syncNow() {
   if (!transport || pending > 0) return;
   const seq = mutationSeq;
+  // A reading that was given up on must not overwrite a newer one when its answer finally arrives.
+  const gen = ++syncGen;
   const sent = Date.now();
   const snap = await transport.sync({ since: cursor, epoch: state.epoch, ...watchField() });
-  if (pending > 0 || seq !== mutationSeq) return;
+  if (pending > 0 || seq !== mutationSeq || gen !== syncGen) return;
   learnClock(snap.serverTime - (sent + Date.now()) / 2, Date.now() - sent);
   applySnapshot(snap);
 }

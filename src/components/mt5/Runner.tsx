@@ -9,6 +9,9 @@ import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snap
 import { isFreshLaunch } from "@/lib/app/launch";
 import { flickReady, markInterval, scalpMark } from "@/lib/trading/scalp";
 
+/** Longest one refresh may keep the next from starting. */
+export const SYNC_GIVE_UP_MS = 6_000;
+
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
   const { admin, positions, engine, hydrated } = useTerminal();
@@ -64,7 +67,8 @@ export function TerminalRunner() {
       if (busy || document.hidden) return;
       busy = true;
       try {
-        await syncNow();
+        // An answer that never comes must not stop every later refresh: move on after a few seconds.
+        await Promise.race([syncNow(), new Promise<void>((done) => setTimeout(done, SYNC_GIVE_UP_MS))]);
       } catch {
         /* keep last state, try again next round */
       } finally {

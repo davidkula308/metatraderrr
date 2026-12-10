@@ -16,3 +16,4 @@
 - Phone and controller requests replay at most `LIVE_CATCH_UP_MS` (one group of time) and marks flick only after the first server reply (`flickReady`). Why: a refresh must not deliver a burst or run at the default speed.
 - A speed below 100% stretches automatic gaps and trade lives by `tradePace`; saved seconds stay exact and speeds above 100% never shorten them. Why: the user wants one slider to slow trades too, without bursts.
 - A due entry time more than `OPEN_LAG_LIMIT_MS` behind restarts from now (`dueOpenAt`), in Admin and bot runs. Why: bounding replayed time alone left the old schedule to be made up as a burst of instant trades.
+- A phone refresh gives up after a few seconds and a late answer never replaces a newer one. Why: one unanswered request must not stop every later refresh.
