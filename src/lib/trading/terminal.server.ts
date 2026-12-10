@@ -58,6 +58,13 @@ const derivHint = new Map<string, string[]>();
 /** A command waits for a Deriv price only when the saved one is older than this. */
 const DERIV_COMMAND_STALE_MS = 3000;
 
+/** Pairs each account is trading or showing, so its next reading asks the tick feed for those first. */
+const quoteHint = new Map<string, string[]>();
+function rememberPairs(accountId: string, s: Pick<TerminalState, "admin" | "engine" | "positions">): void {
+  if (quoteHint.size > 2000) quoteHint.clear();
+  quoteHint.set(accountId, [...new Set([s.admin.symbol, s.engine.config.symbol, ...s.positions.map((p) => p.symbol)])].filter(Boolean));
+}
+
 /** Price the Deriv indices the account uses from Deriv's own ticks, and forget the ones it stopped using. */
 async function withDerivQuotes(input: TerminalState, opts: CycleOptions, now: number, command: boolean): Promise<TerminalState> {
   const asked = [
@@ -171,7 +178,7 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
   // Commands use the durable latest quotes; external price services must not delay HFT starts.
   const hint = command ? undefined : derivHint.get(opts.accountId);
   const hinted = hint ? fetchDerivQuotes(hint) : null;
-  let quotes = command ? null : await fetchQuotes();
+  let quotes = command ? null : await fetchQuotes(quoteHint.get(opts.accountId));
   await hinted;
   const deadline = Date.now() + COMMAND_WINDOW_MS;
   let claimed = false;
@@ -183,7 +190,8 @@ async function cycle(opts: CycleOptions): Promise<{ shared: SharedState; result:
       claimed = command;
       let s = await hydrate(opts.accountId, row, now);
       const startEpoch = row ? s.epoch : 0;
-      if (!quotes && Object.keys(s.display).length === 0) quotes = await fetchQuotes();
+      rememberPairs(opts.accountId, s);
+      if (!quotes && Object.keys(s.display).length === 0) quotes = await fetchQuotes(quoteHint.get(opts.accountId));
       if (quotes) s = withRealQuotes(s, quotes, now);
       s = await withDerivQuotes(s, opts, now, command);
       if (opts.idleRead && row && !isLive(s)) return { shared: toShared(s), result: null, saved: false };

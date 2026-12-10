@@ -29,7 +29,6 @@ type SparkEntry = {
 };
 
 let quoteCache: { at: number; data: RealQuote[] } | null = null;
-let quoteRequest: Promise<RealQuote[]> | null = null;
 const candleCache = new Map<string, { at: number; data: Candle[] }>();
 
 async function fetchJson<T>(url: string, timeoutMs = 4000): Promise<T | null> {
@@ -157,17 +156,33 @@ async function fetchBitcoinBid(): Promise<number | null> {
   return second > 0 ? second : null;
 }
 
+/** Latest tick per pair. Only settled values are shared between requests, never a pending request:
+ *  on the server a request cannot wait for work another request started. */
+const tickCache = new Map<string, { bid: number; at: number }>();
+const tickAsked = new Map<string, number>();
+let statsAsked = 0;
+
+/** A pair an account is trading or showing is re-read this often. */
+export const PRIORITY_TICK_MS = 200;
+/** Every other pair is re-read in turn, a few per request. */
+const ROTATE_TICK_MS = 1500;
+const ROTATE_BATCH = 6;
+/** Day high, low and previous close change slowly. */
+const STATS_MS = 5000;
+/** Longest a reading waits for the price feeds before answering with the prices it already has. */
+export const QUOTE_WAIT_MS = 600;
+
+async function refreshTick(name: string): Promise<void> {
+  const spec = SYMBOLS.find((s) => s.name === name);
+  if (!spec) return;
+  const bid = spec.kind === "crypto" ? (spec.name === "BTCUSD" ? await fetchBitcoinBid() : null) : await fetchSwissquoteBid(spec.name);
+  if (bid !== null) tickCache.set(name, { bid, at: Date.now() });
+}
+
 /** Tick-by-tick bids for every listed pair; a pair the feed does not answer for is simply absent. */
 export async function fetchLiveBids(): Promise<Map<string, number>> {
-  const rows = await Promise.all(
-    SYMBOLS.map(async (spec) => {
-      const bid = spec.kind === "crypto" ? (spec.name === "BTCUSD" ? await fetchBitcoinBid() : null) : await fetchSwissquoteBid(spec.name);
-      return [spec.name, bid] as const;
-    }),
-  );
-  const out = new Map<string, number>();
-  for (const [name, bid] of rows) if (bid !== null) out.set(name, bid);
-  return out;
+  await Promise.all(SYMBOLS.map((spec) => refreshTick(spec.name)));
+  return new Map([...tickCache].map(([name, t]) => [name, t.bid]));
 }
 
 /** The scanner's last price lags the market by seconds to minutes: it supplies day statistics, the tick feed the price. */
@@ -182,28 +197,56 @@ export function withLiveBids(quotes: RealQuote[], live: Map<string, number>, now
   return out;
 }
 
-export async function fetchQuotes(): Promise<RealQuote[]> {
-  if (quoteCache && Date.now() - quoteCache.at < 800) return quoteCache.data;
+async function refreshStats(): Promise<void> {
+  const primary = await fetchTradingView();
+  const missing = new Set(SYMBOLS.map((s) => s.name).filter((n) => !primary.some((q) => q.symbol === n) && !tickCache.has(n)));
+  const backup = missing.size > 0 ? await fetchYahooQuotes(missing) : [];
+  const fresh = [...primary, ...backup];
+  if (fresh.length === 0) return;
+  // A partial provider failure must not discard other pairs' last real prices.
+  const bySymbol = new Map((quoteCache?.data ?? []).map((q) => [q.symbol, q]));
+  for (const q of fresh) bySymbol.set(q.symbol, q);
+  quoteCache = { at: Date.now(), data: [...bySymbol.values()] };
+}
 
-  if (quoteRequest) return quoteRequest;
-  quoteRequest = (async () => {
-    const [primary, live] = await Promise.all([fetchTradingView(), fetchLiveBids()]);
-    const missing = new Set(SYMBOLS.map((s) => s.name).filter((n) => !primary.some((q) => q.symbol === n) && !live.has(n)));
-    const backup = missing.size > 0 ? await fetchYahooQuotes(missing) : [];
-    const fresh = withLiveBids([...primary, ...backup], live, Date.now());
-    if (fresh.length === 0) return quoteCache?.data ?? [];
-    // A partial provider failure must not discard other pairs' last real prices.
-    const bySymbol = new Map((quoteCache?.data ?? []).map((q) => [q.symbol, q]));
-    for (const q of fresh) bySymbol.set(q.symbol, q);
-    const data = [...bySymbol.values()];
-    quoteCache = { at: Date.now(), data };
-    return data;
-  })();
-  try {
-    return await quoteRequest;
-  } finally {
-    quoteRequest = null;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Live prices for every pair. `priority` names the pairs the caller is trading or showing: those are
+ * re-read on every call, the rest in rotation. The call never waits longer than QUOTE_WAIT_MS once it
+ * has prices to show, and never waits for another request's work.
+ */
+export async function fetchQuotes(priority: readonly string[] = []): Promise<RealQuote[]> {
+  const now = Date.now();
+  const cold = quoteCache === null && tickCache.size === 0;
+  const due = (name: string, maxAge: number, gap: number) =>
+    cold || (now - (tickCache.get(name)?.at ?? 0) >= maxAge && now - (tickAsked.get(name) ?? 0) >= gap);
+  const listed = new Set(SYMBOLS.map((s) => s.name));
+  const first = [...new Set(priority)].filter((n) => listed.has(n) && due(n, PRIORITY_TICK_MS, PRIORITY_TICK_MS));
+  const rest = SYMBOLS.map((s) => s.name)
+    .filter((n) => !first.includes(n) && due(n, ROTATE_TICK_MS, 1000))
+    .sort((a, b) => (tickCache.get(a)?.at ?? 0) - (tickCache.get(b)?.at ?? 0))
+    .slice(0, cold ? SYMBOLS.length : ROTATE_BATCH);
+  for (const n of [...first, ...rest]) tickAsked.set(n, now);
+  const firstWork = first.map(refreshTick);
+  const restWork = rest.map(refreshTick);
+  let statsWork: Promise<void> | null = null;
+  if (cold || (now - (quoteCache?.at ?? 0) >= STATS_MS && now - statsAsked >= 2000)) {
+    statsAsked = now;
+    statsWork = refreshStats();
   }
+  if (cold) await Promise.all([...firstWork, ...restWork, statsWork]);
+  else {
+    // Work still running when this answers either finishes during the rest of the request and is kept, or is dropped.
+    const waitFor = firstWork.length ? firstWork : restWork;
+    if (waitFor.length) await Promise.race([Promise.all(waitFor), pause(QUOTE_WAIT_MS)]);
+  }
+  const stats = quoteCache?.data ?? [];
+  const statTime = new Map(stats.map((q) => [q.symbol, q.time]));
+  const live = new Map<string, number>();
+  // A tick is kept unless the scanner has since delivered a clearly newer reading.
+  for (const [name, t] of tickCache) if (t.at > (statTime.get(name) ?? 0) - 10_000) live.set(name, t.bid);
+  return withLiveBids(stats, live, Date.now());
 }
 
 const TF_QUERY: Record<Timeframe, { interval: string; range: string; group: number }> = {
