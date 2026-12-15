@@ -25,7 +25,7 @@ const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('device-key'), proof: proofSchema }),
   z.object({ action: z.literal('remove-current-device'), proof: proofSchema }),
   z.object({ action: z.literal('generate'), customer: z.string().max(80), days: term, apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4) }),
-  z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
+  z.object({ action: z.literal('update'), id: z.uuid(), change: z.enum(['suspend', 'resume', 'reactivate', 'revoke', 'term', 'device', 'apps']), days: term.optional(), apps: z.array(z.enum(LICENSE_APPS)).min(1).max(4).optional() }),
   z.object({ action: z.literal('identifier'), current: credential, replacement: credential }),
   z.object({ action: z.literal('pair'), id: z.uuid(), target: z.enum(['remote', 'exness', 'binance']) }),
   z.object({ action: z.literal('activate-current-device'), id: z.uuid(), proof: proofSchema }),
@@ -271,7 +271,8 @@ export async function handleLicensing(request: Request): Promise<Response> {
     }
     const current = await db.from('app_licenses').select('id,status,activated_at').eq('id', data.id).single();
     if (current.error) throw new Error('License not found');
-    if (current.data.status === 'revoked') return respond({ error: 'Revoked licenses cannot be restored. Generate a new key.' }, 409);
+    if (current.data.status === 'revoked' && data.change !== 'reactivate') return respond({ error: 'Reactivate this license before editing it.' }, 409);
+    if (data.change === 'reactivate' && current.data.status !== 'revoked' && current.data.status !== 'active') return respond({ error: 'Only revoked licenses can be reactivated. Use Resume for suspended licenses.' }, 409);
     if (data.change === 'device') {
       const reset = await db.rpc('reset_customer_devices', { p_account: data.id });
       if (reset.error || !reset.data) throw new Error('Could not reset registered apps');
@@ -284,7 +285,7 @@ export async function handleLicensing(request: Request): Promise<Response> {
     } else if (data.change === 'apps') {
       if (!data.apps) throw new Error('Select at least one app');
       patch = { apps: data.apps };
-    } else patch = { status: data.change === 'suspend' ? 'suspended' : data.change === 'resume' ? 'active' : 'revoked' };
+    } else patch = { status: data.change === 'suspend' ? 'suspended' : data.change === 'resume' || data.change === 'reactivate' ? 'active' : 'revoked' };
     const updated = await db.from('app_licenses').update(patch).eq('id', data.id).eq('status', current.data.status).select('id').maybeSingle();
     if (updated.error || !updated.data) throw new Error('License changed elsewhere. Refresh and try again.');
     return respond({ ok: true });

@@ -1,4 +1,5 @@
 # Licensing rules
+- Reactivate revoked keys only through verified manager updates, changing status alone with an optimistic status guard; preserve expiry, device blocks and revoked connection versions. Why: restoration must not reset customer records or resurrect invalidated credentials.
 - Pairing RPCs ignore the deprecated code expiry timestamp, and generation never expires older codes; preserve usage, consumption and license checks. Why: all link codes remain redeemable without a time deadline.
 - Normalize customer activation credentials on client and server, including labeled manager clipboard text; report only validation paths/codes in logs. Why: mobile copying must not break valid activation or expose credentials.
 - Customer screen admission is document-only and cleared on pagehide; manager fallback cannot admit the customer gate, and terminal requests still verify fresh proofs. Why: internal navigation must neither auto-activate nor relock an open screen.
