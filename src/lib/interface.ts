@@ -55,9 +55,9 @@ export function useChartGrid() {
   }, () => chartGrid, () => true);
 }
 
-/** iPhone Trade tab text boldness: a device-only view setting, 0% (lightest) to 100% (boldest). */
-export const TRADE_BOLDNESS_KEY = "mt5sim:trade-boldness:v2";
-export const TRADE_BOLDNESS_DEFAULT = 40;
+/** Trade tab text boldness: a device-only view setting, 0% (lightest) to 100% (boldest). v3 starts every phone at the December 15 reference look because the scale changed. */
+export const TRADE_BOLDNESS_KEY = "mt5sim:trade-boldness:v3";
+export const TRADE_BOLDNESS_DEFAULT = 50;
 export const TRADE_BOLDNESS_MAX = 100;
 export function clampTradeBoldness(value: number): number {
   if (!Number.isFinite(value)) return TRADE_BOLDNESS_DEFAULT;
@@ -66,21 +66,26 @@ export function clampTradeBoldness(value: number): number {
 export function readTradeBoldness(storage: Pick<Storage, "getItem">): number {
   try {
     const raw = storage.getItem(TRADE_BOLDNESS_KEY);
-    if (raw !== null && raw.trim() !== "") return clampTradeBoldness(Number(raw));
-    const legacy = storage.getItem("mt5sim:trade-boldness:v1");
-    return legacy === null || legacy.trim() === "" ? TRADE_BOLDNESS_DEFAULT : clampTradeBoldness(Number(legacy) * 10);
+    return raw === null || raw.trim() === "" ? TRADE_BOLDNESS_DEFAULT : clampTradeBoldness(Number(raw));
   } catch { return TRADE_BOLDNESS_DEFAULT; }
 }
-/** Headings, symbols and profits take the heavy weight; balance rows and prices stay 200 lighter. */
-export function tradeWeights(level: number): { heavy: number; light: number } {
-  const heavy = 300 + clampTradeBoldness(level) * 5;
-  return { heavy, light: heavy - 200 };
+function between(percent: number, lowest: number, standard: number, boldest: number): number {
+  const half = TRADE_BOLDNESS_DEFAULT;
+  return Math.round(percent <= half
+    ? lowest + ((standard - lowest) * percent) / half
+    : standard + ((boldest - standard) * (percent - half)) / (TRADE_BOLDNESS_MAX - half));
+}
+/** heavy: P/L title, Positions, symbols and profits. summary: Balance/Equity/Margin words and figures. light: open and current prices. The default matches the December 15 reference (700 / 600 / 400). */
+export function tradeWeights(level: number): { heavy: number; summary: number; light: number } {
+  const percent = clampTradeBoldness(level);
+  return { heavy: between(percent, 300, 700, 900), summary: between(percent, 200, 600, 900), light: between(percent, 100, 400, 700) };
 }
 let tradeBoldness = TRADE_BOLDNESS_DEFAULT;
 function applyTradeBoldness() {
   if (typeof document === "undefined") return;
-  const { heavy, light } = tradeWeights(tradeBoldness);
+  const { heavy, summary, light } = tradeWeights(tradeBoldness);
   document.documentElement.style.setProperty("--trade-weight-heavy", String(heavy));
+  document.documentElement.style.setProperty("--trade-weight-summary", String(summary));
   document.documentElement.style.setProperty("--trade-weight-light", String(light));
 }
 export function setTradeBoldness(value: number) {
@@ -95,10 +100,47 @@ export function useTradeBoldness() {
     return () => { listeners.delete(listener); };
   }, () => tradeBoldness, () => TRADE_BOLDNESS_DEFAULT);
 }
+/** Trade tab text size: a device-only view setting, as a percentage of the original size. */
+export const TRADE_TEXT_SIZE_KEY = "mt5sim:trade-text-size:v1";
+export const TRADE_TEXT_SIZE_DEFAULT = 100;
+export const TRADE_TEXT_SIZE_MIN = 50;
+export const TRADE_TEXT_SIZE_MAX = 200;
+export function clampTradeTextSize(value: number): number {
+  if (!Number.isFinite(value)) return TRADE_TEXT_SIZE_DEFAULT;
+  return Math.min(TRADE_TEXT_SIZE_MAX, Math.max(TRADE_TEXT_SIZE_MIN, Math.round(value)));
+}
+export function readTradeTextSize(storage: Pick<Storage, "getItem">): number {
+  try {
+    const raw = storage.getItem(TRADE_TEXT_SIZE_KEY);
+    return raw === null || raw.trim() === "" ? TRADE_TEXT_SIZE_DEFAULT : clampTradeTextSize(Number(raw));
+  } catch { return TRADE_TEXT_SIZE_DEFAULT; }
+}
+export function tradeTextScale(percent: number): string {
+  return String(clampTradeTextSize(percent) / 100);
+}
+let tradeTextSize = TRADE_TEXT_SIZE_DEFAULT;
+function applyTradeTextSize() {
+  if (typeof document === "undefined") return;
+  document.documentElement.style.setProperty("--trade-text-scale", tradeTextScale(tradeTextSize));
+}
+export function setTradeTextSize(value: number) {
+  tradeTextSize = clampTradeTextSize(value);
+  try { window.localStorage.setItem(TRADE_TEXT_SIZE_KEY, String(tradeTextSize)); } catch { /* keep the session preference */ }
+  applyTradeTextSize();
+  listeners.forEach((listener) => listener());
+}
+export function useTradeTextSize() {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }, () => tradeTextSize, () => TRADE_TEXT_SIZE_DEFAULT);
+}
 
 export function hydrateInterface() {
   tradeBoldness = readTradeBoldness(window.localStorage);
   applyTradeBoldness();
+  tradeTextSize = readTradeTextSize(window.localStorage);
+  applyTradeTextSize();
   current = readInterface(window.localStorage);
   chartGrid = readChartGrid(window.localStorage);
   deviceTheme = readTheme(window.localStorage);

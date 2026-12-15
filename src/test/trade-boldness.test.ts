@@ -1,31 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { TRADE_BOLDNESS_DEFAULT, TRADE_BOLDNESS_KEY, readTradeBoldness, setTradeBoldness, tradeWeights } from "@/lib/interface";
+import {
+  TRADE_BOLDNESS_DEFAULT, TRADE_BOLDNESS_KEY, TRADE_TEXT_SIZE_KEY, readTradeBoldness, readTradeTextSize,
+  setTradeBoldness, setTradeTextSize, tradeTextScale, tradeWeights,
+} from "@/lib/interface";
 
 describe("Trade tab boldness setting", () => {
-  it("keeps the existing 40% default weights", () => {
-    expect(TRADE_BOLDNESS_DEFAULT).toBe(40);
-    expect(readTradeBoldness({ getItem: () => null })).toBe(40);
-    expect(tradeWeights(40)).toEqual({ heavy: 500, light: 300 });
+  it("defaults to the December 15 reference weights", () => {
+    expect(TRADE_BOLDNESS_DEFAULT).toBe(50);
+    expect(readTradeBoldness({ getItem: () => null })).toBe(50);
+    expect(tradeWeights(50)).toEqual({ heavy: 700, summary: 600, light: 400 });
   });
-  it("changes weights for every single percentage point", () => {
-    expect(tradeWeights(0)).toEqual({ heavy: 300, light: 100 });
-    expect(tradeWeights(39)).toEqual({ heavy: 495, light: 295 });
-    expect(tradeWeights(60)).toEqual({ heavy: 600, light: 400 });
-    expect(tradeWeights(61)).toEqual({ heavy: 605, light: 405 });
-    expect(tradeWeights(100)).toEqual({ heavy: 800, light: 600 });
+  it("makes the Balance/Equity/Margin rows lighter and bolder across the whole range", () => {
+    expect(tradeWeights(0)).toEqual({ heavy: 300, summary: 200, light: 100 });
+    expect(tradeWeights(100)).toEqual({ heavy: 900, summary: 900, light: 700 });
+    for (let percent = 1; percent <= 100; percent++) {
+      expect(tradeWeights(percent).summary).toBeGreaterThan(tradeWeights(percent - 1).summary);
+    }
     expect(tradeWeights(101)).toEqual(tradeWeights(100));
     expect(tradeWeights(-1)).toEqual(tradeWeights(0));
   });
-  it("preserves the old device setting when upgrading to percentage precision", () => {
+  it("saves and reads back a percentage, ignoring unreadable values", () => {
     localStorage.clear();
-    localStorage.setItem("mt5sim:trade-boldness:v1", "7");
-    expect(readTradeBoldness(localStorage)).toBe(70);
     setTradeBoldness(71);
     expect(localStorage.getItem(TRADE_BOLDNESS_KEY)).toBe("71");
     expect(readTradeBoldness(localStorage)).toBe(71);
-    expect(tradeWeights(71)).toEqual({ heavy: 655, light: 455 });
-    expect(readTradeBoldness({ getItem: () => "abc" })).toBe(40);
+    expect(readTradeBoldness({ getItem: () => "abc" })).toBe(50);
     localStorage.clear();
-    setTradeBoldness(40);
+    setTradeBoldness(50);
+  });
+});
+
+describe("Trade tab font size setting", () => {
+  it("defaults to the original size and stays within 50–200%", () => {
+    expect(readTradeTextSize({ getItem: () => null })).toBe(100);
+    expect(tradeTextScale(100)).toBe("1");
+    expect(tradeTextScale(125)).toBe("1.25");
+    expect(tradeTextScale(10)).toBe("0.5");
+    expect(tradeTextScale(900)).toBe("2");
+  });
+  it("saves the size on this phone and applies it to the page", () => {
+    localStorage.clear();
+    setTradeTextSize(118);
+    expect(localStorage.getItem(TRADE_TEXT_SIZE_KEY)).toBe("118");
+    expect(document.documentElement.style.getPropertyValue("--trade-text-scale")).toBe("1.18");
+    setTradeTextSize(100);
   });
 });

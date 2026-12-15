@@ -171,3 +171,12 @@ export function Mt5Logo({ size = 48 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Open price → current/close price separator, drawn so its length does not depend on the font. */
+export function PriceArrow() {
+  return (
+    <svg role="img" aria-label="to" viewBox="0 0 21 10" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" className="price-arrow mx-[0.28em] inline-block h-[0.55em] w-[1.05em] align-[0.06em]">
+      <path d="M1 5h19M16 1.4 20 5l-4 3.6" />
+    </svg>
+  );
+}

@@ -217,15 +217,18 @@
 .phone-frame:not(.ios-interface) .positions-empty-heading { display: none; }
 .phone-frame:not(.ios-interface) .app-bottom-nav { border-top: 0; }
 
+/* Trade text size from this device's Admin setting: rows scale as a whole so spacing stays in proportion. */
+:is(.ios-trade-scroll, .android-trade-scroll, .trade-weight-preview) :is(.trade-summary, .positions-heading, .position-row) { zoom: var(--trade-text-scale, 1); }
+
 /* Android Trade tab follows the same saved boldness; offsets keep the default percentage equal to the original Android weights (400/600/700). */
 .phone-frame:not(.ios-interface) .android-trade-toolbar,
 .phone-frame:not(.ios-interface) .android-trade-scroll,
 .phone-frame:not(.ios-interface) .trade-weight-preview {
   --font-sans: "MT5 Android Text", "Roboto", system-ui, sans-serif;
   --font-condensed: "MT5 Android Condensed", "Roboto Condensed", "Roboto", system-ui, sans-serif;
-  --font-weight-normal: calc(var(--trade-weight-light, 300) + 100);
-  --font-weight-semibold: calc(var(--trade-weight-heavy, 500) + 100);
-  --font-weight-bold: min(calc(var(--trade-weight-heavy, 500) + 200), 900);
+  --font-weight-normal: var(--trade-weight-light, 400);
+  --font-weight-semibold: calc(var(--trade-weight-heavy, 700) - 100);
+  --font-weight-bold: min(calc(var(--trade-weight-summary, 600) + 100), 900);
   font-family: var(--font-sans);
   font-weight: var(--font-weight-normal);
 }
@@ -316,10 +319,10 @@ html.dark:has(.ios-settings-scroll),
 .ios-interface .ios-trade-scroll {
   --font-sans: -apple-system, BlinkMacSystemFont, "MT5 Trade Text", system-ui, "Helvetica Neue", Arial, sans-serif;
   --font-condensed: "MT5 Trade Condensed", "MT5 iPhone Condensed", "Arial Narrow", sans-serif;
-  --font-weight-normal: var(--trade-weight-light, 300);
-  --font-weight-medium: var(--trade-weight-light, 300);
-  --font-weight-semibold: var(--trade-weight-heavy, 500);
-  --font-weight-bold: var(--trade-weight-heavy, 500);
+  --font-weight-normal: var(--trade-weight-light, 400);
+  --font-weight-medium: var(--trade-weight-light, 400);
+  --font-weight-semibold: var(--trade-weight-heavy, 700);
+  --font-weight-bold: var(--trade-weight-heavy, 700);
   font-family: var(--font-sans);
   font-weight: var(--font-weight-normal);
 }
@@ -380,7 +383,8 @@ html.dark:has(.ios-settings-scroll),
 .ios-interface .trade-summary { border: 0; padding-top: 8px; }
 .ios-interface .trade-summary > div { min-height: 25px; }
 .ios-interface .trade-summary span:not(.dotted-leader) { font-size: 18px; }
-.ios-interface .ios-trade-scroll .trade-summary { --font-weight-medium: var(--trade-weight-light, 300); }
+.ios-interface .ios-trade-scroll .trade-summary { --font-weight-medium: var(--trade-weight-summary, 600); }
+.ios-interface .trade-weight-preview .trade-summary span { font-family: var(--font-sans); font-weight: var(--trade-weight-summary, 600); }
 .ios-interface .ios-trade-scroll > .trade-summary:first-child span:not(.dotted-leader) { font-family: var(--font-sans); font-weight: var(--font-weight-medium); }
 .ios-free-margin-label { display: none; }
 .ios-interface .ios-free-margin-label { display: inline; }
@@ -421,7 +425,7 @@ html:not(.dark) .ios-interface .ios-trade-scroll > .trade-summary:first-child > 
 }
 html:not(.dark) .ios-interface .ios-trade-scroll > .trade-summary:first-child span:not(.dotted-leader) {
   font-size: 16px;
-  font-weight: var(--trade-weight-light, 300);
+  font-weight: var(--trade-weight-summary, 600);
   color: var(--foreground);
 }
 html:not(.dark) .ios-interface .ios-trade-watermark { display: none; }

@@ -10,6 +10,7 @@ import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
 import { useAppInterface } from "@/lib/interface";
+import { PriceArrow } from "../icons";
 import { Button } from "@/components/ui/button";
 
 type Tab = "positions" | "orders" | "deals";
@@ -89,7 +90,7 @@ export function HistoryScreen() {
               </div>
               <div className="flex justify-between">
                 <span className="font-num text-[16px] text-muted-foreground">
-                  {fmtMoney(h.openPrice, spec.digits)} → {fmtMoney(h.closePrice, spec.digits)}
+                  {fmtMoney(h.openPrice, spec.digits)}<PriceArrow />{fmtMoney(h.closePrice, spec.digits)}
                 </span>
                 <span className={cn("font-num text-[17px] font-semibold", h.profit < 0 ? "text-down" : "text-up")}>
                   {fmtMoney(h.profit)}

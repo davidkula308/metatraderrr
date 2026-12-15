@@ -15,6 +15,7 @@ import {
   IosAccountCardIcon,
   IosTradeWatermark,
   NewOrderIcon,
+  PriceArrow,
   TradeSortIcon,
 } from "../icons";
 import { IosBalanceDialog } from "../IosBalanceDialog";
@@ -97,7 +98,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
             </span>
           </div>
           <div className="position-prices font-num text-[18px] leading-tight text-muted-foreground">
-            {fmtPrice(p.openPrice, spec.digits)} → {fmtPrice(shown, spec.digits)}
+            {fmtPrice(p.openPrice, spec.digits)}<PriceArrow />{fmtPrice(shown, spec.digits)}
           </div>
         </div>
         <div

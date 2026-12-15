@@ -338,7 +338,7 @@ function AdminPanel() {
             <Button variant={!chartGrid ? "default" : "outline"} aria-pressed={!chartGrid} onClick={() => setChartGrid(false)}>No grid</Button>
           </div>
         </Section>
-        <Section title="Trade text boldness">
+        <Section title="Trade text boldness and size">
           <TradeBoldness />
         </Section>
         <HomeScreenSection a={a} />
