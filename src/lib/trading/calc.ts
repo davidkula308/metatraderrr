@@ -49,7 +49,15 @@ export function shownTradePrice(
   pos: { symbol: string; type: Side; openPrice: number; markPrice?: number },
   positions: { symbol: string; type: Side; volume: number; openPrice: number; markPrice?: number; targetProfit?: number }[],
   quote: PriceLike | undefined,
+  sameForBuyAndSell = false,
 ): number | undefined {
+  if (sameForBuyAndSell) {
+    const spec = getSpec(pos.symbol);
+    if (!quote) {
+      return positions.find((x) => x.symbol === pos.symbol && x.markPrice !== undefined)?.markPrice ?? pos.markPrice;
+    }
+    return Number(quote.bid.toFixed(spec.digits));
+  }
   if (!quote) return pos.markPrice;
   const live = closePrice(pos.type, quote);
   if (pos.markPrice === undefined) return live;

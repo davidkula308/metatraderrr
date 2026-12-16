@@ -18,7 +18,7 @@ import { Page, Scroll, TopBar } from "../Shell";
 import { PositionsList, TradeSummary } from "./Trade";
 import { ClearBalanceSection, ClearHistorySection } from "./ClearHistory";
 import { DepositControl } from "./DepositControl";
-import { setInterface, useAppInterface, useChartGrid, setChartGrid } from "@/lib/interface";
+import { setInterface, useAppInterface, useChartGrid, setChartGrid, useSameTradePrice, setSameTradePrice } from "@/lib/interface";
 import { CurrentDeviceLicense } from '../CurrentDeviceLicense';
 import { SpeedControl } from './SpeedControl';
 import { TradeBoldness } from './TradeBoldness';
@@ -203,6 +203,7 @@ function AdminPanel() {
   const s = useTerminal();
   const interfaceMode = useAppInterface();
   const chartGrid = useChartGrid();
+  const sameTradePrice = useSameTradePrice();
   const now = useNow();
   const a = s.admin;
   const e = s.engine;
@@ -336,6 +337,19 @@ function AdminPanel() {
           <div role="group" aria-label="Chart grid lines" className="grid grid-cols-2 gap-2">
             <Button variant={chartGrid ? "default" : "outline"} aria-pressed={chartGrid} onClick={() => setChartGrid(true)}>Show grid</Button>
             <Button variant={!chartGrid ? "default" : "outline"} aria-pressed={!chartGrid} onClick={() => setChartGrid(false)}>No grid</Button>
+          </div>
+        </Section>
+        <Section title="Open trade current price">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[14px] font-medium">Same current price for buy and sell</div>
+              <div className="text-[12px] text-muted-foreground">
+                {sameTradePrice
+                  ? "All open trades on a pair show the same right-hand price, whether buy or sell."
+                  : "Default: open buys share one right-hand price and open sells share another."}
+              </div>
+            </div>
+            <Switch aria-label="Same current price for buy and sell" checked={sameTradePrice} onCheckedChange={setSameTradePrice} />
           </div>
         </Section>
         <Section title="Trade text boldness and size">

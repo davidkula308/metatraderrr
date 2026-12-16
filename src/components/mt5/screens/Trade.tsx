@@ -9,7 +9,7 @@ import type { Position } from "@/lib/trading/types";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
-import { useAppInterface } from "@/lib/interface";
+import { useAppInterface, useSameTradePrice } from "@/lib/interface";
 import {
   AccountCardIcon,
   IosAccountCardIcon,
@@ -53,6 +53,7 @@ export function TradeSummary() {
 
 function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void }) {
   const s = useTerminal();
+  const sameTradePrice = useSameTradePrice();
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longFired = useRef(false);
@@ -60,7 +61,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
   const spec = getSpec(p.symbol);
   const cur = p.markPrice ?? (q ? closePrice(p.type, q) : p.openPrice);
   // One price per pair and direction that moves with the trades' profit; P/L stays per trade.
-  const shown = shownTradePrice(p, s.positions, q) ?? cur;
+  const shown = shownTradePrice(p, s.positions, q, sameTradePrice) ?? cur;
   const profit = q ? positionProfit(p, cur, s.display) + p.swap + p.commission : 0;
   const start = () => {
     longFired.current = false;
@@ -246,6 +247,7 @@ export function PositionsList({
 
 function CloseSheet({ p, onClose }: { p: Position; onClose: () => void }) {
   const s = useTerminal();
+  const sameTradePrice = useSameTradePrice();
   const live = s.positions.find((x) => x.ticket === p.ticket);
   const q = s.display[p.symbol];
   const spec = getSpec(p.symbol);
@@ -265,7 +267,7 @@ function CloseSheet({ p, onClose }: { p: Position; onClose: () => void }) {
     >
       <div className="px-5 py-2">
         <Row label="Open price" value={fmtPrice(p.openPrice, spec.digits)} />
-        <Row label="Current price" value={fmtPrice(shownTradePrice(live, s.positions, q) ?? cur, spec.digits)} />
+        <Row label="Current price" value={fmtPrice(shownTradePrice(live, s.positions, q, sameTradePrice) ?? cur, spec.digits)} />
         <Row
           label="Profit"
           value={fmtMoney(profit)}

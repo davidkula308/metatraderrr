@@ -55,6 +55,25 @@ export function useChartGrid() {
   }, () => chartGrid, () => true);
 }
 
+/** Open trade right-hand price: off keeps separate shared prices for buys vs sells (default); on shares one live price across both. */
+export const SAME_TRADE_PRICE_KEY = "mt5sim:same-trade-price:v1";
+export function readSameTradePrice(storage: Pick<Storage, "getItem">): boolean {
+  try { return storage.getItem(SAME_TRADE_PRICE_KEY) === "on"; }
+  catch { return false; }
+}
+let sameTradePrice = false;
+export function setSameTradePrice(value: boolean) {
+  sameTradePrice = value;
+  try { window.localStorage.setItem(SAME_TRADE_PRICE_KEY, value ? "on" : "off"); } catch { /* keep the session preference */ }
+  listeners.forEach((listener) => listener());
+}
+export function useSameTradePrice() {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+  }, () => sameTradePrice, () => false);
+}
+
 /** Trade tab text boldness: a device-only view setting, 0% (lightest) to 100% (boldest). v3 starts every phone at the December 15 reference look because the scale changed. */
 export const TRADE_BOLDNESS_KEY = "mt5sim:trade-boldness:v3";
 export const TRADE_BOLDNESS_DEFAULT = 50;
@@ -143,6 +162,7 @@ export function hydrateInterface() {
   applyTradeTextSize();
   current = readInterface(window.localStorage);
   chartGrid = readChartGrid(window.localStorage);
+  sameTradePrice = readSameTradePrice(window.localStorage);
   deviceTheme = readTheme(window.localStorage);
   listeners.forEach((listener) => listener());
 }

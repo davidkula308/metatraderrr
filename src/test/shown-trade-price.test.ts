@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { shownTradePrice } from "@/lib/trading/calc";
+import { readSameTradePrice, SAME_TRADE_PRICE_KEY } from "@/lib/interface";
 import { scalpMark } from "@/lib/trading/scalp";
 import { initialState } from "@/lib/trading/ops";
 import type { Position } from "@/lib/trading/types";
@@ -58,6 +59,26 @@ describe("price shown beside open trades", () => {
   it("uses the market quote for a trade that is not being marked", () => {
     expect(shownTradePrice({ symbol: "XAUUSD", type: "buy", openPrice: 3633.84 }, [], q)).toBe(3633.34);
     expect(shownTradePrice({ symbol: "XAUUSD", type: "sell", openPrice: 3633.34 }, [], q)).toBe(3633.84);
+  });
+
+  it("keeps buys and sells separate by default, and shares one price across both when enabled", () => {
+    const all = [buy(3633.84, 3634.44), buy(3633.99, 3635.39), sell(3633.34, 3632.34), sell(3633.12, 3632.1)];
+    expect(shownTradePrice(all[0]!, all, q, false)).not.toBe(shownTradePrice(all[2]!, all, q, false));
+    const unified = shownTradePrice(all[0]!, all, q, true)!;
+    expect(unified).toBe(3633.34);
+    expect(shownTradePrice(all[1]!, all, q, true)).toBe(unified);
+    expect(shownTradePrice(all[2]!, all, q, true)).toBe(unified);
+    expect(shownTradePrice(all[3]!, all, q, true)).toBe(unified);
+  });
+
+  it("defaults the same-price device switch to off and reads saved values", () => {
+    const mem = new Map<string, string>();
+    const storage = { getItem: (k: string) => mem.get(k) ?? null };
+    expect(readSameTradePrice(storage)).toBe(false);
+    mem.set(SAME_TRADE_PRICE_KEY, "on");
+    expect(readSameTradePrice(storage)).toBe(true);
+    mem.set(SAME_TRADE_PRICE_KEY, "off");
+    expect(readSameTradePrice(storage)).toBe(false);
   });
 });
 
