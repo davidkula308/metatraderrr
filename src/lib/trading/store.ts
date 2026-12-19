@@ -189,7 +189,9 @@ export function restoreSavedView(input: SavedView) {
 }
 
 export function applySnapshot(snap: Snapshot) {
-  const switched = snap.accountId !== undefined && snap.accountId !== snapshotAccount;
+  // Linking or unlinking a broker swaps the whole account view, exactly like another customer signing in.
+  const relinked = Boolean(snap.shared.account.linkedBroker) !== Boolean(state.account.linkedBroker);
+  const switched = (snap.accountId !== undefined && snap.accountId !== snapshotAccount) || relinked;
   if (switched) cursor = 0;
   snapshotAccount = snap.accountId;
   if (snap.symbols?.length) registerSynthetic(snap.symbols);
@@ -205,7 +207,10 @@ export function applySnapshot(snap: Snapshot) {
       if (!now) { display[sym] = before; if (s.real[sym]) real[sym] = s.real[sym]; }
       else if (now.dir === 0) display[sym] = { ...now, dir: now.bid > before.bid ? 1 : now.bid < before.bid ? -1 : before.dir };
     }
-    snap = { ...snap, shared: { ...snap.shared, display, real } };
+    // The broker's deposit figure only comes with a history refresh; keep it in between.
+    const account = snap.shared.account.linkedBroker && s.account.linkedBroker && snap.shared.account.deposit === undefined && s.account.deposit !== undefined
+      ? { ...snap.shared.account, deposit: s.account.deposit } : snap.shared.account;
+    snap = { ...snap, shared: { ...snap.shared, account, display, real } };
     const base = snap.full || switched ? { deals: [], orders: [], history: [], journal: [] } : s;
     // The server marked these trades at its own moment; re-mark for this phone's current step so a
     // late reply never flashes an older value between two steps of the saved speed.
@@ -256,6 +261,8 @@ function send(cmd: Command): Promise<CommandResult | null> {
 
 /** Apply a change on this phone right away and save it for every phone. */
 export function dispatch(cmd: Command): Promise<CommandResult | null> {
+  // A linked broker decides fills and closes itself; nothing is guessed on the phone first.
+  if (state.account.linkedBroker && (cmd.t === "open" || cmd.t === "close")) return send(cmd);
   setState((s) => {
     const r = applyCommand(s, cmd, nowMs());
     // History lists only ever come from the server, so they never show twice.

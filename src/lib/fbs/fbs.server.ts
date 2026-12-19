@@ -1,0 +1,189 @@
+import type { z } from "zod";
+import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import { sha } from "@/lib/licensing/crypto";
+import { decryptLicenseKey, encryptLicenseKey } from "@/lib/licensing/key-vault.server";
+import { round2 } from "@/lib/trading/calc";
+import type { Command, CommandResult } from "@/lib/trading/commands";
+import { runCycle, type TerminalSnapshot } from "@/lib/trading/terminal.server";
+import type { Account, BrokerLink } from "@/lib/trading/types";
+import {
+  FBS_LOG_BASE, FBS_ORIGIN, brokerLogs, brokerPositions, fbsAccountReply, fbsCloseReply, fbsHistoryReply, fbsLinkReply,
+  fbsOrderReply, refusal, ticketNumber, type FbsDeal, type fbsLinkInput,
+} from "./contract";
+
+/** The broker refused or could not be reached. Carries only a short code, never its reply. */
+export class FbsError extends Error {
+  constructor(public status: number, public code: string) { super(refusal(code)); }
+}
+
+const base = () => (process.env["FBS_BROKER_URL"] ?? "https://fbsbroker.lovable.app/api/public/mt5").replace(/\/+$/, "");
+const vault = (accountId: string) => `fbs-link:${accountId}`;
+
+/** One request to the broker. The link key and the customer's token travel only in headers, server to server. */
+async function call(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", token?: string, body?: unknown): Promise<unknown> {
+  const key = process.env["MT5_SIMULATOR_LINK_KEY"];
+  if (!key) throw new FbsError(503, "link_key_missing");
+  let res: Response;
+  try {
+    res = await fetch(`${base()}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${key}`, Accept: "application/json",
+        ...(token ? { "X-Account-Token": token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(6000),
+    });
+  } catch { throw new FbsError(503, "broker_unreachable"); }
+  const json = (await res.json().catch(() => null)) as { ok?: unknown; error?: unknown } | null;
+  if (res.ok && json?.ok === true) return json;
+  const code = typeof json?.error === "string" && /^[a-z_]{3,40}$/.test(json.error) ? json.error : res.status >= 500 ? "broker_unreachable" : "broker_error";
+  throw new FbsError(res.status, code);
+}
+
+function parse<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
+  const parsed = schema.safeParse(value);
+  // Only the failing field names are logged: replies can hold balances and tokens.
+  if (!parsed.success) { console.error("[fbs] unexpected reply", parsed.error.issues.slice(0, 5).map((i) => i.path.join("."))); throw new FbsError(502, "broker_error"); }
+  return parsed.data;
+}
+
+async function savedToken(accountId: string): Promise<string | null> {
+  const { data, error } = await db.from("fbs_account_links").select("encrypted_token").eq("account_id", accountId).maybeSingle();
+  if (error) throw new Error("Could not read the broker link");
+  return data ? decryptLicenseKey(data.encrypted_token, vault(accountId)) : null;
+}
+
+async function forget(accountId: string) {
+  await runCycle({ accountId, cmd: { t: "linkBroker", link: null }, noLogs: true });
+  await db.from("fbs_account_links").delete().eq("account_id", accountId);
+}
+
+/** Check the customer's FBSS login with the broker and keep only the token it returns, encrypted. */
+export async function linkBroker(accountId: string, input: z.infer<typeof fbsLinkInput>): Promise<BrokerLink> {
+  const previous = await savedToken(accountId);
+  // The password is forwarded once and never stored or logged here.
+  const reply = parse(fbsLinkReply, await call("/link", "POST", undefined, {
+    login: input.login, server: input.server, password: input.password,
+    installationId: (await sha(`fbs-installation:${accountId}`)).slice(0, 32),
+  }));
+  const link: BrokerLink = { broker: "fbs", login: reply.account.login, server: reply.account.server, name: reply.account.name?.trim() || "FBS account", leverage: reply.account.leverage };
+  const saved = await db.from("fbs_account_links").upsert({
+    account_id: accountId, encrypted_token: await encryptLicenseKey(reply.accountToken, vault(accountId)),
+    login: link.login, server: link.server, linked_at: new Date().toISOString(),
+  });
+  if (saved.error) {
+    await call("/link", "DELETE", reply.accountToken).catch(() => undefined);
+    throw new Error("Could not save the broker link");
+  }
+  await runCycle({ accountId, cmd: { t: "linkBroker", link }, noLogs: true });
+  if (previous && previous !== reply.accountToken) await call("/link", "DELETE", previous).catch(() => undefined);
+  return link;
+}
+
+/** Remove the link here and ask the broker to revoke its token. The simulated account comes back unchanged. */
+export async function unlinkBroker(accountId: string) {
+  const token = await savedToken(accountId);
+  await forget(accountId);
+  if (token) await call("/link", "DELETE", token).catch(() => undefined);
+}
+
+async function history(token: string): Promise<FbsDeal[]> {
+  const deals: FbsDeal[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 8; page++) {
+    const query = new URLSearchParams({ from: "0", to: String(Date.now() + 60_000), ...(cursor ? { cursor } : {}) });
+    const reply = parse(fbsHistoryReply, await call(`/history?${query}`, "GET", token));
+    deals.push(...reply.deals);
+    if (reply.nextCursor === null || reply.nextCursor === undefined || !reply.deals.length) break;
+    cursor = String(reply.nextCursor);
+  }
+  return deals;
+}
+
+/**
+ * Replace the simulated account in a reply with the linked broker's account, trades and history.
+ * Reply only: nothing read from the broker is ever saved here or sent back to it.
+ */
+export async function withBroker(accountId: string, snap: TerminalSnapshot, since: number): Promise<TerminalSnapshot> {
+  const link = snap.shared.account.linkedBroker;
+  if (!link) return snap;
+  const local = async () => { await forget(accountId); return runCycle({ accountId }); };
+  const token = await savedToken(accountId);
+  if (!token) return local();
+  let reply;
+  try { reply = parse(fbsAccountReply, await call("/account", "GET", token)); } catch (error) {
+    if (error instanceof FbsError && error.code === "token_revoked") return local();
+    throw error;
+  }
+  const { positions, hidden } = brokerPositions(reply);
+  const changed = since !== FBS_LOG_BASE + reply.revision;
+  const past = changed ? brokerLogs(await history(token), reply.revision) : null;
+  const account: Account = {
+    name: link.name, login: link.login, server: link.server, leverage: link.leverage, balance: reply.account.balance, withdrawal: 0, linkedBroker: link,
+    ...(past ? { deposit: round2(reply.account.balance - past.realized) } : {}), ...(hidden ? { hiddenTrades: hidden } : {}),
+  };
+  return { ...snap, shared: { ...snap.shared, account, positions }, logs: past?.logs ?? [], full: changed, serverTime: Date.now() };
+}
+
+const BLOCKED = new Set<Command["t"]>(["start", "resume", "setBalance", "setDeposit", "reset", "account", "balanceRecord", "withdraw", "brokerDeposit"]);
+const LINKED = "This account is linked to FBSS, which keeps its balance and trades. Unlink it to use the simulator.";
+
+/** Refuse simulator-only history edits while the phone shows the broker's records. */
+export async function assertNotLinked(accountId: string) {
+  if (await savedToken(accountId)) throw new Error(LINKED);
+}
+
+/** Opens and closes always retry with the same request ID, so the broker can never act twice. */
+async function once(path: string, token: string, body: Record<string, unknown>) {
+  const request = { requestId: crypto.randomUUID(), ...body };
+  try { return await call(path, "POST", token, request); } catch (error) {
+    if (!(error instanceof FbsError) || error.status < 500) throw error;
+    return call(path, "POST", token, request);
+  }
+}
+
+/**
+ * On a linked account, send a trade to the broker instead of the simulator.
+ * Returns null when the account is not linked or the command is not a trade.
+ */
+export async function brokerCommand(accountId: string, cmd: Command): Promise<CommandResult | null> {
+  if (cmd.t !== "open" && cmd.t !== "close" && !BLOCKED.has(cmd.t)) return null;
+  const token = await savedToken(accountId);
+  if (!token) return null;
+  if (cmd.t !== "open" && cmd.t !== "close") throw new Error(LINKED);
+  try {
+    if (cmd.t === "open") {
+      const reply = parse(fbsOrderReply, await once("/orders", token, { symbol: cmd.symbol, side: cmd.side, volume: cmd.volume, origin: FBS_ORIGIN }));
+      return { ticket: ticketNumber(reply.position.ticket) };
+    }
+    const open = parse(fbsAccountReply, await call("/account", "GET", token)).positions;
+    const wanted = new Set(cmd.tickets);
+    const targets = open.filter((p) => wanted.has(ticketNumber(p.ticket)));
+    let profit = 0;
+    let count = 0;
+    let failed = "";
+    // A few at a time: one slow close must not hold up the rest, and the broker is not flooded.
+    for (let i = 0; i < targets.length; i += 5) {
+      const done = await Promise.allSettled(targets.slice(i, i + 5).map((p) => once(`/positions/${encodeURIComponent(p.ticket)}/close`, token, {})));
+      for (const r of done) {
+        if (r.status === "fulfilled") { profit += parse(fbsCloseReply, r.value).deal.profit; count++; }
+        else if (r.reason instanceof FbsError && r.reason.code !== "not_found") failed = r.reason.message;
+      }
+    }
+    return { profit: round2(profit), count, ...(failed && !count ? { error: failed } : {}) };
+  } catch (error) {
+    if (error instanceof FbsError) return { ticket: null, count: 0, error: error.message };
+    throw error;
+  }
+}
+
+/** Change the stop loss and take profit of one broker trade (0 clears). */
+export async function modifyBrokerPosition(accountId: string, ticket: number, sl: number, tp: number) {
+  const token = await savedToken(accountId);
+  if (!token) throw new FbsError(404, "not_found");
+  const open = parse(fbsAccountReply, await call("/account", "GET", token)).positions;
+  const target = open.find((p) => ticketNumber(p.ticket) === ticket);
+  if (!target) throw new FbsError(404, "not_found");
+  await call(`/positions/${encodeURIComponent(target.ticket)}`, "PATCH", token, { requestId: crypto.randomUUID(), sl, tp });
+}

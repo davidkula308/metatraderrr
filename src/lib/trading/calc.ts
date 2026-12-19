@@ -46,11 +46,13 @@ export const ENTRY_JITTER_POINTS = 15;
  * Entries are never touched. Display only; fills and settlement never read it.
  */
 export function shownTradePrice(
-  pos: { symbol: string; type: Side; openPrice: number; markPrice?: number },
+  pos: { symbol: string; type: Side; openPrice: number; markPrice?: number; brokerProfit?: number },
   positions: { symbol: string; type: Side; volume: number; openPrice: number; markPrice?: number; targetProfit?: number }[],
   quote: PriceLike | undefined,
   sameForBuyAndSell = false,
 ): number | undefined {
+  // A linked broker's trade shows the broker's own current price.
+  if (pos.brokerProfit !== undefined) return pos.markPrice;
   if (sameForBuyAndSell) {
     const spec = getSpec(pos.symbol);
     if (!quote) {
@@ -87,10 +89,12 @@ export function shownTradePrice(
 }
 
 export function positionProfit(
-  pos: { symbol: string; type: Side; volume: number; openPrice: number; markPrice?: number },
+  pos: { symbol: string; type: Side; volume: number; openPrice: number; markPrice?: number; brokerProfit?: number },
   current: number,
   prices: PriceMap,
 ): number {
+  // A linked broker reports each trade's profit itself; it is never recalculated here.
+  if (pos.brokerProfit !== undefined) return pos.brokerProfit;
   const spec = getSpec(pos.symbol);
   const dir = pos.type === "buy" ? 1 : -1;
   return ((pos.markPrice ?? current) - pos.openPrice) * dir * pos.volume * spec.contract * rateToUSD(spec.quote, prices);
@@ -117,13 +121,18 @@ export interface AccountSummary {
 
 export function summarize(
   balance: number,
-  positions: { symbol: string; type: Side; volume: number; openPrice: number; swap: number; commission?: number; markPrice?: number }[],
+  positions: { symbol: string; type: Side; volume: number; openPrice: number; swap: number; commission?: number; markPrice?: number; brokerProfit?: number; brokerMargin?: number }[],
   prices: PriceMap,
   leverage: number,
 ): AccountSummary {
   let profit = 0;
   let margin = 0;
   for (const p of positions) {
+    if (p.brokerProfit !== undefined) {
+      profit += p.brokerProfit + p.swap + (p.commission ?? 0);
+      margin += p.brokerMargin ?? 0;
+      continue;
+    }
     const q = prices[p.symbol];
     if (!q) continue;
     profit += positionProfit(p, closePrice(p.type, q), prices) + p.swap + (p.commission ?? 0);

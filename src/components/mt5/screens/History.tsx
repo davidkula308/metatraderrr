@@ -9,6 +9,7 @@ import { liveAccountTotals } from "@/lib/trading/funding";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
+import { LinkedNotice } from "../FbsLink";
 import { useAppInterface } from "@/lib/interface";
 import { PriceArrow } from "../icons";
 import { Button } from "@/components/ui/button";
@@ -235,6 +236,7 @@ export function HistoryScreen() {
         }
       />}
       {!ios && <div className="grid shrink-0 grid-cols-3 border-b border-border">{tabButtons}</div>}
+      <LinkedNotice />
       <Scroll className={ios ? "ios-history-scroll" : ""}>
         {!ios && summary}
         {items.map((it) => (

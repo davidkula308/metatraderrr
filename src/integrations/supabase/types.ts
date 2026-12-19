@@ -403,6 +403,31 @@ export type Database = {
         }
         Relationships: []
       }
+      fbs_account_links: {
+        Row: {
+          account_id: string
+          encrypted_token: string
+          linked_at: string
+          login: string
+          server: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          encrypted_token: string
+          linked_at?: string
+          login: string
+          server: string
+        }
+        Update: {
+          account_id?: string
+          encrypted_token?: string
+          linked_at?: string
+          login?: string
+          server?: string
+        }
+        Relationships: []
+      }
       license_device_options: {
         Row: {
           account_id: string

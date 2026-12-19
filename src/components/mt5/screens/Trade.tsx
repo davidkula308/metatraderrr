@@ -9,6 +9,7 @@ import type { Position } from "@/lib/trading/types";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BottomSheet, IconBtn, Page, PopupMenu, Row, Scroll, TopBar } from "../Shell";
+import { LinkedNotice, ModifySheet } from "../FbsLink";
 import { useAppInterface, useSameTradePrice } from "@/lib/interface";
 import {
   AccountCardIcon,
@@ -62,7 +63,7 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
   const cur = p.markPrice ?? (q ? closePrice(p.type, q) : p.openPrice);
   // One price per pair and direction that moves with the trades' profit; P/L stays per trade.
   const shown = shownTradePrice(p, s.positions, q, sameTradePrice) ?? cur;
-  const profit = q ? positionProfit(p, cur, s.display) + p.swap + p.commission : 0;
+  const profit = q || p.brokerProfit !== undefined ? positionProfit(p, cur, s.display) + p.swap + p.commission : 0;
   const start = () => {
     longFired.current = false;
     timer.current = setTimeout(() => {
@@ -130,6 +131,10 @@ function PositionRow({ p, onLong }: { p: Position; onLong: (p: Position) => void
             <span>ID:</span>
             <span>{p.ticket}</span>
           </div>
+          {p.origin && <div className="col-span-2 flex justify-between">
+            <span>Opened by:</span>
+            <span>{p.origin}</span>
+          </div>}
         </div>
       )}
     </div>
@@ -148,6 +153,7 @@ export function PositionsList({
   const [menu, setMenu] = useState(false);
   const [target, setTarget] = useState<Position | null>(null);
   const [closing, setClosing] = useState<Position | null>(null);
+  const [modifying, setModifying] = useState<Position | null>(null);
 
   const list = [...s.positions].sort((a, b) => {
     if (sort === "symbol") return a.symbol.localeCompare(b.symbol);
@@ -170,18 +176,18 @@ export function PositionsList({
     const tickets = st.positions
       .filter((p) => {
         const q = st.display[p.symbol];
-        return q
-          ? fn(p, positionProfit(p, closePrice(p.type, q), st.display) + p.swap + p.commission)
+        return q || p.brokerProfit !== undefined
+          ? fn(p, positionProfit(p, q ? closePrice(p.type, q) : p.openPrice, st.display) + p.swap + p.commission)
           : false;
       })
       .map((p) => p.ticket);
     if (!tickets.length) return;
     void dispatch({ t: "close", tickets }).then((res) => {
-      if (res)
+      if (res && !res.error)
         toast.success(
           `${res.count ?? tickets.length} position(s) closed, ${(res.profit ?? 0).toFixed(2)} USD`,
         );
-      else toast.error("Could not close, check your connection");
+      else toast.error(res?.error ?? "Could not close, check your connection");
     });
   };
 
@@ -226,6 +232,7 @@ export function PositionsList({
           onClose={() => setTarget(null)}
           items={[
             { label: "Close position", onClick: () => setClosing(target) },
+            ...(target.brokerTicket ? [{ label: "Modify position", onClick: () => setModifying(target) }] : []),
             {
               label: "New order",
               onClick: () => navigate({ to: "/order", search: { symbol: target.symbol } }),
@@ -241,6 +248,7 @@ export function PositionsList({
         />
       )}
       {closing && <CloseSheet p={closing} onClose={() => setClosing(null)} />}
+      {modifying && <ModifySheet p={modifying} onClose={() => setModifying(null)} />}
     </>
   );
 }
@@ -251,14 +259,14 @@ function CloseSheet({ p, onClose }: { p: Position; onClose: () => void }) {
   const live = s.positions.find((x) => x.ticket === p.ticket);
   const q = s.display[p.symbol];
   const spec = getSpec(p.symbol);
-  if (!live || !q) {
+  if (!live || (!q && live.brokerProfit === undefined)) {
     return (
       <BottomSheet title="Position closed" onClose={onClose}>
         <div className="px-5 py-4 text-muted-foreground">This position is no longer open.</div>
       </BottomSheet>
     );
   }
-  const cur = live.markPrice ?? closePrice(live.type, q);
+  const cur = live.markPrice ?? (q ? closePrice(live.type, q) : live.openPrice);
   const profit = positionProfit(live, cur, s.display) + live.swap + live.commission;
   return (
     <BottomSheet
@@ -276,8 +284,8 @@ function CloseSheet({ p, onClose }: { p: Position; onClose: () => void }) {
         <button
           onClick={() => {
             void dispatch({ t: "close", tickets: [p.ticket] }).then((res) => {
-              if (res) toast.success(`Position closed, ${(res.profit ?? 0).toFixed(2)} USD`);
-              else toast.error("Could not close, check your connection");
+              if (res && !res.error) toast.success(`Position closed, ${(res.profit ?? 0).toFixed(2)} USD`);
+              else toast.error(res?.error ?? "Could not close, check your connection");
             });
             onClose();
           }}
@@ -354,6 +362,7 @@ export function TradeScreen() {
           }
         />
       )}
+      <LinkedNotice />
       <Scroll className={ios ? "ios-trade-scroll relative" : "android-trade-scroll"}>
         <TradeSummary />
         <PositionsList sort={sort} />

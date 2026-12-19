@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { CandleChart } from "../CandleChart";
 import { BigPrice } from "../PriceText";
 import { BottomSheet, IconBtn, Page, TopBar } from "../Shell";
+import { LinkedNotice } from "../FbsLink";
 import {
   ChartSettingsPage,
   ChartWheel,
@@ -121,7 +122,7 @@ export function ChartsScreen() {
     }
     void dispatch({ t: "open", symbol, side, volume: lot }).then((res) => {
       if (res?.ticket) toast.success(`${side} ${lot.toFixed(2)} ${symbol} opened`);
-      else toast.error("Order failed, check your connection");
+      else toast.error(res?.error ?? "Order failed, check your connection");
     });
   };
 
@@ -216,6 +217,7 @@ export function ChartsScreen() {
           }
         />
       )}
+      <LinkedNotice />
       {panel && (
         <div
           className={cn(

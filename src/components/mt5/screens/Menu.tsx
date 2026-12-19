@@ -20,6 +20,7 @@ import { BottomSheet, EmptyState, IconBtn, Page, PopupMenu, Scroll, TopBar } fro
 import { setDeviceTheme, useAppInterface, useDarkTheme } from "@/lib/interface";
 import { CurrentDeviceLicense } from "../CurrentDeviceLicense";
 import { IosSettings } from "./IosSettings";
+import { FbsLinkSheet, useUnlinkFbs } from "../FbsLink";
 
 export function MessagesScreen() {
   return (
@@ -455,6 +456,9 @@ export function AccountsScreen() {
   const navigate = useNavigate();
   const [details, setDetails] = useState(false);
   const [options, setOptions] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const unlink = useUnlinkFbs();
+  const linked = s.account.linkedBroker;
   return (
     <div className="accounts-screen flex min-h-0 flex-1 flex-col bg-background text-foreground">
     <Page>
@@ -465,7 +469,7 @@ export function AccountsScreen() {
             <IconBtn label="Account details" onClick={() => setDetails(true)}>
               <ContactRound className="size-6" strokeWidth={1.8} />
             </IconBtn>
-            <IconBtn label="Add account" onClick={() => toast("Only one account is available")}>
+            <IconBtn label="Add account" onClick={() => (linked ? toast("Unlink the current account first (Account options)") : setLinking(true))}>
               <Plus className="size-6" strokeWidth={1.8} />
             </IconBtn>
             <IconBtn label="Account options" onClick={() => setOptions(true)}>
@@ -490,6 +494,7 @@ export function AccountsScreen() {
             <CircleAlert className="size-4 shrink-0" strokeWidth={1.6} aria-hidden />
           </div>
           <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">{accountRef(s.account.login)}, Hedge</div>
+          {linked && <div className="mt-2 text-[13px] text-muted-foreground">Linked to FBSS. Simulated — not real trades. For testing only.</div>}
           <div className="mt-8 flex items-center justify-between gap-1">
             <Button variant="ghost" size="icon" aria-label="Account QR code" title="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="shrink-0 text-muted-foreground">
               <QrCode className="size-5" strokeWidth={1.5} />
@@ -516,7 +521,9 @@ export function AccountsScreen() {
         { label: "Account details", onClick: () => setDetails(true) },
         { label: "Settings", onClick: () => void navigate({ to: "/settings" }) },
         { label: "Journal", onClick: () => void navigate({ to: "/journal" }) },
+        ...(linked ? [{ label: "Unlink FBSS account", danger: true, onClick: () => { if (!unlink.isPending) unlink.mutate(); } }] : []),
       ]} />}
+      {linking && <FbsLinkSheet onClose={() => setLinking(false)} />}
     </Page>
     </div>
   );

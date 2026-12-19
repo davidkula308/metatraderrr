@@ -22,6 +22,20 @@ export interface Position {
   targetProfit?: number;
   /** Milliseconds the trade stays in its brief loss phase before turning to profit. */
   lossMs?: number;
+  /** Trades read from a linked broker: its own ticket, profit, margin share and which app opened it. */
+  brokerTicket?: string;
+  brokerProfit?: number;
+  brokerMargin?: number;
+  origin?: string;
+}
+
+/** A broker account this customer linked; the broker stays the source of balances and trades. */
+export interface BrokerLink {
+  broker: "fbs";
+  login: string;
+  server: string;
+  name: string;
+  leverage: number;
 }
 
 export interface ClosedPosition extends Position {
@@ -172,6 +186,10 @@ export interface Account {
   withdrawal?: number;
   /** Durable receipt IDs: retrying an Exness deposit must never credit twice. */
   brokerDeposits?: Record<string, number>;
+  /** Set while the phone shows a linked broker account instead of the simulated one. */
+  linkedBroker?: BrokerLink | null;
+  /** Linked-broker trades in symbols this app does not list. */
+  hiddenTrades?: number;
 }
 
 export interface UiSettings {

@@ -7,6 +7,7 @@ import { dispatch, getState, useTerminal, watchSymbol } from "@/lib/trading/stor
 import { SymbolSelect } from "../SymbolPicker";
 import { BigPrice } from "../PriceText";
 import { Page, Scroll, TopBar } from "../Shell";
+import { LinkedNotice } from "../FbsLink";
 import { SymbolIcon } from "../SymbolIcon";
 
 export function OrderScreen({ symbol: initial }: { symbol: string }) {
@@ -39,7 +40,7 @@ export function OrderScreen({ symbol: initial }: { symbol: string }) {
     }
     void dispatch({ t: "open", symbol, side, volume: vol }).then((res) => {
       if (res?.ticket) toast.success(`Order #${res.ticket} ${side} ${vol.toFixed(2)} ${symbol} done`);
-      else toast.error("Order failed, check your connection");
+      else toast.error(res?.error ?? "Order failed, check your connection");
     });
     navigate({ to: "/trade" });
   };
@@ -47,6 +48,7 @@ export function OrderScreen({ symbol: initial }: { symbol: string }) {
   return (
     <Page nav={false}>
       <TopBar back title={symbol} subtitle={undefined} />
+      <LinkedNotice />
       <Scroll className="px-4">
         <div className="flex items-center gap-3 pb-2">
           <SymbolIcon symbol={symbol} size={32} />

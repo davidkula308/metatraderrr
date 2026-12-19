@@ -1,0 +1,2 @@
+# FBSS broker link
+- FBSS is an outbound, pull-only link: the account state holds only the link flag, the broker token sits encrypted in its own service-only table, and broker data overlays replies without ever being saved or pushed back; trades on a linked account go to the broker with a request ID and never touch the simulated account. Why: the broker stays the source of truth, with no sync loops or duplicates, and the four inbound connections are untouched.

@@ -14,7 +14,8 @@ export const SYNC_GIVE_UP_MS = 6_000;
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
-  const { admin, positions, engine, hydrated } = useTerminal();
+  const { admin, positions, engine, hydrated, account } = useTerminal();
+  const linked = Boolean(account.linkedBroker);
   // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
   const live = positions.length > 0 || ['scheduled', 'running', 'stopping'].includes(engine.status);
   const appName = admin.appName ?? "";
@@ -76,7 +77,8 @@ export function TerminalRunner() {
       }
     };
     void loop();
-    const id = setInterval(loop, live ? 150 : 1000);
+    // A linked broker is read once a second: its trades are not animated between readings.
+    const id = setInterval(loop, linked ? 1000 : live ? 150 : 1000);
     const onVis = () => void loop();
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -84,7 +86,7 @@ export function TerminalRunner() {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [syncFn, sendFn, live]);
+  }, [syncFn, sendFn, live, linked]);
 
   return null;
 }

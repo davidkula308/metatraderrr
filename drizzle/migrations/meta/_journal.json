@@ -169,6 +169,13 @@
       "when": 1796481365421,
       "tag": "0023_keep_app_links_across_license_edits",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797705974892,
+      "tag": "0024_fbs_account_links",
+      "breakpoints": true
     }
   ]
 }

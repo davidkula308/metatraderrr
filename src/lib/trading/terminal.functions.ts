@@ -90,7 +90,9 @@ export const syncTerminal = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => syncInput.parse(d))
   .handler(async ({ data, context }) => {
     const { runCycle } = await import("./terminal.server");
-    return runCycle({ accountId: context.accountId, since: data.since, epoch: data.epoch, ...(data.watch ? { watch: data.watch } : {}) });
+    const snap = await runCycle({ accountId: context.accountId, since: data.since, epoch: data.epoch, ...(data.watch ? { watch: data.watch } : {}) });
+    const { withBroker } = await import("@/lib/fbs/fbs.server");
+    return withBroker(context.accountId, snap, data.since);
   });
 
 /** Run one trade or admin action on the shared account. */
@@ -103,7 +105,12 @@ export const sendCommand = createServerFn({ method: "POST" })
     if (needsAdmin(cmd) && data.code !== ADMIN_CODE) throw new Error("Admin code required");
     await knowSymbols(data);
     const { runCycle } = await import("./terminal.server");
-    return runCycle({ accountId: context.accountId, cmd, since: data.since, epoch: data.epoch, ...(data.watch ? { watch: data.watch } : {}) });
+    const { brokerCommand, withBroker } = await import("@/lib/fbs/fbs.server");
+    const view = { accountId: context.accountId, since: data.since, epoch: data.epoch, ...(data.watch ? { watch: data.watch } : {}) };
+    // On a linked account, trades go to the broker and the simulated account is left untouched.
+    const handled = await brokerCommand(context.accountId, cmd);
+    const snap = await runCycle(handled ? view : { ...view, cmd });
+    return withBroker(context.accountId, handled ? { ...snap, result: handled } : snap, data.since);
   });
 
 /** Remove every deposit/withdrawal record, then add one deposit record equal to the current balance. */
@@ -112,6 +119,8 @@ export const clearBalanceRecords = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ code: z.string().max(20) }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
+    const { assertNotLinked } = await import("@/lib/fbs/fbs.server");
+    await assertNotLinked(context.accountId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: n, error } = await supabaseAdmin.rpc("account_clear_history", { p_account: context.accountId, p_from: 0, p_balance: true });
     if (error) throw new Error(`Could not clear balance records: ${error.message}`);
@@ -126,6 +135,8 @@ export const clearHistory = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ from: z.number().int().min(0), code: z.string().max(20) }).parse(d))
   .handler(async ({ data, context }) => {
     if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
+    const { assertNotLinked } = await import("@/lib/fbs/fbs.server");
+    await assertNotLinked(context.accountId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: n, error } = await supabaseAdmin.rpc("account_clear_history", { p_account: context.accountId, p_from: data.from });
     if (error) throw new Error(`Could not clear history: ${error.message}`);

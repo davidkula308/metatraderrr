@@ -2,7 +2,7 @@ import { acceptedLot, findSpec, getSpec } from "@/lib/market/symbols";
 import type { Side } from "./calc";
 import { engineTick, startEngine, stopEngineNow } from "./engine";
 import { balanceOperation, closePositions, computeDisplay, initialState, openPosition, setAccountDeposit } from "./ops";
-import type { Account, AdminConfig, ClosedPosition, Deal, JournalEntry, OrderRec, RealQuote, TerminalState } from "./types";
+import type { Account, AdminConfig, BrokerLink, ClosedPosition, Deal, JournalEntry, OrderRec, RealQuote, TerminalState } from "./types";
 import { remoteTick } from "./remote";
 
 /** Everything a phone can ask the shared terminal to do. */
@@ -20,9 +20,11 @@ export type Command =
   | { t: "brokerDeposit"; amount: number; requestId: string }
   | { t: "withdraw"; amount: number }
   | { t: "balanceRecord" }
+  /** Server-only: records or removes the customer's broker link. Phones cannot send it. */
+  | { t: "linkBroker"; link: BrokerLink | null }
   | { t: "reset"; value: number };
 
-const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "brokerDeposit", "withdraw", "reset", "balanceRecord"]);
+const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "brokerDeposit", "withdraw", "reset", "balanceRecord", "linkBroker"]);
 
 const REPORTED_ADMIN_KEYS = ["openStyle", "batchSize", "cooldownAfter", "cooldownSeconds", "lossSeconds", "profitSeconds", "mode", "trades", "lot", "symbol"] as const;
 const remoteStamp = (value: number | string | undefined) => typeof value === "number" ? value : typeof value === "string" ? Date.parse(value) || 0 : 0;
@@ -32,6 +34,8 @@ export function needsAdmin(cmd: Command): boolean {
 }
 
 export interface CommandResult {
+  /** Why a linked broker refused the request, in words the phone can show. */
+  error?: string;
   ticket?: number | null;
   profit?: number;
   count?: number;
@@ -86,6 +90,10 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
         ...s.remote.config, ...(cmd.patch.name !== undefined ? { accountName: cmd.patch.name } : {}),
         ...(cmd.patch.login !== undefined ? { login: cmd.patch.login } : {}), ...(cmd.patch.server !== undefined ? { server: cmd.patch.server } : {}),
       } } : null }, result: {} };
+    case "linkBroker": {
+      const { linkedBroker: _old, hiddenTrades: _hidden, ...account } = s.account;
+      return { state: { ...s, account: cmd.link ? { ...account, linkedBroker: cmd.link } : account }, result: {} };
+    }
     case "start":
       return { state: engineTick(startEngine({ ...s, remote: s.remote ? { ...s.remote, active: false } : null }, now), now), result: {} };
     case "pause":
