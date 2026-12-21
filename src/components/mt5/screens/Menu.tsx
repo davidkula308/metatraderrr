@@ -513,7 +513,7 @@ export function AccountsScreen() {
         }
       />
       <Scroll className="border-t border-border bg-section px-3 py-3">
-        <div className="account-summary rounded-xl bg-card px-3 pb-6 pt-5 text-center text-card-foreground">
+        {!s.account.manageHidden && <div className="account-summary rounded-xl bg-card px-3 pb-6 pt-5 text-center text-card-foreground">
           <div className="mx-auto grid h-[60px] w-[60px] place-items-center overflow-hidden rounded-full">
             <AccountLogo broker={Boolean(linked)} icon={linked?.icon} size={60} />
           </div>
@@ -535,8 +535,8 @@ export function AccountsScreen() {
               <Bell className="size-5" strokeWidth={1.5} />
             </Button>
           </div>
-        </div>
-        {other && (
+        </div>}
+        {other && !other.manageHidden && (
           <button
             type="button"
             disabled={switching}

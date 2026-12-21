@@ -23,6 +23,7 @@ import { CurrentDeviceLicense } from '../CurrentDeviceLicense';
 import { SpeedControl } from './SpeedControl';
 import { FbsAccountSettings } from '../FbsLink';
 import { TradeBoldness } from './TradeBoldness';
+import { DeleteAccounts } from './DeleteAccounts';
 
 function useNow(ms = 1000) {
   const [n, setN] = useState(() => nowMs());
@@ -257,6 +258,9 @@ function AdminPanel() {
         </div>
         {/* Status */}
         <CurrentDeviceLicense />
+        <Section title="Manage Accounts">
+          <DeleteAccounts />
+        </Section>
         {/* The simulated run belongs to the simulated account; the FBSS account only mirrors the broker. */}
         {!linked && <div className="m-4 rounded-2xl bg-section p-4">
           <div className="flex items-center justify-between">

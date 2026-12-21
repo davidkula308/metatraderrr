@@ -11,6 +11,7 @@ export type Command =
   | { t: "close"; tickets: number[] }
   | { t: "admin"; patch: Partial<AdminConfig> }
   | { t: "account"; patch: Partial<Pick<Account, "name" | "login" | "server" | "leverage">> }
+  | { t: "accountVisibility"; hidden: boolean }
   | { t: "start" }
   | { t: "pause" }
   | { t: "resume" }
@@ -24,7 +25,7 @@ export type Command =
   | { t: "linkBroker"; link: BrokerLink | null }
   | { t: "reset"; value: number };
 
-const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "brokerDeposit", "withdraw", "reset", "balanceRecord", "linkBroker"]);
+const ADMIN_ONLY = new Set<Command["t"]>(["admin", "account", "accountVisibility", "start", "pause", "resume", "stop", "setBalance", "setDeposit", "brokerDeposit", "withdraw", "reset", "balanceRecord", "linkBroker"]);
 
 const REPORTED_ADMIN_KEYS = ["openStyle", "batchSize", "cooldownAfter", "cooldownSeconds", "lossSeconds", "profitSeconds", "mode", "trades", "lot", "symbol"] as const;
 const remoteStamp = (value: number | string | undefined) => typeof value === "number" ? value : typeof value === "string" ? Date.parse(value) || 0 : 0;
@@ -90,6 +91,8 @@ export function applyCommand(s: TerminalState, cmd: Command, now: number): { sta
         ...s.remote.config, ...(cmd.patch.name !== undefined ? { accountName: cmd.patch.name } : {}),
         ...(cmd.patch.login !== undefined ? { login: cmd.patch.login } : {}), ...(cmd.patch.server !== undefined ? { server: cmd.patch.server } : {}),
       } } : null }, result: {} };
+    case "accountVisibility":
+      return { state: { ...s, account: { ...s.account, manageHidden: cmd.hidden } }, result: {} };
     case "linkBroker": {
       const { linkedBroker: _old, hiddenTrades: _hidden, ...account } = s.account;
       return { state: { ...s, account: cmd.link ? { ...account, linkedBroker: cmd.link } : account }, result: {} };

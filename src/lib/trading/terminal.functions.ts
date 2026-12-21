@@ -60,6 +60,7 @@ const command = z.discriminatedUnion("t", [
       .object({ name: z.string().max(80), login: z.string().max(30), server: z.string().max(80), leverage: z.number().int().min(1).max(5000) })
       .partial(),
   }),
+  z.object({ t: z.literal("accountVisibility"), hidden: z.boolean() }),
   z.object({ t: z.literal("start") }),
   z.object({ t: z.literal("pause") }),
   z.object({ t: z.literal("resume") }),

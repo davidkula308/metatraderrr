@@ -193,8 +193,10 @@ export interface Account {
   brokerDeposits?: Record<string, number>;
   /** Set while the phone shows a linked broker account instead of the simulated one. */
   linkedBroker?: BrokerLink | null;
-  /** The customer's other account, shown as a second card on Manage Accounts. */
-  other?: { kind: "sim" | "fbs"; name: string; login: string; server: string; icon?: string; balance?: number };
+  /** Admin removed this account's card from Manage Accounts; its records and connections remain saved. */
+  manageHidden?: boolean;
+  /** The customer's other account, shown as a second card on Manage Accounts unless Admin removed it. */
+  other?: { kind: "sim" | "fbs"; name: string; login: string; server: string; icon?: string; balance?: number; manageHidden?: boolean };
   /** Linked-broker trades in symbols this app does not list. */
   hiddenTrades?: number;
 }
