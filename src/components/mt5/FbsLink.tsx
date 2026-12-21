@@ -95,8 +95,8 @@ export function ModifySheet({ p, onClose }: { p: Position; onClose: () => void }
     onSuccess: async (result) => {
       if (!result.ok) { toast.error(result.error); return; }
       toast.success("Position modified");
-      await syncNow().catch(() => undefined);
       onClose();
+      void syncNow().catch(() => undefined);
     },
     onError: () => toast.error("Could not change the trade, check your connection"),
   });

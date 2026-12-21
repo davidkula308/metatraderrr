@@ -157,8 +157,11 @@ export async function switchAccount(view: "sim" | "fbs") {
   brokerSync = NOTHING_HELD;
   // An answer for the account being left must not be shown after the switch.
   mutationSeq++;
-  await syncNow().catch(() => undefined);
+  // A broker that never answers must not leave the Accounts screen waiting: the regular refresh carries on.
+  await Promise.race([syncNow().catch(() => undefined), new Promise<void>((done) => setTimeout(done, 6000))]);
 }
+// A trade goes to the account this phone is showing, even while a switch to the other one is still loading.
+const shownField = () => (state.account.linkedBroker ? { broker: brokerSync } : {});
 
 export function setTransport(t: Transport) {
   transport = t;
@@ -265,7 +268,7 @@ function send(cmd: Command): Promise<CommandResult | null> {
     try {
       if (!transport) throw new Error("Not connected");
       const code = getAdminCode();
-      const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}), ...watchField(), ...viewField() });
+      const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}), ...watchField(), ...shownField() });
       mutationSeq++;
       applySnapshot(snap);
       return snap.result ?? {};

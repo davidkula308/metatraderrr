@@ -28,7 +28,7 @@ export function ClearHistorySection({ inputCls }: { inputCls: string }) {
     setBusy(true);
     try {
       const r = await fn({ data: { from: fromMs, code: sessionStorage.getItem("mt5sim:adminCode") ?? "", ...(s.account.linkedBroker ? { broker: true } : {}) } });
-      await syncNow();
+      void syncNow().catch(() => undefined);
       toast.success(`History cleared (${r.removed} records removed)`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not clear history");
@@ -79,7 +79,7 @@ export function ClearBalanceSection() {
     setBusy(true);
     try {
       await fn({ data: { code: sessionStorage.getItem("mt5sim:adminCode") ?? "", ...(s.account.linkedBroker ? { broker: true } : {}) } });
-      await syncNow();
+      void syncNow().catch(() => undefined);
       toast.success("Deposit and withdrawal history cleared");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not clear balance records");

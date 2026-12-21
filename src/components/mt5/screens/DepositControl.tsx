@@ -22,7 +22,7 @@ export function DepositControl({ inputCls }: { inputCls: string }) {
     try {
       const result = await dispatch({ t: "setDeposit", value: amount });
       if (result === null) {
-        await syncNow();
+        void syncNow().catch(() => undefined);
         toast.error("Could not save deposit. Try again.");
       }
       else toast.success("Deposit updated");
