@@ -99,3 +99,4 @@
 
 - [ ] Allow each new app link code to be reused up to its customer device allowance without invalidating earlier links; verify limits and account isolation.
 - [x] Apply the Admin trade speed setting to trades on the linked FBS account too, so FBS trades move at the same speed as simulated ones.
+- [x] Keep the FBSS account updating every 2 seconds on every screen (one loop that never stops, slow answers still shown, deals re-read at least every 10 s, link kept through errors, "Last update" line). Not yet confirmed on a licensed phone with a live Flux Bot trade.

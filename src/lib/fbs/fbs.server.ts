@@ -13,14 +13,14 @@ import {
 
 /** The broker refused or could not be reached. Carries only a short code, never its reply. */
 export class FbsError extends Error {
-  constructor(public status: number, public code: string) { super(refusal(code)); }
+  constructor(public status: number, public code: string, public retryAfter?: number) { super(refusal(code)); }
 }
 
 const base = () => (process.env["FBS_BROKER_URL"] ?? "https://fbsbroker.lovable.app/api/public/mt5").replace(/\/+$/, "");
 const vault = (accountId: string) => `fbs-link:${accountId}`;
 
 /** One request to the broker. The link key and the customer's token travel only in headers, server to server. */
-async function call(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", token?: string, body?: unknown): Promise<unknown> {
+async function call(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", token?: string, body?: unknown, timeoutMs = 10_000): Promise<unknown> {
   const key = process.env["MT5_SIMULATOR_LINK_KEY"];
   if (!key) throw new FbsError(503, "link_key_missing");
   let res: Response;
@@ -32,13 +32,15 @@ async function call(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", t
         ...(token ? { "X-Account-Token": token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch { throw new FbsError(503, "broker_unreachable"); }
   const json = (await res.json().catch(() => null)) as { ok?: unknown; error?: unknown } | null;
   if (res.ok && json?.ok === true) return json;
   const code = typeof json?.error === "string" && /^[a-z_]{3,40}$/.test(json.error) ? json.error : res.status >= 500 ? "broker_unreachable" : "broker_error";
-  throw new FbsError(res.status, code);
+  // "Retry-After: 5" — how long the broker asks to be left alone.
+  const wait = Number(res.headers.get("Retry-After"));
+  throw new FbsError(res.status, code, Number.isFinite(wait) && wait > 0 ? Math.min(wait, 60) : undefined);
 }
 
 function parse<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
@@ -90,19 +92,28 @@ export async function unlinkBroker(accountId: string) {
 
 /** How many pages of deals one refresh may read, and for how long; a long history arrives over the next refreshes. */
 const HISTORY_PAGES = 6;
-const HISTORY_BUDGET_MS = 2000;
+const HISTORY_BUDGET_MS = 4000;
+/** Never fails: a slow or broken history read returns what it has, and the next refresh carries on from there. */
 async function history(token: string, from: number): Promise<{ deals: FbsDeal[]; done: boolean }> {
   const deals: FbsDeal[] = [];
   const started = Date.now();
+  // Every page of one read asks for the same window.
+  const window = { from: String(Math.max(0, Math.floor(from))), to: String(started + 60_000) };
   let cursor: string | undefined;
-  for (let page = 0; page < HISTORY_PAGES; page++) {
-    // A slow broker must not hold the account and its open trades back: the phone gives up on a late reply.
-    if (page > 0 && Date.now() - started > HISTORY_BUDGET_MS) return { deals, done: false };
-    const query = new URLSearchParams({ from: String(Math.max(0, Math.floor(from))), to: String(Date.now() + 60_000), ...(cursor ? { cursor } : {}) });
-    const reply = parse(fbsHistoryReply, await call(`/history?${query}`, "GET", token));
-    deals.push(...reply.deals);
-    if (reply.nextCursor === null || reply.nextCursor === undefined || !reply.deals.length) return { deals, done: true };
-    cursor = String(reply.nextCursor);
+  try {
+    for (let page = 0; page < HISTORY_PAGES; page++) {
+      // The account and its open trades were read first and must not be held back by a long history.
+      const left = HISTORY_BUDGET_MS - (Date.now() - started);
+      if (page > 0 && left < 500) return { deals, done: false };
+      const query = new URLSearchParams({ ...window, ...(cursor ? { cursor } : {}) });
+      const reply = parse(fbsHistoryReply, await call(`/history?${query}`, "GET", token, undefined, Math.max(1500, left)));
+      deals.push(...reply.deals);
+      if (reply.nextCursor === null || reply.nextCursor === undefined || !reply.deals.length) return { deals, done: true };
+      cursor = String(reply.nextCursor);
+    }
+  } catch (error) {
+    if (!(error instanceof FbsError)) throw error;
+    console.warn("[fbs] history read cut short", error.status, error.code);
   }
   return { deals, done: false };
 }
@@ -125,13 +136,18 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, want
   if (!token) return local();
   let reply;
   try { reply = parse(fbsAccountReply, await call("/account", "GET", token)); } catch (error) {
-    if (error instanceof FbsError && error.code === "token_revoked") return local();
-    throw error;
+    if (!(error instanceof FbsError)) throw error;
+    // Only the broker saying this token was revoked removes the link; anything else keeps it and is tried again.
+    if (error.status === 403 && error.code === "token_revoked") return local();
+    console.warn("[fbs] account read failed", error.status, error.code);
+    const code = error.status === 401 ? "unauthorized" : error.status === 404 ? "not_found" : "offline";
+    return { ...snap, brokerFault: { code, ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}) } };
   }
   const { positions, hidden } = brokerPositions(reply);
   const first = want.mark <= 0;
-  // Deals are read only when the broker says something changed, and only from the newest one the phone has.
-  const past = want.rev !== reply.revision ? await history(token, first ? 0 : want.mark - 1) : null;
+  // Deals are read when the broker says something changed or the phone asks again (it sends no revision
+  // every ten seconds), from a minute before the newest deal it holds so a late-booked one is not missed.
+  const past = want.rev !== reply.revision ? await history(token, first ? 0 : want.mark - 60_000) : null;
   const mark = (past?.deals ?? []).reduce((max, d) => Math.max(max, d.time), want.mark);
   const account: Account = {
     name: reply.account.name?.trim() || link.name, login: reply.account.login || link.login, server: reply.account.server?.trim() || link.server,

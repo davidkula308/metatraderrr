@@ -108,7 +108,10 @@ export interface Snapshot {
   result: CommandResult | null;
   symbols?: SyntheticRow[];
   broker?: BrokerSync;
+  /** The broker could not be read: nothing on screen changes. */
+  brokerFault?: { code: LinkFault; retryAfter?: number };
 }
+type LinkFault = "unauthorized" | "not_found" | "offline";
 /** What this phone holds of the linked broker account: the broker's revision and its newest deal time. */
 type BrokerSync = { rev: number; mark: number };
 
@@ -148,13 +151,31 @@ let queue: Promise<unknown> = Promise.resolve();
 const VIEW_KEY = "mt5sim:accountView";
 const NOTHING_HELD: BrokerSync = { rev: -1, mark: 0 };
 let brokerSync = NOTHING_HELD;
-const viewField = () => {
-  try { return localStorage.getItem(VIEW_KEY) === "fbs" ? { broker: brokerSync } : {}; } catch { return {}; }
+// Deals are asked for again at least this often, even when the broker reports no change.
+const HISTORY_EVERY_MS = 10_000;
+let historyAt = 0;
+const viewField = (): { broker?: BrokerSync } => {
+  try {
+    if (localStorage.getItem(VIEW_KEY) !== "fbs") return {};
+    return { broker: Date.now() - historyAt >= HISTORY_EVERY_MS ? { rev: -1, mark: brokerSync.mark } : brokerSync };
+  } catch { return {}; }
 };
+
+/** How the link to the broker is doing: when it last answered and what stopped it, if anything. */
+export type LinkHealth = { at: number; fault: "" | LinkFault; retryMs: number };
+let health: LinkHealth = { at: 0, fault: "", retryMs: 0 };
+const healthListeners = new Set<() => void>();
+const setHealth = (next: LinkHealth) => { health = next; healthListeners.forEach((l) => l()); };
+export const getLinkHealth = () => health;
+export function useLinkHealth(): LinkHealth {
+  return useSyncExternalStore((l) => { healthListeners.add(l); return () => healthListeners.delete(l); }, getLinkHealth, getLinkHealth);
+}
 /** Show the simulated account or the linked FBSS account on this phone. */
 export async function switchAccount(view: "sim" | "fbs") {
   try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode: stays on the simulated account */ }
   brokerSync = NOTHING_HELD;
+  historyAt = 0;
+  setHealth({ at: 0, fault: "", retryMs: 0 });
   // An answer for the account being left must not be shown after the switch.
   mutationSeq++;
   // A broker that never answers must not leave the Accounts screen waiting: the regular refresh carries on.
@@ -212,6 +233,13 @@ export function restoreSavedView(input: SavedView) {
 }
 
 export function applySnapshot(snap: Snapshot) {
+  // The broker did not answer: keep the saved link and everything on screen, and say what is wrong.
+  if (snap.brokerFault) {
+    setHealth({ at: health.at, fault: snap.brokerFault.code, retryMs: (snap.brokerFault.retryAfter ?? 0) * 1000 });
+    return;
+  }
+  if (snap.broker) setHealth({ at: Date.now(), fault: "", retryMs: 0 });
+  else if (health.at || health.fault) setHealth({ at: 0, fault: "", retryMs: 0 });
   // Linking or unlinking a broker swaps the whole account view, exactly like another customer signing in.
   const relinked = Boolean(snap.shared.account.linkedBroker) !== Boolean(state.account.linkedBroker);
   const switched = (snap.accountId !== undefined && snap.accountId !== snapshotAccount) || relinked;
@@ -260,16 +288,22 @@ export function applySnapshot(snap: Snapshot) {
 
 /** Pull the latest shared account from the server (skipped while this phone is saving a change). */
 let syncGen = 0;
+let appliedGen = 0;
 export async function syncNow() {
   if (!transport || pending > 0) return;
   const seq = mutationSeq;
-  // A reading that was given up on must not overwrite a newer one when its answer finally arrives.
   const gen = ++syncGen;
   const sent = Date.now();
-  const snap = await transport.sync({ since: cursor, epoch: state.epoch, ...watchField(), ...viewField() });
-  if (pending > 0 || seq !== mutationSeq || gen !== syncGen) return;
+  const view = viewField();
+  const snap = await transport.sync({ since: cursor, epoch: state.epoch, ...watchField(), ...view });
+  // A late answer is still shown, unless a newer one already was: slow replies must never leave the
+  // screen without updates, and an old one must never overwrite a newer one.
+  if (pending > 0 || seq !== mutationSeq || gen < appliedGen) return;
+  appliedGen = gen;
   learnClock(snap.serverTime - (sent + Date.now()) / 2, Date.now() - sent);
   applySnapshot(snap);
+  // The deals were read in full just now: the next reading of them can wait.
+  if (view.broker && snap.broker && snap.broker.rev >= 0 && snap.broker.rev !== view.broker.rev) historyAt = Date.now();
 }
 
 function send(cmd: Command): Promise<CommandResult | null> {

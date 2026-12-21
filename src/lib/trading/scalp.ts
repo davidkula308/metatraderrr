@@ -19,13 +19,6 @@ export const clampMarkSpeed = (pct: number | undefined) =>
 export const markInterval = (pct: number | undefined) => Math.round(BASE_MARK_MS * 100 / clampMarkSpeed(pct));
 /** A speed below 100% also stretches automatic trade timing (gaps and time open) by the same factor; above 100% never shortens it. */
 export const tradePace = (pct: number | undefined) => Math.max(1, 100 / clampMarkSpeed(pct));
-/**
- * How often the phone reads a linked broker at the saved speed. 100% is once a second, as before;
- * a faster speed asks the broker sooner, a slower one waits longer. The broker's own numbers are
- * never guessed between readings.
- */
-export const brokerPollMs = (pct: number | undefined) =>
-  Math.max(400, Math.min(4000, Math.round(1000 * 100 / clampMarkSpeed(pct))));
 /** Repeatable 0–1 value per trade and time step, so every screen and the server agree. */
 export function markSwing(ticket: number, step: number): number {
   let h = (Math.imul(ticket | 0, 0x9e3779b1) ^ Math.imul((step % 0x7fffffff) | 0, 0x85ebca6b)) >>> 0;

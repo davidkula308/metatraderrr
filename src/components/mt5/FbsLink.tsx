@@ -6,20 +6,30 @@ import { FBS_DEFAULT_SERVER } from "@/lib/fbs/contract";
 import { linkFbsAccount, modifyFbsPosition, unlinkFbsAccount } from "@/lib/fbs/fbs.functions";
 import { saveFbsProfile } from "@/lib/trading/terminal.functions";
 import { getSpec } from "@/lib/market/symbols";
-import { switchAccount, syncNow, useTerminal } from "@/lib/trading/store";
+import { switchAccount, syncNow, useLinkHealth, useTerminal } from "@/lib/trading/store";
 import type { BrokerLink, Position } from "@/lib/trading/types";
 import { BottomSheet } from "./Shell";
 
 const field = "mt-1 block h-12 w-full border-b border-input bg-transparent text-[17px] text-foreground outline-hidden focus:border-primary";
 const action = "h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-60";
 
-/** Linked trading screens look like any other account; this only says when some broker trades cannot be listed. */
+const FAULTS = { unauthorized: "Link key mismatch", not_found: "Account not found", offline: "Reconnecting to FBSS…" } as const;
+
+/**
+ * Linked trading screens look like any other account; this small line only says when FBSS last
+ * answered (so a stalled connection is visible), what is wrong with the link, and when some broker
+ * trades cannot be listed.
+ */
 export function LinkedNotice() {
   const { account } = useTerminal();
-  if (!account.linkedBroker || !account.hiddenTrades) return null;
+  const { at, fault } = useLinkHealth();
+  if (!account.linkedBroker && !fault) return null;
+  const hidden = account.hiddenTrades ?? 0;
   return (
-    <div role="note" className="shrink-0 border-b border-border bg-section px-3 py-1 text-center text-[12px] leading-snug text-muted-foreground">
-      {`${account.hiddenTrades} trade${account.hiddenTrades === 1 ? "" : "s"} in symbols this app does not list ${account.hiddenTrades === 1 ? "is" : "are"} not shown.`}
+    <div role="status" className="shrink-0 border-b border-border bg-section px-3 py-0.5 text-center text-[11px] leading-snug text-muted-foreground">
+      {fault && <span className="font-medium text-destructive">{FAULTS[fault]} · </span>}
+      <span>Last update: {at ? new Date(at).toLocaleTimeString("en-GB") : "—"}</span>
+      {hidden > 0 && <span>{` · ${hidden} trade${hidden === 1 ? "" : "s"} in symbols this app does not list ${hidden === 1 ? "is" : "are"} not shown.`}</span>}
     </div>
   );
 }

@@ -53,6 +53,8 @@ export interface TerminalSnapshot {
   symbols?: SyntheticRow[];
   /** Set when this reply is the linked broker account: its revision and newest deal time. */
   broker?: { rev: number; mark: number };
+  /** Set instead of `broker` when the broker could not be read: the phone keeps what it shows. */
+  brokerFault?: { code: "unauthorized" | "not_found" | "offline"; retryAfter?: number };
 }
 
 /** Deriv indices each account used last, so their prices are requested alongside the pairs. */

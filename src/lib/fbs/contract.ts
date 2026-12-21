@@ -30,17 +30,18 @@ export const fbsAccountReply = z.object({
     balance: number, equity: number, margin: number, freeMargin: number, profit: number,
     name: z.string().max(80).nullish(), login: id.nullish(), server: z.string().max(80).nullish(),
   }),
-  positions: z.array(fbsPosition).max(2000),
+  // One trade this app cannot read must not hide the account and every other trade.
+  positions: z.array(fbsPosition.nullable().catch(null)).max(2000).transform((rows) => rows.filter((p): p is FbsPosition => p !== null)),
 });
 export type FbsAccountReply = z.infer<typeof fbsAccountReply>;
 
 export const fbsDeal = z.object({
   ticket: id, positionTicket: id, time, symbol: z.string().max(60).nullish(), type: z.string().max(20),
   entry: z.enum(["in", "out"]).nullish(), volume: number, price: number, profit: number,
-  swap: number, commission: number, comment: z.string().max(200).nullish(), origin: label,
+  swap: number, commission: number, comment: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 200) : null), z.string().nullable()), origin: label,
 });
 export type FbsDeal = z.infer<typeof fbsDeal>;
-export const fbsHistoryReply = z.object({ deals: z.array(fbsDeal).max(5000), nextCursor: z.union([z.string().max(400), z.number()]).nullish() });
+export const fbsHistoryReply = z.object({ deals: z.array(fbsDeal.nullable().catch(null)).max(5000).transform((rows) => rows.filter((d): d is FbsDeal => d !== null)), nextCursor: z.union([z.string().max(400), z.number()]).nullish() });
 
 export const fbsLinkReply = z.object({
   accountToken: z.string().min(16).max(512),
@@ -146,16 +147,19 @@ export function brokerLogs(deals: FbsDeal[]): LogEntry[] {
  * Drops rows it has, and gives a closed trade the opening price and time of its earlier opening deal.
  */
 export function brokerRows(rows: LogEntry[], held: Pick<TerminalState, "deals" | "orders" | "history">): LogEntry[] {
-  const deals = new Set(held.deals.map((d) => d.ticket));
-  const orders = new Set(held.orders.map((o) => o.ticket));
+  // A repeat is the same deal ticket on the same side of the trade: an opening and a closing deal are two rows.
+  const dealKey = (d: Deal) => `${d.ticket}:${d.entry ?? ""}`;
+  const orderKey = (o: OrderRec) => `${o.ticket}:${o.time}`;
+  const deals = new Set(held.deals.map(dealKey));
+  const orders = new Set(held.orders.map(orderKey));
   const closedKey = (h: ClosedPosition) => `${h.ticket}:${h.closeTime}`;
   const closed = new Set(held.history.map(closedKey));
   const opens = new Map<number, Deal>();
   for (const d of held.deals) if (d.entry === "in") opens.set(d.order, d);
   for (const r of rows) if (r.kind === "deal" && (r.data as Deal).entry === "in") opens.set((r.data as Deal).order, r.data as Deal);
   return rows.flatMap((r): LogEntry[] => {
-    if (r.kind === "deal") return deals.has((r.data as Deal).ticket) ? [] : [r];
-    if (r.kind === "order") return orders.has((r.data as OrderRec).ticket) ? [] : [r];
+    if (r.kind === "deal") return deals.has(dealKey(r.data as Deal)) ? [] : [r];
+    if (r.kind === "order") return orders.has(orderKey(r.data as OrderRec)) ? [] : [r];
     if (r.kind !== "history") return [r];
     const h = r.data as ClosedPosition;
     if (closed.has(closedKey(h))) return [];

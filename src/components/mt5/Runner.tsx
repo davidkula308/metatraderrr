@@ -5,19 +5,32 @@ import { getSyntheticSymbols } from "@/lib/market/market.functions";
 import { registerSynthetic } from "@/lib/market/symbols";
 import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
-import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snapshot } from "@/lib/trading/store";
+import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, getState, getLinkHealth, type Snapshot } from "@/lib/trading/store";
+import { startPolling } from "@/lib/trading/poll";
 import { isFreshLaunch } from "@/lib/app/launch";
-import { flickReady, markInterval, scalpMark, brokerEase, brokerPollMs } from "@/lib/trading/scalp";
+import { flickReady, markInterval, scalpMark, brokerEase } from "@/lib/trading/scalp";
 
-/** Longest one refresh may keep the next from starting. */
+/** Longest one refresh may keep the next from starting; the broker is given ten seconds to answer. */
 export const SYNC_GIVE_UP_MS = 6_000;
+export const BROKER_GIVE_UP_MS = 12_000;
+/** A linked broker account is read every two seconds, on every screen. */
+export const BROKER_POLL_MS = 2_000;
+
+/** Time between refreshes for what this phone shows right now; null stops until the app is reopened. */
+export function pollWaitMs(): number | null {
+  const { account, positions, engine } = getState();
+  const { fault, retryMs } = getLinkHealth();
+  if (fault === "unauthorized") return null;
+  if (fault === "not_found") return 10_000;
+  if (fault === "offline") return retryMs || BROKER_POLL_MS;
+  if (account.linkedBroker) return BROKER_POLL_MS;
+  // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
+  return positions.length > 0 || ["scheduled", "running", "stopping"].includes(engine.status) ? 150 : 1000;
+}
 
 /** Keeps this phone in step with the shared account: live prices, trades and admin settings. */
 export function TerminalRunner() {
-  const { admin, positions, engine, hydrated, account } = useTerminal();
-  const linked = Boolean(account.linkedBroker);
-  // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
-  const live = positions.length > 0 || ['scheduled', 'running', 'stopping'].includes(engine.status);
+  const { admin, positions, hydrated } = useTerminal();
   const appName = admin.appName ?? "";
   const appIcon = admin.appIcon ?? "";
   // Installed app (home screen or Android): always open on the home screen, so Back returns there.
@@ -63,30 +76,27 @@ export function TerminalRunner() {
       sync: (d) => syncFn({ data: d }) as Promise<Snapshot>,
       send: (d) => sendFn({ data: d }) as Promise<Snapshot>,
     });
-    let busy = false;
-    const loop = async () => {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        // An answer that never comes must not stop every later refresh: move on after a few seconds.
-        await Promise.race([syncNow(), new Promise<void>((done) => setTimeout(done, SYNC_GIVE_UP_MS))]);
-      } catch {
-        /* keep last state, try again next round */
-      } finally {
-        busy = false;
-      }
-    };
-    void loop();
-    // A linked broker is read at the speed saved in Admin: its trades are not animated between readings.
-    const id = setInterval(loop, linked ? brokerPollMs(admin.markSpeed) : live ? 150 : 1000);
-    const onVis = () => void loop();
-    document.addEventListener("visibilitychange", onVis);
+    // One loop for the whole time the app is open: it is not restarted by screens, trades or settings,
+    // so a refresh in flight is never abandoned for a new one.
+    const poller = startPolling({
+      run: syncNow,
+      waitMs: pollWaitMs,
+      giveUpMs: () => (getState().account.linkedBroker || getLinkHealth().fault ? BROKER_GIVE_UP_MS : SYNC_GIVE_UP_MS),
+      paused: () => document.hidden,
+    });
+    // Back in front, or back online: read at once instead of waiting for the next turn.
+    const wake = () => poller.kick();
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
+    window.addEventListener("pageshow", wake);
     return () => {
-      clearInterval(id);
+      poller.stop();
       window.removeEventListener("beforeinstallprompt", onPrompt);
-      document.removeEventListener("visibilitychange", onVis);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("pageshow", wake);
     };
-  }, [syncFn, sendFn, live, linked, admin.markSpeed]);
+  }, [syncFn, sendFn]);
 
   return null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoBreather, autoGap, brokerPollMs, openGap, rollingLife, tradePace } from "@/lib/trading/scalp";
+import { autoBreather, autoGap, openGap, rollingLife, tradePace } from "@/lib/trading/scalp";
 import type { AdminConfig } from "@/lib/trading/types";
 
 describe("speed % slows the trades too", () => {
@@ -9,14 +9,6 @@ describe("speed % slows the trades too", () => {
     expect(tradePace(50)).toBe(2);
     expect(tradePace(10)).toBe(10);
     expect(tradePace(300)).toBe(1);
-  });
-
-  it("paces how often a linked broker is read, without guessing its numbers", () => {
-    expect(brokerPollMs(100)).toBe(1000);
-    expect(brokerPollMs(undefined)).toBe(1000);
-    expect(brokerPollMs(200)).toBe(500);
-    expect(brokerPollMs(300)).toBe(400);
-    expect(brokerPollMs(10)).toBe(4000);
   });
 
   it("makes trades stay open longer and open less often at 50%", () => {
