@@ -181,6 +181,14 @@ export const getLinkHealth = () => health;
 export function useLinkHealth(): LinkHealth {
   return useSyncExternalStore((l) => { healthListeners.add(l); return () => healthListeners.delete(l); }, getLinkHealth, getLinkHealth);
 }
+/** Save which account this phone shows; false when it already shows it or the choice cannot be kept. */
+function chooseView(view: "sim" | "fbs"): boolean {
+  try {
+    if (localStorage.getItem(VIEW_KEY) === view) return false;
+    localStorage.setItem(VIEW_KEY, view);
+    return localStorage.getItem(VIEW_KEY) === view;
+  } catch { return false; }
+}
 /** Show the simulated account or the linked FBSS account on this phone. */
 export async function switchAccount(view: "sim" | "fbs") {
   try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode: stays on the simulated account */ }
@@ -325,6 +333,15 @@ export function applySnapshot(snap: Snapshot, askedAt = Date.now()) {
   // The broker did not answer: keep the saved link and everything on screen, and say what is wrong.
   if (snap.brokerFault) {
     setHealth({ at: health.at, fault: snap.brokerFault.code, retryMs: (snap.brokerFault.retryAfter ?? 0) * 1000 });
+    return;
+  }
+  // Admin deleted the default account's card, so the linked FBSS account is the only one this customer
+  // has: every phone shows it, including one that never opened it itself (a second phone, or one that
+  // was on the default account when it was deleted). Otherwise that phone keeps showing the deleted
+  // account, where no FBSS trade or balance ever appears.
+  const only = snap.shared.account;
+  if (!snap.broker && only.manageHidden && only.other?.kind === "fbs" && chooseView("fbs")) {
+    void switchAccount("fbs");
     return;
   }
   if (snap.broker) setHealth({ at: Date.now(), fault: "", retryMs: 0 });
