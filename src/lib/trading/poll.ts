@@ -19,11 +19,13 @@ export function startPolling(o: {
 }): Poller {
   let stopped = false;
   let running = false;
+  let again = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const tick = async () => {
     if (timer) { clearTimeout(timer); timer = null; }
     if (stopped || running || o.paused()) return;
     running = true;
+    again = false;
     const started = Date.now();
     let giveUp: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -35,12 +37,13 @@ export function startPolling(o: {
       running = false;
     }
     if (stopped) return;
-    const wait = o.waitMs();
+    // Asked for again while this one ran: what it brought may already be old.
+    const wait = again ? 0 : o.waitMs();
     if (wait !== null) timer = setTimeout(() => void tick(), Math.max(0, wait - (Date.now() - started)));
   };
   void tick();
   return {
-    kick: () => { if (!running) void tick(); },
+    kick: () => { if (running) again = true; else void tick(); },
     stop: () => { stopped = true; if (timer) clearTimeout(timer); },
   };
 }

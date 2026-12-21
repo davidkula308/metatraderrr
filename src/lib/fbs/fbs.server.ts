@@ -11,6 +11,7 @@ import {
   FBS_ORIGIN, brokerLogs, brokerPositions, fbsAccountReply, fbsCloseReply, fbsHistoryReply, fbsLinkReply,
   fbsOrderReply, fbsProfileReply, fbsSpeedReply, refusal, ticketNumber, type FbsDeal, type FbsProfile, type fbsLinkInput,
 } from "./contract";
+import { brokerReadings } from "./stream";
 
 /** The broker refused or could not be reached. Carries only a short code, never its reply. */
 export class FbsError extends Error {
@@ -134,6 +135,34 @@ export function readBroker(accountId: string): Promise<BrokerReading> {
     if (!token) return { token };
     try { return { token, reply: await call("/account", "GET", token) }; } catch (error) { return { token, error }; }
   })().catch((error: unknown) => ({ token: null, error }));
+}
+
+/**
+ * A held connection to the broker for one linked account: the broker sends the account the moment
+ * anything on it changes. Returns a refusal when there is no link or the broker offers no live feed,
+ * in which case the phone keeps reading the account in turns.
+ */
+export async function brokerStream(accountId: string): Promise<ReadableStream<Uint8Array> | { status: number; code: string }> {
+  const key = process.env["MT5_SIMULATOR_LINK_KEY"];
+  const token = await savedToken(accountId).catch(() => null);
+  if (!key || !token) return { status: 409, code: "not_linked" };
+  // Only the opening is timed: once the broker answers, the connection is kept for as long as the phone listens.
+  const opening = new AbortController();
+  const timer = setTimeout(() => opening.abort(), 10_000);
+  let res: Response;
+  try {
+    res = await fetch(`${base()}/stream`, {
+      headers: { Authorization: `Bearer ${key}`, "X-Account-Token": token, Accept: "text/event-stream" },
+      signal: opening.signal,
+    });
+  } catch { return { status: 503, code: "broker_unreachable" }; } finally { clearTimeout(timer); }
+  const live = res.ok && res.body && (res.headers.get("content-type") ?? "").includes("text/event-stream");
+  if (!live || !res.body) {
+    await res.body?.cancel().catch(() => undefined);
+    // Any answer that is not a feed means the broker cannot offer one (yet).
+    return res.ok || res.status === 404 || res.status === 405 ? { status: 404, code: "no_stream" } : { status: 503, code: "broker_error" };
+  }
+  return res.body.pipeThrough(brokerReadings());
 }
 
 /**

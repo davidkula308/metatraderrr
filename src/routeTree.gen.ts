@@ -29,6 +29,7 @@ import { Route as OrderRouteImport } from './routes/order'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SymbolsRouteImport } from './routes/symbols'
 import { Route as TradeRouteImport } from './routes/trade'
+import { Route as ApiFbsStreamRouteImport } from './routes/api/fbs-stream'
 import { Route as ApiPublicAccountIdentityRouteImport } from './routes/api/public/account-identity'
 import { Route as ApiPublicAccountPairingRouteImport } from './routes/api/public/account-pairing'
 import { Route as ApiPublicAppIconRouteImport } from './routes/api/public/app-icon'
@@ -141,6 +142,11 @@ const TradeRoute = TradeRouteImport.update({
   path: '/trade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFbsStreamRoute = ApiFbsStreamRouteImport.update({
+  id: '/api/fbs-stream',
+  path: '/api/fbs-stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAccountIdentityRoute =
   ApiPublicAccountIdentityRouteImport.update({
     id: '/api/public/account-identity',
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/fbs-stream': typeof ApiFbsStreamRoute
   '/api/public/account-identity': typeof ApiPublicAccountIdentityRouteWithChildren
   '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/fbs-stream': typeof ApiFbsStreamRoute
   '/api/public/account-identity': typeof ApiPublicAccountIdentityRouteWithChildren
   '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/symbols': typeof SymbolsRoute
   '/trade': typeof TradeRoute
+  '/api/fbs-stream': typeof ApiFbsStreamRoute
   '/api/public/account-identity': typeof ApiPublicAccountIdentityRouteWithChildren
   '/api/public/account-pairing': typeof ApiPublicAccountPairingRoute
   '/api/public/app-icon': typeof ApiPublicAppIconRoute
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/fbs-stream'
     | '/api/public/account-identity'
     | '/api/public/account-pairing'
     | '/api/public/app-icon'
@@ -357,6 +367,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/fbs-stream'
     | '/api/public/account-identity'
     | '/api/public/account-pairing'
     | '/api/public/app-icon'
@@ -390,6 +401,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/symbols'
     | '/trade'
+    | '/api/fbs-stream'
     | '/api/public/account-identity'
     | '/api/public/account-pairing'
     | '/api/public/app-icon'
@@ -424,6 +436,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SymbolsRoute: typeof SymbolsRoute
   TradeRoute: typeof TradeRoute
+  ApiFbsStreamRoute: typeof ApiFbsStreamRoute
   ApiPublicAccountIdentityRoute: typeof ApiPublicAccountIdentityRouteWithChildren
   ApiPublicAccountPairingRoute: typeof ApiPublicAccountPairingRoute
   ApiPublicAppIconRoute: typeof ApiPublicAppIconRoute
@@ -578,6 +591,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fbs-stream': {
+      id: '/api/fbs-stream'
+      path: '/api/fbs-stream'
+      fullPath: '/api/fbs-stream'
+      preLoaderRoute: typeof ApiFbsStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/account-identity': {
       id: '/api/public/account-identity'
       path: '/api/public/account-identity'
@@ -693,6 +713,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SymbolsRoute: SymbolsRoute,
   TradeRoute: TradeRoute,
+  ApiFbsStreamRoute: ApiFbsStreamRoute,
   ApiPublicAccountIdentityRoute: ApiPublicAccountIdentityRouteWithChildren,
   ApiPublicAccountPairingRoute: ApiPublicAccountPairingRoute,
   ApiPublicAppIconRoute: ApiPublicAppIconRoute,

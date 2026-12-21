@@ -2,9 +2,9 @@ import { useSyncExternalStore } from "react";
 import { applyCommand, mergeLogs, type Command, type CommandResult, type LogEntry, type SharedState } from "./commands";
 import { initialState } from "./ops";
 import { scalpMark } from "./scalp";
-import type { Account, AdminConfig, Quote, TerminalState } from "./types";
+import type { Account, AdminConfig, Position, Quote, TerminalState } from "./types";
 import { findSpec, registerSynthetic, type SyntheticRow } from "@/lib/market/symbols";
-import { brokerDeposit, brokerRows } from "@/lib/fbs/contract";
+import { brokerDeposit, brokerPositions, brokerRows, type FbsAccountReply } from "@/lib/fbs/contract";
 
 /**
  * Client copy of the shared terminal. The account, trades and admin settings come from the
@@ -186,12 +186,73 @@ export async function switchAccount(view: "sim" | "fbs") {
   try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode: stays on the simulated account */ }
   brokerSync = NOTHING_HELD;
   historyAt = 0;
+  pushed = null;
+  askedRev = -1;
   setHealth({ at: 0, fault: "", retryMs: 0 });
   // An answer for the account being left must not be shown after the switch.
   mutationSeq++;
   // A broker that never answers must not leave the Accounts screen waiting: the regular refresh carries on.
   await Promise.race([syncNow().catch(() => undefined), new Promise<void>((done) => setTimeout(done, 6000))]);
 }
+
+/* ---------------- live broker feed ---------------- */
+
+// While the held connection to the broker is delivering, its newest reading is the account on screen.
+let live = false;
+let pushed: { reading: FbsAccountReply; at: number } | null = null;
+let askedRev = -1;
+const changeListeners = new Set<() => void>();
+export const isBrokerLive = () => live;
+export function setBrokerLive(on: boolean) {
+  live = on;
+  if (!on) pushed = null;
+}
+/** True while this phone shows the linked broker account. */
+export function showsBroker(): boolean {
+  try { return localStorage.getItem(VIEW_KEY) === "fbs" && Boolean(state.account.linkedBroker); } catch { return false; }
+}
+/** Called when the broker reports a change this phone has not read the deals for yet. */
+export function onBrokerChange(l: () => void) {
+  changeListeners.add(l);
+  return () => { changeListeners.delete(l); };
+}
+// Keep the values this phone is already showing so the trade numbers ease toward the new ones at the
+// saved speed instead of jumping.
+const keepShown = (next: Position[], shown: Position[]) => next.map((p) => {
+  if (p.brokerMark === undefined) return p;
+  const held = shown.find((x) => x.ticket === p.ticket);
+  return held && held.brokerMark !== undefined && held.markPrice !== undefined && held.brokerProfit !== undefined
+    ? { ...p, markPrice: held.markPrice, brokerProfit: held.brokerProfit }
+    : p;
+});
+const pushedAccount = (account: Account, reading: FbsAccountReply, hidden: number): Account => {
+  const { hiddenTrades: _hidden, ...rest } = account;
+  return {
+    ...rest, balance: reading.account.balance,
+    name: reading.account.name?.trim() || rest.name, login: reading.account.login || rest.login, server: reading.account.server?.trim() || rest.server,
+    ...(hidden ? { hiddenTrades: hidden } : {}),
+  };
+};
+/**
+ * The broker sent the account as it is this instant: show its balance and every open trade at once,
+ * drop the ones that closed, and fetch the new deals when something other than prices changed.
+ */
+export function applyBrokerPush(reading: FbsAccountReply) {
+  if (!showsBroker()) return;
+  pushed = { reading, at: Date.now() };
+  setHealth({ at: pushed.at, fault: "", retryMs: 0 });
+  const { positions, hidden } = brokerPositions(reading);
+  setState((s) => {
+    if (!s.account.linkedBroker) return s;
+    const account = { ...pushedAccount(s.account, reading, hidden), deposit: brokerDeposit(reading.account.balance, s.history) };
+    return scalpMark({ ...s, account, positions: keepShown(positions, s.positions) }, nowMs());
+  });
+  if (reading.revision !== brokerSync.rev && reading.revision !== askedRev) {
+    askedRev = reading.revision;
+    changeListeners.forEach((l) => l());
+  }
+}
+
 // A trade goes to the account this phone is showing, even while a switch to the other one is still loading.
 const shownField = () => (state.account.linkedBroker ? { broker: brokerSync } : {});
 
@@ -243,7 +304,7 @@ export function restoreSavedView(input: SavedView) {
   return true;
 }
 
-export function applySnapshot(snap: Snapshot) {
+export function applySnapshot(snap: Snapshot, askedAt = Date.now()) {
   // The broker did not answer: keep the saved link and everything on screen, and say what is wrong.
   if (snap.brokerFault) {
     setHealth({ at: health.at, fault: snap.brokerFault.code, retryMs: (snap.brokerFault.retryAfter ?? 0) * 1000 });
@@ -251,6 +312,12 @@ export function applySnapshot(snap: Snapshot) {
   }
   if (snap.broker) setHealth({ at: Date.now(), fault: "", retryMs: 0 });
   else if (health.at || health.fault) setHealth({ at: 0, fault: "", retryMs: 0 });
+  // The live feed delivered after this reading was asked for: its trades and balance are the newer ones,
+  // so a trade it already closed is not shown again. The reading still brings the deals.
+  if (snap.broker && live && pushed && pushed.at >= askedAt && snap.shared.account.linkedBroker) {
+    const { positions, hidden } = brokerPositions(pushed.reading);
+    snap = { ...snap, shared: { ...snap.shared, positions, account: pushedAccount(snap.shared.account, pushed.reading, hidden) } };
+  }
   // Linking or unlinking a broker swaps the whole account view, exactly like another customer signing in.
   const relinked = Boolean(snap.shared.account.linkedBroker) !== Boolean(state.account.linkedBroker);
   const switched = (snap.accountId !== undefined && snap.accountId !== snapshotAccount) || relinked;
@@ -274,17 +341,7 @@ export function applySnapshot(snap: Snapshot) {
     const logs = mergeLogs(base, snap.broker ? brokerRows(snap.logs, base) : snap.logs);
     // The broker sends no deposit records: its deposit is the balance less what the closed trades made.
     const account = snap.broker ? { ...snap.shared.account, deposit: brokerDeposit(snap.shared.account.balance, logs.history) } : snap.shared.account;
-    // A broker reading brings new targets; keep the values this phone is already showing so the trade
-    // numbers ease toward them at the saved speed instead of jumping.
-    const positions = snap.broker
-      ? snap.shared.positions.map((p) => {
-          if (p.brokerMark === undefined) return p;
-          const held = s.positions.find((x) => x.ticket === p.ticket);
-          return held && held.brokerMark !== undefined && held.markPrice !== undefined && held.brokerProfit !== undefined
-            ? { ...p, markPrice: held.markPrice, brokerProfit: held.brokerProfit }
-            : p;
-        })
-      : snap.shared.positions;
+    const positions = snap.broker ? keepShown(snap.shared.positions, s.positions) : snap.shared.positions;
     snap = { ...snap, shared: { ...snap.shared, account, display, real } };
     // The server marked these trades at its own moment; re-mark for this phone's current step so a
     // late reply never flashes an older value between two steps of the saved speed.
@@ -312,7 +369,7 @@ export async function syncNow() {
   if (pending > 0 || seq !== mutationSeq || gen < appliedGen) return;
   appliedGen = gen;
   learnClock(snap.serverTime - (sent + Date.now()) / 2, Date.now() - sent);
-  applySnapshot(snap);
+  applySnapshot(snap, sent);
   // The deals were read in full just now: the next reading of them can wait.
   if (view.broker && snap.broker && snap.broker.rev >= 0 && snap.broker.rev !== view.broker.rev) historyAt = Date.now();
 }
@@ -324,9 +381,10 @@ function send(cmd: Command): Promise<CommandResult | null> {
     try {
       if (!transport) throw new Error("Not connected");
       const code = getAdminCode();
+      const asked = Date.now();
       const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}), ...watchField(), ...shownField() });
       mutationSeq++;
-      applySnapshot(snap);
+      applySnapshot(snap, asked);
       return snap.result ?? {};
     } catch (e) {
       console.error(e);
