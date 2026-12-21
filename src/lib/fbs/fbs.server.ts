@@ -136,7 +136,7 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, want
   const account: Account = {
     name: reply.account.name?.trim() || link.name, login: reply.account.login || link.login, server: reply.account.server?.trim() || link.server,
     leverage: link.leverage, balance: reply.account.balance, withdrawal: 0, linkedBroker: link,
-    other: { kind: "sim", name: own.name, login: own.login, server: own.server }, ...(hidden ? { hiddenTrades: hidden } : {}),
+    other: { kind: "sim", name: own.name, login: own.login, server: own.server, balance: own.balance }, ...(hidden ? { hiddenTrades: hidden } : {}),
   };
   return {
     ...snap, shared: { ...snap.shared, account, positions }, logs: past ? brokerLogs(past.deals) : [], full: first,

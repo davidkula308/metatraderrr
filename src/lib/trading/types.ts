@@ -191,7 +191,7 @@ export interface Account {
   /** Set while the phone shows a linked broker account instead of the simulated one. */
   linkedBroker?: BrokerLink | null;
   /** The customer's other account, shown as a second card on Manage Accounts. */
-  other?: { kind: "sim" | "fbs"; name: string; login: string; server: string; icon?: string };
+  other?: { kind: "sim" | "fbs"; name: string; login: string; server: string; icon?: string; balance?: number };
   /** Linked-broker trades in symbols this app does not list. */
   hiddenTrades?: number;
 }

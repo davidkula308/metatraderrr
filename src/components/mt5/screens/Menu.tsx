@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -460,6 +460,17 @@ function AccountLogo({ broker, size, icon }: { broker: boolean; size: number; ic
   return <Mt5Logo size={size} />;
 }
 
+/** The balance last seen on this phone for an account, so its card can show it while the other account is open. */
+const balanceKey = (kind: string, login: string) => `mt5sim:cardBalance:${kind}:${login}`;
+function rememberedBalance(kind: string, login: string): number | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const saved = window.localStorage.getItem(balanceKey(kind, login));
+    const value = saved === null ? NaN : Number(saved);
+    return Number.isFinite(value) ? value : undefined;
+  } catch { return undefined; }
+}
+
 export function AccountsScreen() {
   const s = useTerminal();
   const navigate = useNavigate();
@@ -470,6 +481,11 @@ export function AccountsScreen() {
   const linked = s.account.linkedBroker;
   const other = s.account.other;
   // The FBSS account stays linked whichever of the two accounts this phone is showing.
+  const viewKind = linked ? "fbs" : "sim";
+  useEffect(() => {
+    try { window.localStorage.setItem(balanceKey(viewKind, s.account.login), String(s.account.balance)); } catch { /* storage unavailable */ }
+  }, [viewKind, s.account.login, s.account.balance]);
+  const otherBalance = other ? other.balance ?? rememberedBalance(other.kind, other.login) : undefined;
   const hasFbs = Boolean(linked) || other?.kind === "fbs";
   const [switching, setSwitching] = useState(false);
   const open = (view: "sim" | "fbs") => {
@@ -525,14 +541,15 @@ export function AccountsScreen() {
             type="button"
             disabled={switching}
             onClick={() => open(other.kind)}
-            className="account-summary mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl bg-card px-3 py-3 text-left text-card-foreground press disabled:opacity-60"
+            className="account-summary mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-xl bg-card px-4 py-3 text-left text-card-foreground press disabled:opacity-60"
           >
-            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full"><AccountLogo broker={other.kind === "fbs"} icon={other.icon} size={44} /></span>
+            <span className="account-square-logo grid h-12 w-12 shrink-0 place-items-center overflow-hidden"><AccountLogo broker={other.kind === "fbs"} icon={other.icon} size={48} /></span>
             <span className="min-w-0">
               <span className="block truncate font-condensed text-[19px] font-bold">{other.name}</span>
               <span className="block truncate font-condensed text-[15px] font-medium text-muted-foreground">{other.login} — {other.server}</span>
-              <span className="block truncate text-[13px] text-muted-foreground">{switching ? "Opening…" : other.kind === "fbs" ? "FBSS account · tap to open" : "Tap to open"}</span>
+              <span className="block truncate font-condensed text-[15px] font-medium text-muted-foreground">{switching ? "Opening…" : otherBalance === undefined ? "Hedging" : `${fmtMoney(otherBalance)} USD, Hedging`}</span>
             </span>
+            <QrCode className="size-5 shrink-0 self-end text-muted-foreground" strokeWidth={1.5} aria-hidden />
           </button>
         )}
       </Scroll>
