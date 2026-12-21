@@ -7,7 +7,7 @@ import type { Command, CommandResult } from "@/lib/trading/commands";
 import { runCycle, type TerminalSnapshot } from "@/lib/trading/terminal.server";
 import type { Account, BrokerLink } from "@/lib/trading/types";
 import {
-  FBS_LOG_BASE, FBS_ORIGIN, brokerLogs, brokerPositions, fbsAccountReply, fbsCloseReply, fbsHistoryReply, fbsLinkReply,
+  FBS_ORIGIN, brokerLogs, brokerPositions, fbsAccountReply, fbsCloseReply, fbsHistoryReply, fbsLinkReply,
   fbsOrderReply, refusal, ticketNumber, type FbsDeal, type fbsLinkInput,
 } from "./contract";
 
@@ -88,26 +88,34 @@ export async function unlinkBroker(accountId: string) {
   if (token) await call("/link", "DELETE", token).catch(() => undefined);
 }
 
-async function history(token: string): Promise<FbsDeal[]> {
+/** How many pages of deals one refresh may read; a long history arrives over the next refreshes. */
+const HISTORY_PAGES = 6;
+async function history(token: string, from: number): Promise<{ deals: FbsDeal[]; done: boolean }> {
   const deals: FbsDeal[] = [];
   let cursor: string | undefined;
-  for (let page = 0; page < 8; page++) {
-    const query = new URLSearchParams({ from: "0", to: String(Date.now() + 60_000), ...(cursor ? { cursor } : {}) });
+  for (let page = 0; page < HISTORY_PAGES; page++) {
+    const query = new URLSearchParams({ from: String(Math.max(0, Math.floor(from))), to: String(Date.now() + 60_000), ...(cursor ? { cursor } : {}) });
     const reply = parse(fbsHistoryReply, await call(`/history?${query}`, "GET", token));
     deals.push(...reply.deals);
-    if (reply.nextCursor === null || reply.nextCursor === undefined || !reply.deals.length) break;
+    if (reply.nextCursor === null || reply.nextCursor === undefined || !reply.deals.length) return { deals, done: true };
     cursor = String(reply.nextCursor);
   }
-  return deals;
+  return { deals, done: false };
 }
 
+/** What the phone already holds of the broker account: the broker's revision and its newest deal time. */
+export type BrokerView = { rev: number; mark: number };
+
 /**
- * Replace the simulated account in a reply with the linked broker's account, trades and history.
+ * A linked customer has two accounts side by side. Without `want`, the reply is the simulated account
+ * and only names the broker one; with it, the reply is the broker's account, trades and new history.
  * Reply only: nothing read from the broker is ever saved here or sent back to it.
  */
-export async function withBroker(accountId: string, snap: TerminalSnapshot, since: number): Promise<TerminalSnapshot> {
+export async function withBroker(accountId: string, snap: TerminalSnapshot, want?: BrokerView): Promise<TerminalSnapshot> {
   const link = snap.shared.account.linkedBroker;
   if (!link) return snap;
+  const { linkedBroker: _link, hiddenTrades: _hidden, ...own } = snap.shared.account;
+  if (!want) return { ...snap, shared: { ...snap.shared, account: { ...own, other: { kind: "fbs", name: link.name, login: link.login, server: link.server } } } };
   const local = async () => { await forget(accountId); return runCycle({ accountId }); };
   const token = await savedToken(accountId);
   if (!token) return local();
@@ -117,21 +125,26 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, sinc
     throw error;
   }
   const { positions, hidden } = brokerPositions(reply);
-  const changed = since !== FBS_LOG_BASE + reply.revision;
-  const past = changed ? brokerLogs(await history(token), reply.revision) : null;
+  const first = want.mark <= 0;
+  // Deals are read only when the broker says something changed, and only from the newest one the phone has.
+  const past = want.rev !== reply.revision ? await history(token, first ? 0 : want.mark - 1) : null;
+  const mark = (past?.deals ?? []).reduce((max, d) => Math.max(max, d.time), want.mark);
   const account: Account = {
     name: link.name, login: link.login, server: link.server, leverage: link.leverage, balance: reply.account.balance, withdrawal: 0, linkedBroker: link,
-    ...(past ? { deposit: round2(reply.account.balance - past.realized) } : {}), ...(hidden ? { hiddenTrades: hidden } : {}),
+    other: { kind: "sim", name: own.name, login: own.login, server: own.server }, ...(hidden ? { hiddenTrades: hidden } : {}),
   };
-  return { ...snap, shared: { ...snap.shared, account, positions }, logs: past?.logs ?? [], full: changed, serverTime: Date.now() };
+  return {
+    ...snap, shared: { ...snap.shared, account, positions }, logs: past ? brokerLogs(past.deals) : [], full: first,
+    broker: { rev: past && !past.done ? -1 : reply.revision, mark }, serverTime: Date.now(),
+  };
 }
 
 const BLOCKED = new Set<Command["t"]>(["start", "resume", "setBalance", "setDeposit", "reset", "account", "balanceRecord", "withdraw", "brokerDeposit"]);
-const LINKED = "This account is linked to FBSS, which keeps its balance and trades. Unlink it to use the simulator.";
+const LINKED = "FBSS keeps this account's balance and trades. Switch to your other account in Manage Accounts to use the simulator.";
 
 /** Refuse simulator-only history edits while the phone shows the broker's records. */
-export async function assertNotLinked(accountId: string) {
-  if (await savedToken(accountId)) throw new Error(LINKED);
+export function refuseOnBroker(): never {
+  throw new Error(LINKED);
 }
 
 /** Opens and closes always retry with the same request ID, so the broker can never act twice. */
@@ -144,7 +157,7 @@ async function once(path: string, token: string, body: Record<string, unknown>) 
 }
 
 /**
- * On a linked account, send a trade to the broker instead of the simulator.
+ * While the phone shows the broker account, send a trade to the broker instead of the simulator.
  * Returns null when the account is not linked or the command is not a trade.
  */
 export async function brokerCommand(accountId: string, cmd: Command): Promise<CommandResult | null> {

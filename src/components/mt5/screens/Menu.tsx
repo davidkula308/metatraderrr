@@ -9,7 +9,7 @@ import { fmtMoney } from "@/lib/trading/calc";
 import { downloadApk, applyUpdate, fetchLatestUpdate, isAndroidApp } from "@/lib/app-update";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { setState, unlockAdmin, useTerminal } from "@/lib/trading/store";
+import { setState, switchAccount, unlockAdmin, useTerminal } from "@/lib/trading/store";
 import type { UiSettings } from "@/lib/trading/types";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -459,6 +459,15 @@ export function AccountsScreen() {
   const [linking, setLinking] = useState(false);
   const unlink = useUnlinkFbs();
   const linked = s.account.linkedBroker;
+  const other = s.account.other;
+  // The FBSS account stays linked whichever of the two accounts this phone is showing.
+  const hasFbs = Boolean(linked) || other?.kind === "fbs";
+  const [switching, setSwitching] = useState(false);
+  const open = (view: "sim" | "fbs") => {
+    if (switching) return;
+    setSwitching(true);
+    void switchAccount(view).finally(() => setSwitching(false));
+  };
   return (
     <div className="accounts-screen flex min-h-0 flex-1 flex-col bg-background text-foreground">
     <Page>
@@ -469,7 +478,7 @@ export function AccountsScreen() {
             <IconBtn label="Account details" onClick={() => setDetails(true)}>
               <ContactRound className="size-6" strokeWidth={1.8} />
             </IconBtn>
-            <IconBtn label="Add account" onClick={() => (linked ? toast("Unlink the current account first (Account options)") : setLinking(true))}>
+            <IconBtn label="Add account" onClick={() => (hasFbs ? toast("Your FBSS account is already linked. Tap its card to open it") : setLinking(true))}>
               <Plus className="size-6" strokeWidth={1.8} />
             </IconBtn>
             <IconBtn label="Account options" onClick={() => setOptions(true)}>
@@ -507,6 +516,21 @@ export function AccountsScreen() {
             </Button>
           </div>
         </div>
+        {other && (
+          <button
+            type="button"
+            disabled={switching}
+            onClick={() => open(other.kind)}
+            className="account-summary mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl bg-card px-3 py-3 text-left text-card-foreground press disabled:opacity-60"
+          >
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full"><Mt5Logo size={44} /></span>
+            <span className="min-w-0">
+              <span className="block truncate font-condensed text-[19px] font-bold">{other.name}</span>
+              <span className="block truncate font-condensed text-[15px] font-medium text-muted-foreground">{other.login} — {other.server}</span>
+              <span className="block truncate text-[13px] text-muted-foreground">{switching ? "Opening…" : other.kind === "fbs" ? "FBSS account · tap to open" : "Tap to open"}</span>
+            </span>
+          </button>
+        )}
       </Scroll>
       {details && <BottomSheet title="Account details" onClose={() => setDetails(false)}>
         <dl className="space-y-3 px-5 py-4 text-[16px]">
@@ -521,7 +545,7 @@ export function AccountsScreen() {
         { label: "Account details", onClick: () => setDetails(true) },
         { label: "Settings", onClick: () => void navigate({ to: "/settings" }) },
         { label: "Journal", onClick: () => void navigate({ to: "/journal" }) },
-        ...(linked ? [{ label: "Unlink FBSS account", danger: true, onClick: () => { if (!unlink.isPending) unlink.mutate(); } }] : []),
+        ...(hasFbs ? [{ label: "Unlink FBSS account", danger: true, onClick: () => { if (!unlink.isPending) unlink.mutate(); } }] : []),
       ]} />}
       {linking && <FbsLinkSheet onClose={() => setLinking(false)} />}
     </Page>

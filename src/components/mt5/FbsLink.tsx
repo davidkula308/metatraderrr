@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { FBS_DEFAULT_SERVER, FBS_NOTICE } from "@/lib/fbs/contract";
 import { linkFbsAccount, modifyFbsPosition, unlinkFbsAccount } from "@/lib/fbs/fbs.functions";
 import { getSpec } from "@/lib/market/symbols";
-import { syncNow, useTerminal } from "@/lib/trading/store";
+import { switchAccount, syncNow, useTerminal } from "@/lib/trading/store";
 import type { Position } from "@/lib/trading/types";
 import { BottomSheet } from "./Shell";
 
@@ -36,7 +36,7 @@ export function FbsLinkSheet({ onClose }: { onClose: () => void }) {
       if (!result.ok) return;
       setPassword("");
       toast.success("Account linked");
-      await syncNow().catch(() => undefined);
+      await switchAccount("fbs");
       onClose();
     },
   });
@@ -74,7 +74,7 @@ export function useUnlinkFbs() {
     onSuccess: async (result) => {
       if (!result.ok) { toast.error(result.error); return; }
       toast.success("Account unlinked");
-      await syncNow().catch(() => undefined);
+      await switchAccount("sim");
     },
     onError: () => toast.error("Could not unlink the account, check your connection"),
   });

@@ -51,6 +51,8 @@ export interface TerminalSnapshot {
   result: CommandResult | null;
   /** Deriv indices this snapshot mentions, so a phone can label and round them. */
   symbols?: SyntheticRow[];
+  /** Set when this reply is the linked broker account: its revision and newest deal time. */
+  broker?: { rev: number; mark: number };
 }
 
 /** Deriv indices each account used last, so their prices are requested alongside the pairs. */

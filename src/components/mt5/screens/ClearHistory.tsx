@@ -27,7 +27,7 @@ export function ClearHistorySection({ inputCls }: { inputCls: string }) {
     if (!confirm(`Delete ${affected.length} closed trade(s) from ${new Date(fromMs).toLocaleString()} onward? This cannot be undone.`)) return;
     setBusy(true);
     try {
-      const r = await fn({ data: { from: fromMs, code: sessionStorage.getItem("mt5sim:adminCode") ?? "" } });
+      const r = await fn({ data: { from: fromMs, code: sessionStorage.getItem("mt5sim:adminCode") ?? "", ...(s.account.linkedBroker ? { broker: true } : {}) } });
       await syncNow();
       toast.success(`History cleared (${r.removed} records removed)`);
     } catch (e) {
@@ -78,7 +78,7 @@ export function ClearBalanceSection() {
     if (!confirm(`Delete ${records.length} deposit and withdrawal record(s) and keep one deposit of ${fmtMoney(s.account.balance)}?`)) return;
     setBusy(true);
     try {
-      await fn({ data: { code: sessionStorage.getItem("mt5sim:adminCode") ?? "" } });
+      await fn({ data: { code: sessionStorage.getItem("mt5sim:adminCode") ?? "", ...(s.account.linkedBroker ? { broker: true } : {}) } });
       await syncNow();
       toast.success("Deposit and withdrawal history cleared");
     } catch (e) {

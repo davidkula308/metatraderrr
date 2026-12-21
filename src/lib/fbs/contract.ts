@@ -2,7 +2,7 @@ import { z } from "zod";
 import { resolveSymbol } from "@/lib/market/symbols";
 import { round2 } from "@/lib/trading/calc";
 import type { LogEntry } from "@/lib/trading/commands";
-import type { ClosedPosition, Deal, OrderRec, Position } from "@/lib/trading/types";
+import type { ClosedPosition, Deal, OrderRec, Position, TerminalState } from "@/lib/trading/types";
 
 /** Shown on every trading screen while a broker account is linked. */
 export const FBS_NOTICE = "Simulated — not real trades. For testing only.";
@@ -89,15 +89,13 @@ export function brokerPositions(reply: FbsAccountReply): { positions: Position[]
 }
 
 /** The broker's deals as this app's History lists: closed positions, orders and deals. */
-export function brokerLogs(deals: FbsDeal[], revision: number): { logs: LogEntry[]; realized: number } {
+export function brokerLogs(deals: FbsDeal[]): LogEntry[] {
   const rows: { at: number; kind: LogEntry["kind"]; data: LogEntry["data"] }[] = [];
   const opened = new Map<string, FbsDeal>();
   for (const d of deals) if (d.entry === "in") opened.set(d.positionTicket, d);
-  let realized = 0;
   for (const d of deals) {
     const side = d.type === "buy" || d.type === "sell" ? d.type : null;
     const symbol = d.symbol ? localSymbol(d.symbol) : null;
-    if (d.entry === "out") realized += d.profit + d.swap + d.commission;
     if (!side) {
       if (d.type === "balance") {
         const deal: Deal = { ticket: ticketNumber(d.ticket), order: 0, time: d.time, symbol: null, type: "balance", entry: null, volume: 0, price: 0, profit: d.profit, comment: d.comment ?? "" };
@@ -115,16 +113,43 @@ export function brokerLogs(deals: FbsDeal[], revision: number): { logs: LogEntry
     // The closing deal of a Buy is a Sell; the position keeps the side it was opened with.
     const type = entry && (entry.type === "buy" || entry.type === "sell") ? entry.type : side === "buy" ? "sell" : "buy";
     const closed: ClosedPosition = {
-      ticket: order, symbol, type, volume: d.volume, openPrice: entry?.price ?? d.price, openTime: entry?.time ?? d.time,
+      ticket: order, symbol, type, volume: d.volume, openPrice: entry?.price ?? d.price, openTime: entry?.time ?? 0,
       sl: 0, tp: 0, swap: d.swap, commission: d.commission, closePrice: d.price, closeTime: d.time, profit: d.profit,
       brokerTicket: d.positionTicket, ...(entry?.origin ?? d.origin ? { origin: entry?.origin ?? d.origin ?? "" } : {}),
     };
     rows.push({ at: d.time, kind: "history", data: closed });
   }
-  rows.sort((a, b) => b.at - a.at);
-  // The newest row carries the broker's revision, which is how the phone asks only for what changed.
-  return { logs: rows.map((r, i) => ({ id: FBS_LOG_BASE + revision - i, kind: r.kind, data: r.data })), realized: round2(realized) };
+  rows.sort((a, b) => a.at - b.at);
+  return rows.map((r, i) => ({ id: FBS_LOG_BASE + i, kind: r.kind, data: r.data }));
 }
+
+/**
+ * Broker history arrives in small batches that can overlap what the phone already holds.
+ * Drops rows it has, and gives a closed trade the opening price and time of its earlier opening deal.
+ */
+export function brokerRows(rows: LogEntry[], held: Pick<TerminalState, "deals" | "orders" | "history">): LogEntry[] {
+  const deals = new Set(held.deals.map((d) => d.ticket));
+  const orders = new Set(held.orders.map((o) => o.ticket));
+  const closedKey = (h: ClosedPosition) => `${h.ticket}:${h.closeTime}`;
+  const closed = new Set(held.history.map(closedKey));
+  const opens = new Map<number, Deal>();
+  for (const d of held.deals) if (d.entry === "in") opens.set(d.order, d);
+  for (const r of rows) if (r.kind === "deal" && (r.data as Deal).entry === "in") opens.set((r.data as Deal).order, r.data as Deal);
+  return rows.flatMap((r): LogEntry[] => {
+    if (r.kind === "deal") return deals.has((r.data as Deal).ticket) ? [] : [r];
+    if (r.kind === "order") return orders.has((r.data as OrderRec).ticket) ? [] : [r];
+    if (r.kind !== "history") return [r];
+    const h = r.data as ClosedPosition;
+    if (closed.has(closedKey(h))) return [];
+    if (h.openTime) return [r];
+    const open = opens.get(h.ticket);
+    return [{ ...r, data: open ? { ...h, openPrice: open.price, openTime: open.time } : { ...h, openTime: h.closeTime } }];
+  });
+}
+
+/** What a linked account was funded with: its balance less everything its closed trades made. */
+export const brokerDeposit = (balance: number, history: ClosedPosition[]) =>
+  round2(balance - history.reduce((sum, h) => sum + h.profit + h.swap + h.commission, 0));
 
 const REFUSALS: Record<string, string> = {
   invalid_credentials: "Wrong login, server or password",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { FBS_LOG_BASE, brokerLogs, brokerPositions, fbsAccountReply, fbsDeal, localSymbol, ticketNumber } from "@/lib/fbs/contract";
+import { brokerDeposit, brokerLogs, brokerPositions, brokerRows, fbsAccountReply, fbsDeal, localSymbol, ticketNumber } from "@/lib/fbs/contract";
 import { positionProfit, shownTradePrice, summarize } from "@/lib/trading/calc";
-import { applyCommand, needsAdmin } from "@/lib/trading/commands";
+import { applyCommand, mergeLogs, needsAdmin } from "@/lib/trading/commands";
 import { initialState } from "@/lib/trading/ops";
 
 const reply = fbsAccountReply.parse({
@@ -45,14 +45,28 @@ describe("FBSS linked account", () => {
       { ticket: "d1", positionTicket: "p1", time: 1000, symbol: "XAUUSD", type: "buy", entry: "in", volume: 0.1, price: 3000, profit: 0, swap: 0, commission: 0, comment: "", origin: "flux-bot" },
       { ticket: "d2", positionTicket: "p1", time: 2000, symbol: "XAUUSD", type: "sell", entry: "out", volume: 0.1, price: 3005, profit: 50, swap: 0, commission: 0, comment: "", origin: "fbs-app" },
     ].map((d) => fbsDeal.parse(d));
-    const { logs, realized } = brokerLogs(deals, 9);
-    expect(realized).toBe(50);
+    const logs = brokerLogs(deals);
     const closed = logs.filter((l) => l.kind === "history").map((l) => l.data);
     expect(closed).toHaveLength(1);
     expect(closed[0]).toMatchObject({ type: "buy", openPrice: 3000, closePrice: 3005, openTime: 1000, closeTime: 2000, profit: 50, origin: "flux-bot" });
     expect(logs.filter((l) => l.kind === "deal")).toHaveLength(2);
-    // The newest row carries the revision, so an unchanged account is not read again.
-    expect(Math.max(...logs.map((l) => l.id))).toBe(FBS_LOG_BASE + 9);
+  });
+
+  it("adds only new broker history, and a trade closed later still shows where it opened", () => {
+    const opening = fbsDeal.parse({ ticket: "d1", positionTicket: "p1", time: 1000, symbol: "XAUUSD", type: "buy", entry: "in", volume: 0.1, price: 3000, profit: 0, swap: 0, commission: 0 });
+    const closing = fbsDeal.parse({ ticket: "d2", positionTicket: "p1", time: 2000, symbol: "XAUUSD", type: "sell", entry: "out", volume: 0.1, price: 3005, profit: 50, swap: 0, commission: 0 });
+    const empty = { deals: [], orders: [], history: [], journal: [] };
+    // The phone first sees the trade open, then, in a later reading that repeats nothing else, sees it close.
+    const held = mergeLogs(empty, brokerRows(brokerLogs([opening]), empty));
+    expect(held.history).toHaveLength(0);
+    const after = mergeLogs(held, brokerRows(brokerLogs([closing]), held));
+    expect(after.history).toHaveLength(1);
+    expect(after.history[0]).toMatchObject({ openPrice: 3000, openTime: 1000, closePrice: 3005, closeTime: 2000, profit: 50 });
+    // A reading that overlaps what the phone already holds changes nothing.
+    const again = mergeLogs(after, brokerRows(brokerLogs([opening, closing]), after));
+    expect(again.history).toHaveLength(1);
+    expect(again.deals).toHaveLength(2);
+    expect(brokerDeposit(1050, after.history)).toBe(1000);
   });
 
   it("records the link on the account without touching its balance, and phones cannot send it", () => {

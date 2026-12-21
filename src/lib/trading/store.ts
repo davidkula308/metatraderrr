@@ -4,6 +4,7 @@ import { initialState } from "./ops";
 import { scalpMark } from "./scalp";
 import type { Account, AdminConfig, Quote, TerminalState } from "./types";
 import { findSpec, registerSynthetic, type SyntheticRow } from "@/lib/market/symbols";
+import { brokerDeposit, brokerRows } from "@/lib/fbs/contract";
 
 /**
  * Client copy of the shared terminal. The account, trades and admin settings come from the
@@ -106,11 +107,14 @@ export interface Snapshot {
   serverTime: number;
   result: CommandResult | null;
   symbols?: SyntheticRow[];
+  broker?: BrokerSync;
 }
+/** What this phone holds of the linked broker account: the broker's revision and its newest deal time. */
+type BrokerSync = { rev: number; mark: number };
 
 interface Transport {
-  sync: (d: { since: number; epoch: number; watch?: string[] }) => Promise<Snapshot>;
-  send: (d: { since: number; epoch: number; cmd: Command; code?: string; watch?: string[] }) => Promise<Snapshot>;
+  sync: (d: { since: number; epoch: number; watch?: string[]; broker?: BrokerSync }) => Promise<Snapshot>;
+  send: (d: { since: number; epoch: number; cmd: Command; code?: string; watch?: string[]; broker?: BrokerSync }) => Promise<Snapshot>;
 }
 
 const extraWatch = new Map<string, number>();
@@ -139,6 +143,22 @@ let snapshotAccount: string | undefined;
 let pending = 0;
 let mutationSeq = 0;
 let queue: Promise<unknown> = Promise.resolve();
+
+// Which of the customer's accounts this phone shows is a choice of this phone alone.
+const VIEW_KEY = "mt5sim:accountView";
+const NOTHING_HELD: BrokerSync = { rev: -1, mark: 0 };
+let brokerSync = NOTHING_HELD;
+const viewField = () => {
+  try { return localStorage.getItem(VIEW_KEY) === "fbs" ? { broker: brokerSync } : {}; } catch { return {}; }
+};
+/** Show the simulated account or the linked FBSS account on this phone. */
+export async function switchAccount(view: "sim" | "fbs") {
+  try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode: stays on the simulated account */ }
+  brokerSync = NOTHING_HELD;
+  // An answer for the account being left must not be shown after the switch.
+  mutationSeq++;
+  await syncNow().catch(() => undefined);
+}
 
 export function setTransport(t: Transport) {
   transport = t;
@@ -193,6 +213,7 @@ export function applySnapshot(snap: Snapshot) {
   const relinked = Boolean(snap.shared.account.linkedBroker) !== Boolean(state.account.linkedBroker);
   const switched = (snap.accountId !== undefined && snap.accountId !== snapshotAccount) || relinked;
   if (switched) cursor = 0;
+  brokerSync = snap.broker ?? NOTHING_HELD;
   snapshotAccount = snap.accountId;
   if (snap.symbols?.length) registerSynthetic(snap.symbols);
   setState((s) => {
@@ -207,18 +228,19 @@ export function applySnapshot(snap: Snapshot) {
       if (!now) { display[sym] = before; if (s.real[sym]) real[sym] = s.real[sym]; }
       else if (now.dir === 0) display[sym] = { ...now, dir: now.bid > before.bid ? 1 : now.bid < before.bid ? -1 : before.dir };
     }
-    // The broker's deposit figure only comes with a history refresh; keep it in between.
-    const account = snap.shared.account.linkedBroker && s.account.linkedBroker && snap.shared.account.deposit === undefined && s.account.deposit !== undefined
-      ? { ...snap.shared.account, deposit: s.account.deposit } : snap.shared.account;
-    snap = { ...snap, shared: { ...snap.shared, account, display, real } };
     const base = snap.full || switched ? { deals: [], orders: [], history: [], journal: [] } : s;
+    const logs = mergeLogs(base, snap.broker ? brokerRows(snap.logs, base) : snap.logs);
+    // The broker sends no deposit records: its deposit is the balance less what the closed trades made.
+    const account = snap.broker ? { ...snap.shared.account, deposit: brokerDeposit(snap.shared.account.balance, logs.history) } : snap.shared.account;
+    snap = { ...snap, shared: { ...snap.shared, account, display, real } };
     // The server marked these trades at its own moment; re-mark for this phone's current step so a
     // late reply never flashes an older value between two steps of the saved speed.
-    return scalpMark({ ...s, ...snap.shared, ...mergeLogs(base, snap.logs), hydrated: true }, nowMs());
+    return scalpMark({ ...s, ...snap.shared, ...logs, hydrated: true }, nowMs());
   });
   let max = snap.full ? 0 : cursor;
   for (const r of snap.logs) if (r.id > max) max = r.id;
-  cursor = max;
+  // Broker rows are tracked by `brokerSync`; the simulator's own history is read afresh on switching back.
+  cursor = snap.broker ? 0 : max;
   snapshotListeners.forEach((l) => l());
 }
 
@@ -230,7 +252,7 @@ export async function syncNow() {
   // A reading that was given up on must not overwrite a newer one when its answer finally arrives.
   const gen = ++syncGen;
   const sent = Date.now();
-  const snap = await transport.sync({ since: cursor, epoch: state.epoch, ...watchField() });
+  const snap = await transport.sync({ since: cursor, epoch: state.epoch, ...watchField(), ...viewField() });
   if (pending > 0 || seq !== mutationSeq || gen !== syncGen) return;
   learnClock(snap.serverTime - (sent + Date.now()) / 2, Date.now() - sent);
   applySnapshot(snap);
@@ -243,7 +265,7 @@ function send(cmd: Command): Promise<CommandResult | null> {
     try {
       if (!transport) throw new Error("Not connected");
       const code = getAdminCode();
-      const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}), ...watchField() });
+      const snap = await transport.send({ since: cursor, epoch: state.epoch, cmd, ...(code ? { code } : {}), ...watchField(), ...viewField() });
       mutationSeq++;
       applySnapshot(snap);
       return snap.result ?? {};
