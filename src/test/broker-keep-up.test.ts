@@ -36,7 +36,7 @@ describe("one broker reading on screen", () => {
       account: { name: "A", login: "24810487", server: "FBS-Live", balance: 1000, equity: 1000, margin: 0, freeMargin: 1000, marginLevel: 0, profit: 0 },
     });
     const base = initialState(0);
-    const link = { name: "A", login: "24810487", server: "FBS-Live", leverage: 100 };
+    const link = { broker: "fbs" as const, name: "A", login: "24810487", server: "FBS-Live", leverage: 100 };
     return {
       accountId: "acc", logs: [], full: false, serverTime: 1, result: null, broker: { rev, mark: 1 },
       shared: toShared({ ...base, account: { ...base.account, balance: 1000, linkedBroker: link }, positions: brokerPositions(reply).positions }),
