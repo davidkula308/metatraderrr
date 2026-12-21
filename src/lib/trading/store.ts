@@ -118,6 +118,17 @@ type BrokerSync = { rev: number; mark: number };
 interface Transport {
   sync: (d: { since: number; epoch: number; watch?: string[]; broker?: BrokerSync }) => Promise<Snapshot>;
   send: (d: { since: number; epoch: number; cmd: Command; code?: string; watch?: string[]; broker?: BrokerSync }) => Promise<Snapshot>;
+  speed?: (d: { code: string }) => Promise<SpeedSent>;
+}
+export type SpeedSent = { ok: true; synced: boolean; forwarded: boolean; speed: number } | { ok: false; error: string };
+
+/**
+ * After a speed save: pass it on to the linked broker when that is the account on screen.
+ * Null means this phone shows the simulated account, which has nobody to tell.
+ */
+export async function sendSpeedToBroker(): Promise<SpeedSent | null> {
+  if (!state.account.linkedBroker || !transport?.speed) return null;
+  try { return await transport.speed({ code: getAdminCode() ?? "" }); } catch { return { ok: false, error: "FBSS did not answer" }; }
 }
 
 const extraWatch = new Map<string, number>();

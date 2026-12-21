@@ -4,7 +4,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const dispatch = vi.fn(async (_cmd: unknown): Promise<object | null> => ({}));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("@/lib/trading/store", () => ({ dispatch: (cmd: unknown) => dispatch(cmd) }));
+const sendSpeedToBroker = vi.fn(async (): Promise<object | null> => null);
+vi.mock("@/lib/trading/store", () => ({ dispatch: (cmd: unknown) => dispatch(cmd), sendSpeedToBroker: () => sendSpeedToBroker() }));
 
 import { SpeedControl } from "@/components/mt5/screens/SpeedControl";
 import type { AdminConfig } from "@/lib/trading/types";
@@ -43,5 +44,14 @@ describe("Admin speed control", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     await waitFor(() => expect(screen.getByTestId("speed-preview").textContent).not.toBe(before));
     expect(screen.getByRole("button", { name: "Stop preview" })).toBeTruthy();
+  });
+
+  it("passes a saved speed on to FBSS and says so when the FBSS account is on screen", async () => {
+    dispatch.mockClear(); toast.success.mockClear();
+    sendSpeedToBroker.mockResolvedValueOnce({ ok: true, synced: true, forwarded: false, speed: 100 });
+    render(<SpeedControl admin={admin} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Save speed & execution settings" })[0]!);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Speed 100% saved here and at FBSS"));
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 });

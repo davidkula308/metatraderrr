@@ -162,3 +162,17 @@ export const saveFbsProfile = createServerFn({ method: "POST" })
       return { ok: false, error: "Could not save the account, try again" };
     }
   });
+
+/** Admin → Save speed in the FBSS account: pass the speed saved here on to the broker and its bot. */
+export const sendFbsSpeed = createServerFn({ method: "POST" })
+  .middleware([requireLicense])
+  .inputValidator((d: unknown) => z.object({ code: z.string().max(20) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; synced: boolean; forwarded: boolean; speed: number } | { ok: false; error: string }> => {
+    if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
+    const { FbsError, sendBrokerSpeed } = await import("@/lib/fbs/fbs.server");
+    try { return { ok: true, ...(await sendBrokerSpeed(context.accountId)) }; } catch (error) {
+      if (error instanceof FbsError) return { ok: false, error: error.message };
+      console.error("[fbs] speed send failed");
+      return { ok: false, error: "FBSS did not answer" };
+    }
+  });

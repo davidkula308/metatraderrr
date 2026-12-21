@@ -3,12 +3,13 @@ import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import { sha } from "@/lib/licensing/crypto";
 import { decryptLicenseKey, encryptLicenseKey } from "@/lib/licensing/key-vault.server";
 import { round2 } from "@/lib/trading/calc";
+import { clampMarkSpeed } from "@/lib/trading/scalp";
 import type { Command, CommandResult } from "@/lib/trading/commands";
 import { runCycle, type TerminalSnapshot } from "@/lib/trading/terminal.server";
 import type { Account, BrokerLink } from "@/lib/trading/types";
 import {
   FBS_ORIGIN, brokerLogs, brokerPositions, fbsAccountReply, fbsCloseReply, fbsHistoryReply, fbsLinkReply,
-  fbsOrderReply, fbsProfileReply, refusal, ticketNumber, type FbsDeal, type FbsProfile, type fbsLinkInput,
+  fbsOrderReply, fbsProfileReply, fbsSpeedReply, refusal, ticketNumber, type FbsDeal, type FbsProfile, type fbsLinkInput,
 } from "./contract";
 
 /** The broker refused or could not be reached. Carries only a short code, never its reply. */
@@ -173,6 +174,23 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, want
     ...snap, shared: { ...snap.shared, account, positions }, logs: past ? brokerLogs(past.deals) : [], full: first,
     broker: { rev: past && !past.done ? -1 : reply.revision, mark }, serverTime: Date.now(),
   };
+}
+
+/**
+ * Admin → Save speed, while the phone shows the linked account: the speed saved in this app is sent to
+ * the broker, which passes it on to its bot. `synced` is false when the broker has no way to take it yet.
+ */
+export async function sendBrokerSpeed(accountId: string): Promise<{ synced: boolean; forwarded: boolean; speed: number }> {
+  const [token, snap] = await Promise.all([savedToken(accountId), runCycle({ accountId, noLogs: true })]);
+  if (!token || !snap.shared.account.linkedBroker) throw new FbsError(404, "token_revoked");
+  const speed = clampMarkSpeed(snap.shared.admin.markSpeed);
+  try {
+    const told = parse(fbsSpeedReply, await call("/account/settings", "PATCH", token, { requestId: crypto.randomUUID(), markSpeed: speed }));
+    return { synced: true, forwarded: told.forwarded === true, speed };
+  } catch (error) {
+    if (!(error instanceof FbsError) || (error.status !== 404 && error.status !== 405) || error.code === "token_revoked") throw error;
+    return { synced: false, forwarded: false, speed };
+  }
 }
 
 /**

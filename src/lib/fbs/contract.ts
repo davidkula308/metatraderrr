@@ -64,6 +64,8 @@ export const fbsProfileInput = z.object({
   name: z.string().trim().min(1).max(80), login: z.string().trim().min(1).max(40), server: z.string().trim().min(1).max(80), icon,
 });
 export type FbsProfile = z.infer<typeof fbsProfileInput>;
+/** What the broker answers when it takes this app's saved trade speed (a percentage, 100 = standard). */
+export const fbsSpeedReply = z.object({ markSpeed: z.number().nullish(), forwarded: z.boolean().nullish() });
 export const fbsProfileReply = z.object({
   account: z.object({ name: z.string().max(80).nullish(), login: id.nullish(), server: z.string().max(80).nullish() }).nullish(),
 });

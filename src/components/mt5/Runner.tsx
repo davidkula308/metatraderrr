@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { sendCommand, syncTerminal } from "@/lib/trading/terminal.functions";
+import { sendCommand, sendFbsSpeed, syncTerminal } from "@/lib/trading/terminal.functions";
 import { getSyntheticSymbols } from "@/lib/market/market.functions";
 import { registerSynthetic } from "@/lib/market/symbols";
 import { captureBaseline } from "@/lib/app-update";
@@ -64,6 +64,7 @@ export function TerminalRunner() {
 
   const syncFn = useServerFn(syncTerminal);
   const sendFn = useServerFn(sendCommand);
+  const speedFn = useServerFn(sendFbsSpeed);
   const symbolsFn = useServerFn(getSyntheticSymbols);
   // Deriv's current index list; the bundled list is used until (or unless) it arrives.
   useEffect(() => {
@@ -78,6 +79,7 @@ export function TerminalRunner() {
     setTransport({
       sync: (d) => syncFn({ data: d }) as Promise<Snapshot>,
       send: (d) => sendFn({ data: d }) as Promise<Snapshot>,
+      speed: (d) => speedFn({ data: d }),
     });
     // One loop for the whole time the app is open: it is not restarted by screens, trades or settings,
     // so a refresh in flight is never abandoned for a new one.
@@ -99,7 +101,7 @@ export function TerminalRunner() {
       window.removeEventListener("online", wake);
       window.removeEventListener("pageshow", wake);
     };
-  }, [syncFn, sendFn]);
+  }, [syncFn, sendFn, speedFn]);
 
   return null;
 }

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Slider } from "@/components/ui/slider";
 import { fmtMoney } from "@/lib/trading/calc";
 import { MARK_SPEED_MAX, MARK_SPEED_MIN, clampMarkSpeed, markInterval, markSwing } from "@/lib/trading/scalp";
-import { dispatch } from "@/lib/trading/store";
+import { dispatch, sendSpeedToBroker } from "@/lib/trading/store";
 import type { AdminConfig } from "@/lib/trading/types";
 
 /** Sample rows for the preview: three winners and one small loser, like a real group of four. */
@@ -45,7 +45,12 @@ export function SpeedControl({ admin }: { admin: AdminConfig }) {
         ...(admin.profitSeconds !== undefined ? { profitSeconds: admin.profitSeconds } : {}),
       } });
       if (res === null) throw new Error("not saved");
-      toast.success(`Speed and execution settings saved (${speed}%)`);
+      // In the FBSS account the saved speed goes straight on to FBSS, which passes it to its bot.
+      const sent = await sendSpeedToBroker();
+      if (!sent) toast.success(`Speed and execution settings saved (${speed}%)`);
+      else if (sent.ok && sent.synced) toast.success(sent.forwarded ? `Speed ${speed}% saved here, at FBSS and sent to the bot` : `Speed ${speed}% saved here and at FBSS`);
+      else if (sent.ok) toast(`Speed ${speed}% saved in this app. FBSS cannot take the speed yet.`, { duration: 7000 });
+      else toast(`Speed ${speed}% saved in this app, but FBSS was not updated: ${sent.error}. Save again to retry.`, { duration: 7000 });
     } catch {
       toast.error("Could not save. Check your connection and try again.");
     } finally {
