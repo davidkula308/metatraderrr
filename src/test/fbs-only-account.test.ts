@@ -22,6 +22,25 @@ describe("a phone whose default account was deleted in Admin", () => {
     expect(store.showsBroker()).toBe(true);
   });
 
+  it("still opens the FBSS account on a phone that cannot save the choice", async () => {
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    try {
+      const store = await import("@/lib/trading/store");
+      const { initialState } = await import("@/lib/trading/ops");
+      const base = initialState();
+      const link = { broker: "fbs" as const, login: "24810487", server: "FBS-Live", name: "FBS", leverage: 100 };
+      const deleted = { accountId: "a", shared: { ...base, account: { ...base.account, manageHidden: true, other: { kind: "fbs" as const, name: "FBS", login: link.login, server: link.server } } }, logs: [], full: false, serverTime: Date.now(), result: null };
+      const fbs = { accountId: "a", shared: { ...base, account: { ...base.account, balance: 9040.15, linkedBroker: link } }, logs: [], full: true, serverTime: Date.now(), result: null, broker: { rev: 915, mark: 5 } };
+      let asks = 0;
+      store.setTransport({ sync: ((d: { broker?: unknown }) => { asks++; return Promise.resolve(d.broker ? fbs : deleted); }) as never, send: (() => new Promise(() => undefined)) as never });
+      await store.syncNow();
+      await vi.waitFor(() => expect(store.getState().account.balance).toBe(9040.15));
+      await store.syncNow();
+      expect(asks).toBe(3);
+      expect(store.showsBroker()).toBe(true);
+    } finally { blocked.mockRestore(); }
+  });
+
   it("leaves a phone on the default account while that account still exists", async () => {
     const store = await import("@/lib/trading/store");
     const { initialState } = await import("@/lib/trading/ops");

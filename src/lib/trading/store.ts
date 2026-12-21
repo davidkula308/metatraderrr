@@ -160,16 +160,19 @@ let queue: Promise<unknown> = Promise.resolve();
 
 // Which of the customer's accounts this phone shows is a choice of this phone alone.
 const VIEW_KEY = "mt5sim:accountView";
+// A phone that cannot keep the choice (private mode, blocked storage) holds it until it is closed.
+let viewHeld: string | null = null;
+const viewChoice = (): string | null => {
+  try { return localStorage.getItem(VIEW_KEY) ?? viewHeld; } catch { return viewHeld; }
+};
 const NOTHING_HELD: BrokerSync = { rev: -1, mark: 0 };
 let brokerSync = NOTHING_HELD;
 // Deals are asked for again at least this often, even when the broker reports no change.
 const HISTORY_EVERY_MS = 10_000;
 let historyAt = 0;
 const viewField = (): { broker?: BrokerSync } => {
-  try {
-    if (localStorage.getItem(VIEW_KEY) !== "fbs") return {};
-    return { broker: Date.now() - historyAt >= HISTORY_EVERY_MS ? { rev: -1, mark: brokerSync.mark } : brokerSync };
-  } catch { return {}; }
+  if (viewChoice() !== "fbs") return {};
+  return { broker: Date.now() - historyAt >= HISTORY_EVERY_MS ? { rev: -1, mark: brokerSync.mark } : brokerSync };
 };
 
 /** How the link to the broker is doing: when it last answered and what stopped it, if anything. */
@@ -181,17 +184,17 @@ export const getLinkHealth = () => health;
 export function useLinkHealth(): LinkHealth {
   return useSyncExternalStore((l) => { healthListeners.add(l); return () => healthListeners.delete(l); }, getLinkHealth, getLinkHealth);
 }
-/** Save which account this phone shows; false when it already shows it or the choice cannot be kept. */
+/** Save which account this phone shows; false when it already shows it. */
 function chooseView(view: "sim" | "fbs"): boolean {
-  try {
-    if (localStorage.getItem(VIEW_KEY) === view) return false;
-    localStorage.setItem(VIEW_KEY, view);
-    return localStorage.getItem(VIEW_KEY) === view;
-  } catch { return false; }
+  if (viewChoice() === view) return false;
+  viewHeld = view;
+  try { localStorage.setItem(VIEW_KEY, view); } catch { /* kept in memory only */ }
+  return true;
 }
 /** Show the simulated account or the linked FBSS account on this phone. */
 export async function switchAccount(view: "sim" | "fbs") {
-  try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode: stays on the simulated account */ }
+  viewHeld = view;
+  try { localStorage.setItem(VIEW_KEY, view); } catch { /* kept in memory only */ }
   brokerSync = NOTHING_HELD;
   historyAt = 0;
   pushed = null;
@@ -231,7 +234,7 @@ export function setBrokerLive(on: boolean) {
 }
 /** True while this phone shows the linked broker account. */
 export function showsBroker(): boolean {
-  try { return localStorage.getItem(VIEW_KEY) === "fbs" && Boolean(state.account.linkedBroker); } catch { return false; }
+  return viewChoice() === "fbs" && Boolean(state.account.linkedBroker);
 }
 /** Called when the broker reports a change this phone has not read the deals for yet. */
 export function onBrokerChange(l: () => void) {
