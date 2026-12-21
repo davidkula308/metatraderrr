@@ -8,7 +8,7 @@ import { runCycle, type TerminalSnapshot } from "@/lib/trading/terminal.server";
 import type { Account, BrokerLink } from "@/lib/trading/types";
 import {
   FBS_ORIGIN, brokerLogs, brokerPositions, fbsAccountReply, fbsCloseReply, fbsHistoryReply, fbsLinkReply,
-  fbsOrderReply, refusal, ticketNumber, type FbsDeal, type fbsLinkInput,
+  fbsOrderReply, fbsProfileReply, refusal, ticketNumber, type FbsDeal, type FbsProfile, type fbsLinkInput,
 } from "./contract";
 
 /** The broker refused or could not be reached. Carries only a short code, never its reply. */
@@ -119,7 +119,7 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, want
   const link = snap.shared.account.linkedBroker;
   if (!link) return snap;
   const { linkedBroker: _link, hiddenTrades: _hidden, ...own } = snap.shared.account;
-  if (!want) return { ...snap, shared: { ...snap.shared, account: { ...own, other: { kind: "fbs", name: link.name, login: link.login, server: link.server } } } };
+  if (!want) return { ...snap, shared: { ...snap.shared, account: { ...own, other: { kind: "fbs", name: link.name, login: link.login, server: link.server, ...(link.icon ? { icon: link.icon } : {}) } } } };
   const local = async () => { await forget(accountId); return runCycle({ accountId }); };
   const token = await savedToken(accountId);
   if (!token) return local();
@@ -134,13 +134,38 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, want
   const past = want.rev !== reply.revision ? await history(token, first ? 0 : want.mark - 1) : null;
   const mark = (past?.deals ?? []).reduce((max, d) => Math.max(max, d.time), want.mark);
   const account: Account = {
-    name: link.name, login: link.login, server: link.server, leverage: link.leverage, balance: reply.account.balance, withdrawal: 0, linkedBroker: link,
+    name: reply.account.name?.trim() || link.name, login: reply.account.login || link.login, server: reply.account.server?.trim() || link.server,
+    leverage: link.leverage, balance: reply.account.balance, withdrawal: 0, linkedBroker: link,
     other: { kind: "sim", name: own.name, login: own.login, server: own.server }, ...(hidden ? { hiddenTrades: hidden } : {}),
   };
   return {
     ...snap, shared: { ...snap.shared, account, positions }, logs: past ? brokerLogs(past.deals) : [], full: first,
     broker: { rev: past && !past.done ? -1 : reply.revision, mark }, serverTime: Date.now(),
   };
+}
+
+/**
+ * Admin → FBSS account: rename the linked account, change its number, server or picture.
+ * The broker is asked first; `synced` is false when it has no way to take the change yet,
+ * in which case the labels are kept here only. Any other refusal changes nothing.
+ */
+export async function saveBrokerProfile(accountId: string, input: FbsProfile): Promise<{ synced: boolean }> {
+  const token = await savedToken(accountId);
+  const link = (await runCycle({ accountId, noLogs: true })).shared.account.linkedBroker;
+  if (!token || !link) throw new FbsError(404, "token_revoked");
+  let synced = true;
+  let next = { name: input.name, login: input.login, server: input.server };
+  try {
+    const told = parse(fbsProfileReply, await call("/account/profile", "PATCH", token, { requestId: crypto.randomUUID(), ...input })).account;
+    next = { name: told?.name?.trim() || next.name, login: told?.login || next.login, server: told?.server?.trim() || next.server };
+  } catch (error) {
+    if (!(error instanceof FbsError) || (error.status !== 404 && error.status !== 405) || error.code === "token_revoked") throw error;
+    synced = false;
+  }
+  const { icon: _old, ...kept } = link;
+  await runCycle({ accountId, cmd: { t: "linkBroker", link: { ...kept, ...next, ...(input.icon ? { icon: input.icon } : {}) } }, noLogs: true });
+  await db.from("fbs_account_links").update({ login: next.login, server: next.server }).eq("account_id", accountId);
+  return { synced };
 }
 
 const BLOCKED = new Set<Command["t"]>(["start", "resume", "setBalance", "setDeposit", "reset", "account", "balanceRecord", "withdraw", "brokerDeposit"]);

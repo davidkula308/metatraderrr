@@ -36,6 +36,8 @@ export interface BrokerLink {
   server: string;
   name: string;
   leverage: number;
+  /** The picture Admin chose for this account; the default mark when absent. */
+  icon?: string;
 }
 
 export interface ClosedPosition extends Position {
@@ -189,7 +191,7 @@ export interface Account {
   /** Set while the phone shows a linked broker account instead of the simulated one. */
   linkedBroker?: BrokerLink | null;
   /** The customer's other account, shown as a second card on Manage Accounts. */
-  other?: { kind: "sim" | "fbs"; name: string; login: string; server: string };
+  other?: { kind: "sim" | "fbs"; name: string; login: string; server: string; icon?: string };
   /** Linked-broker trades in symbols this app does not list. */
   hiddenTrades?: number;
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Command } from "./commands";
 import { requireLicense } from "@/lib/licensing/middleware";
 import { resolveSymbol } from "@/lib/market/symbols";
+import { fbsProfileInput } from "@/lib/fbs/contract";
 
 const ADMIN_CODE = "4030";
 
@@ -143,4 +144,19 @@ export const clearHistory = createServerFn({ method: "POST" })
     const { data: n, error } = await supabaseAdmin.rpc("account_clear_history", { p_account: context.accountId, p_from: data.from });
     if (error) throw new Error(`Could not clear history: ${error.message}`);
     return { removed: Number(n ?? 0) };
+  });
+
+/** Admin → FBSS account: change the linked account's name, number, server and picture here and at the broker. */
+export const saveFbsProfile = createServerFn({ method: "POST" })
+  .middleware([requireLicense])
+  .inputValidator((d: unknown) => fbsProfileInput.extend({ code: z.string().max(20) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; synced: boolean } | { ok: false; error: string }> => {
+    if (data.code !== ADMIN_CODE) throw new Error("Admin code required");
+    const { FbsError, saveBrokerProfile } = await import("@/lib/fbs/fbs.server");
+    const { code: _code, ...profile } = data;
+    try { return { ok: true, ...(await saveBrokerProfile(context.accountId, profile)) }; } catch (error) {
+      if (error instanceof FbsError) return { ok: false, error: error.message };
+      console.error("[fbs] profile save failed");
+      return { ok: false, error: "Could not save the account, try again" };
+    }
   });

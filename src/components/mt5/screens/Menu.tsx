@@ -452,8 +452,9 @@ export function accountRef(login: string | number): string {
 }
 
 /** The customer's own branding belongs to their simulated account; the FBSS card keeps the default mark. */
-function AccountLogo({ broker, size }: { broker: boolean; size: number }) {
+function AccountLogo({ broker, size, icon }: { broker: boolean; size: number; icon?: string | undefined }) {
   const config = useTerminal().remote?.config;
+  if (broker && icon) return <img src={icon} alt="Account logo" className="h-full w-full object-cover" referrerPolicy="no-referrer" />;
   if (!broker && config?.logoImage) return <img src={config.logoImage} alt="Broker logo" className="h-full w-full object-cover" referrerPolicy="no-referrer" />;
   if (!broker && config?.logoText !== undefined) return <div className="remote-logo grid h-full w-full place-items-center px-1 text-xs font-semibold break-all">{config.logoText}</div>;
   return <Mt5Logo size={size} />;
@@ -498,7 +499,7 @@ export function AccountsScreen() {
       <Scroll className="border-t border-border bg-section px-3 py-3">
         <div className="account-summary rounded-xl bg-card px-3 pb-6 pt-5 text-center text-card-foreground">
           <div className="mx-auto grid h-[60px] w-[60px] place-items-center overflow-hidden rounded-full">
-            <AccountLogo broker={Boolean(linked)} size={60} />
+            <AccountLogo broker={Boolean(linked)} icon={linked?.icon} size={60} />
           </div>
           <div className="mt-5 break-words font-condensed text-[28px] font-bold">{s.account.name}</div>
           {s.account.company && <div className="mt-2 break-words font-condensed text-[22px] font-semibold text-primary">{s.account.company}</div>}
@@ -507,7 +508,6 @@ export function AccountsScreen() {
             <CircleAlert className="size-4 shrink-0" strokeWidth={1.6} aria-hidden />
           </div>
           <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">{accountRef(s.account.login)}, Hedge</div>
-          {linked && <div className="mt-2 text-[13px] text-muted-foreground">Linked to FBSS. Simulated — not real trades. For testing only.</div>}
           <div className="mt-8 flex items-center justify-between gap-1">
             <Button variant="ghost" size="icon" aria-label="Account QR code" title="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="shrink-0 text-muted-foreground">
               <QrCode className="size-5" strokeWidth={1.5} />
@@ -527,7 +527,7 @@ export function AccountsScreen() {
             onClick={() => open(other.kind)}
             className="account-summary mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl bg-card px-3 py-3 text-left text-card-foreground press disabled:opacity-60"
           >
-            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full"><AccountLogo broker={other.kind === "fbs"} size={44} /></span>
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full"><AccountLogo broker={other.kind === "fbs"} icon={other.icon} size={44} /></span>
             <span className="min-w-0">
               <span className="block truncate font-condensed text-[19px] font-bold">{other.name}</span>
               <span className="block truncate font-condensed text-[15px] font-medium text-muted-foreground">{other.login} — {other.server}</span>

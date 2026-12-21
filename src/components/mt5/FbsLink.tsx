@@ -2,24 +2,24 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { FBS_DEFAULT_SERVER, FBS_NOTICE } from "@/lib/fbs/contract";
+import { FBS_DEFAULT_SERVER } from "@/lib/fbs/contract";
 import { linkFbsAccount, modifyFbsPosition, unlinkFbsAccount } from "@/lib/fbs/fbs.functions";
+import { saveFbsProfile } from "@/lib/trading/terminal.functions";
 import { getSpec } from "@/lib/market/symbols";
 import { switchAccount, syncNow, useTerminal } from "@/lib/trading/store";
-import type { Position } from "@/lib/trading/types";
+import type { BrokerLink, Position } from "@/lib/trading/types";
 import { BottomSheet } from "./Shell";
 
 const field = "mt-1 block h-12 w-full border-b border-input bg-transparent text-[17px] text-foreground outline-hidden focus:border-primary";
 const action = "h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-60";
 
-/** Shown on trading screens while the phone displays a linked broker account. */
+/** Linked trading screens look like any other account; this only says when some broker trades cannot be listed. */
 export function LinkedNotice() {
   const { account } = useTerminal();
-  if (!account.linkedBroker) return null;
+  if (!account.linkedBroker || !account.hiddenTrades) return null;
   return (
     <div role="note" className="shrink-0 border-b border-border bg-section px-3 py-1 text-center text-[12px] leading-snug text-muted-foreground">
-      {FBS_NOTICE}
-      {account.hiddenTrades ? ` ${account.hiddenTrades} trade${account.hiddenTrades === 1 ? "" : "s"} in symbols this app does not list ${account.hiddenTrades === 1 ? "is" : "are"} not shown.` : ""}
+      {`${account.hiddenTrades} trade${account.hiddenTrades === 1 ? "" : "s"} in symbols this app does not list ${account.hiddenTrades === 1 ? "is" : "are"} not shown.`}
     </div>
   );
 }
@@ -62,7 +62,7 @@ export function FbsLinkSheet({ onClose }: { onClose: () => void }) {
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" required maxLength={128} className={field} />
         </label>
         {error && <p role="alert" className="mb-3 text-[14px] text-down">{error}</p>}
-        <p className="mb-4 text-[13px] text-muted-foreground">{FBS_NOTICE} Balances and trades come from the broker.</p>
+        <p className="mb-4 text-[13px] text-muted-foreground">Balances and trades come from the broker.</p>
         <button type="submit" disabled={save.isPending} className={action}>{save.isPending ? "Linking…" : "Link Account"}</button>
       </form>
     </BottomSheet>
@@ -114,5 +114,88 @@ export function ModifySheet({ p, onClose }: { p: Position; onClose: () => void }
         <button type="submit" disabled={!valid || save.isPending} className={action}>{save.isPending ? "Saving…" : "Modify"}</button>
       </form>
     </BottomSheet>
+  );
+}
+
+/** Shrink an uploaded picture to a small square so it travels with every account reading. */
+function toSmallIcon(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const size = 128;
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const ctx = c.getContext("2d");
+      if (!ctx) return reject(new Error("no canvas"));
+      const k = Math.max(size / img.width, size / img.height);
+      ctx.drawImage(img, (size - img.width * k) / 2, (size - img.height * k) / 2, img.width * k, img.height * k);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL("image/webp", 0.85);
+      if (!out.startsWith("data:image/webp") || out.length > 50_000) out = c.toDataURL("image/jpeg", 0.8);
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error("bad image"));
+    img.src = url;
+  });
+}
+
+/** Admin while the phone shows the FBSS account: its picture, name, number and server. */
+export function FbsAccountSettings({ link, inputCls }: { link: BrokerLink; inputCls: string }) {
+  const [icon, setIcon] = useState(link.icon ?? "");
+  const [name, setName] = useState(link.name);
+  const [login, setLogin] = useState(link.login);
+  const [server, setServer] = useState(link.server);
+  const send = useServerFn(saveFbsProfile);
+  const save = useMutation({
+    mutationFn: () => send({ data: { icon, name, login, server, code: sessionStorage.getItem("mt5sim:adminCode") ?? "" } }),
+    onSuccess: (result) => {
+      if (!result.ok) { toast.error(result.error); return; }
+      if (result.synced) toast.success("Saved here and at FBSS");
+      else toast("Saved in this app. FBSS cannot take these changes yet, so it still shows its own details.", { duration: 7000 });
+      void syncNow().catch(() => undefined);
+    },
+    onError: () => toast.error("Could not save the account, check your connection"),
+  });
+  const ready = name.trim() && login.trim() && server.trim();
+  const label = "block text-[14px] font-medium text-foreground";
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(); }}>
+      <div>
+        <span className={label}>Account icon</span>
+        <div className="mt-2 flex items-center gap-3">
+          <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border border-input text-[11px] text-muted-foreground">
+            {icon ? <img src={icon} alt="Account icon" className="h-full w-full object-cover" referrerPolicy="no-referrer" /> : "Default"}
+          </span>
+          <label className="cursor-pointer rounded-lg border border-input px-3 py-2 text-[14px] text-primary">
+            Upload image
+            <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (!f) return;
+              try {
+                const small = await toSmallIcon(f);
+                if (small.length > 60_000) { toast.error("Image is too large"); return; }
+                setIcon(small);
+              } catch { toast.error("Could not read that image"); }
+            }} />
+          </label>
+          {icon && <button type="button" className="text-[14px] text-muted-foreground" onClick={() => setIcon("")}>Use default</button>}
+        </div>
+      </div>
+      <label className={label}>Account name
+        <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className={`mt-1 ${inputCls}`} />
+      </label>
+      <label className={label}>Account number
+        <input value={login} maxLength={40} onChange={(e) => setLogin(e.target.value)} className={`mt-1 ${inputCls}`} />
+      </label>
+      <label className={label}>Server name
+        <input value={server} maxLength={80} onChange={(e) => setServer(e.target.value)} className={`mt-1 ${inputCls}`} />
+      </label>
+      <button type="submit" disabled={!ready || save.isPending} className="h-11 w-full rounded-lg bg-primary text-[14px] font-medium text-primary-foreground disabled:opacity-60">
+        {save.isPending ? "Saving…" : "Save FBSS account"}
+      </button>
+      <p className="text-[12px] text-muted-foreground">Saving sends these details to FBSS as well. Balance and trades always come from FBSS.</p>
+    </form>
   );
 }

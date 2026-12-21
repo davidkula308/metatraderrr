@@ -82,3 +82,24 @@ describe("FBSS linked account", () => {
     expect(needsAdmin({ t: "linkBroker", link })).toBe(true);
   });
 });
+
+describe("FBSS account details from Admin", () => {
+  it("accepts a name, number, server and small picture, and refuses a missing name or an unsafe picture", async () => {
+    const { fbsProfileInput } = await import("@/lib/fbs/contract");
+    const ok = { name: " Jane ", login: "24810375", server: "FBS-Live", icon: "data:image/png;base64,AAAA" };
+    expect(fbsProfileInput.parse(ok).name).toBe("Jane");
+    expect(fbsProfileInput.safeParse({ ...ok, icon: "" }).success).toBe(true);
+    expect(fbsProfileInput.safeParse({ ...ok, name: " " }).success).toBe(false);
+    expect(fbsProfileInput.safeParse({ ...ok, icon: "http://example.com/a.png" }).success).toBe(false);
+    expect(fbsProfileInput.safeParse({ ...ok, icon: "javascript:alert(1)" }).success).toBe(false);
+  });
+
+  it("keeps the chosen picture on the link without touching the simulated account", () => {
+    const base = initialState();
+    const link = { broker: "fbs" as const, login: "1", server: "FBS-Live", name: "Jane", leverage: 100, icon: "data:image/png;base64,AAAA" };
+    const next = applyCommand(base, { t: "linkBroker", link }, 1).state;
+    expect(next.account.linkedBroker).toEqual(link);
+    expect(next.account.name).toBe(base.account.name);
+    expect(next.account.balance).toBe(base.account.balance);
+  });
+});

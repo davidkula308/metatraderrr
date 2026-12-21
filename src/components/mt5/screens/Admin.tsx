@@ -21,6 +21,7 @@ import { DepositControl } from "./DepositControl";
 import { setInterface, useAppInterface, useChartGrid, setChartGrid, useSameTradePrice, setSameTradePrice } from "@/lib/interface";
 import { CurrentDeviceLicense } from '../CurrentDeviceLicense';
 import { SpeedControl } from './SpeedControl';
+import { FbsAccountSettings } from '../FbsLink';
 import { TradeBoldness } from './TradeBoldness';
 
 function useNow(ms = 1000) {
@@ -207,6 +208,7 @@ function AdminPanel() {
   const now = useNow();
   const a = s.admin;
   const e = s.engine;
+  const linked = s.account.linkedBroker;
   const [balance, setBalance] = useState(String(s.account.balance));
   const zones = useMemo(() => {
     try {
@@ -255,7 +257,8 @@ function AdminPanel() {
         </div>
         {/* Status */}
         <CurrentDeviceLicense />
-        <div className="m-4 rounded-2xl bg-section p-4">
+        {/* The simulated run belongs to the simulated account; the FBSS account only mirrors the broker. */}
+        {!linked && <div className="m-4 rounded-2xl bg-section p-4">
           <div className="flex items-center justify-between">
             <span className="text-[13px] uppercase tracking-wide text-muted-foreground">Status</span>
             <span
@@ -316,7 +319,7 @@ function AdminPanel() {
           <div className="mt-2 text-[12px] text-muted-foreground">
             Pause finishes open trades individually. Stop closes simulated trades immediately.
           </div>
-        </div>
+        </div>}
 
         {/* Live view */}
         <Section title="Live view (Trade section)">
@@ -357,6 +360,11 @@ function AdminPanel() {
         </Section>
         <HomeScreenSection a={a} />
 
+        {linked ? (
+          <Section title="FBSS account">
+            <FbsAccountSettings key={`${linked.login}|${linked.server}|${linked.name}|${linked.icon?.length ?? 0}`} link={linked} inputCls={inputCls} />
+          </Section>
+        ) : (<>
         <Section title="Account">
           <DepositControl inputCls={inputCls} />
           <Field label="Account balance (USD)" hint="Set balance adds a deposit or withdrawal. Reset clears all trades and history.">
@@ -667,6 +675,7 @@ function AdminPanel() {
             ))}
           </div>
         </Section>
+        </>)}
         <div className="h-8" />
       </Scroll>
     </Page>

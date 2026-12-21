@@ -4,8 +4,6 @@ import { round2 } from "@/lib/trading/calc";
 import type { LogEntry } from "@/lib/trading/commands";
 import type { ClosedPosition, Deal, OrderRec, Position, TerminalState } from "@/lib/trading/types";
 
-/** Shown on every trading screen while a broker account is linked. */
-export const FBS_NOTICE = "Simulated — not real trades. For testing only.";
 export const FBS_DEFAULT_SERVER = "FBS-Live";
 /** This app's name for itself in FBSS trade labels. */
 export const FBS_ORIGIN = "mt5-simulator";
@@ -27,7 +25,11 @@ export type FbsPosition = z.infer<typeof fbsPosition>;
 
 export const fbsAccountReply = z.object({
   revision: number,
-  account: z.object({ balance: number, equity: number, margin: number, freeMargin: number, profit: number }),
+  // The name, number and server are optional: when the broker sends them, they win over what this app holds.
+  account: z.object({
+    balance: number, equity: number, margin: number, freeMargin: number, profit: number,
+    name: z.string().max(80).nullish(), login: id.nullish(), server: z.string().max(80).nullish(),
+  }),
   positions: z.array(fbsPosition).max(2000),
 });
 export type FbsAccountReply = z.infer<typeof fbsAccountReply>;
@@ -49,6 +51,21 @@ export const fbsLinkReply = z.object({
 });
 export const fbsOrderReply = z.object({ position: fbsPosition });
 export const fbsCloseReply = z.object({ deal: z.object({ profit: number }) });
+
+/** A small picture: an HTTPS address or an embedded PNG, JPEG, WebP or GIF. Empty means the default mark. */
+const icon = z.string().max(60_000).refine((value) => {
+  if (!value) return true;
+  if (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value)) return true;
+  try { return new URL(value).protocol === "https:"; } catch { return false; }
+});
+/** Admin → FBSS account: how the linked account is labelled here and at the broker. */
+export const fbsProfileInput = z.object({
+  name: z.string().trim().min(1).max(80), login: z.string().trim().min(1).max(40), server: z.string().trim().min(1).max(80), icon,
+});
+export type FbsProfile = z.infer<typeof fbsProfileInput>;
+export const fbsProfileReply = z.object({
+  account: z.object({ name: z.string().max(80).nullish(), login: id.nullish(), server: z.string().max(80).nullish() }).nullish(),
+});
 
 /** What the customer types on Manage Accounts → plus. */
 export const fbsLinkInput = z.object({
@@ -157,6 +174,7 @@ const REFUSALS: Record<string, string> = {
   invalid_request: "The broker did not accept this request",
   not_found: "This position is no longer open",
   request_conflict: "The broker already has a different request with this ID",
+  login_taken: "That account number is already used at FBSS",
   token_revoked: "The broker link was removed. Link the account again",
   unauthorized: "The broker did not accept this app's link key",
   link_key_missing: "The FBSS link key has not been saved in this app yet",
