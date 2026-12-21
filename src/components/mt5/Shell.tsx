@@ -65,6 +65,9 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
         {/* iPhone colours and fades its status area from a full-width fixed element at the top edge. */}
         <div aria-hidden className="ios-status-fill" />
         {children}
+        {/* Solid opaque strip touching the bottom edge under the tabs, so the phone's home area never
+            shows a light band there in dark mode. */}
+        <div aria-hidden className="app-bottom-fill" />
         {open && <SideDrawer onClose={() => setOpen(false)} />}
       </div>
     </DrawerCtx.Provider>

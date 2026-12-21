@@ -303,6 +303,22 @@ html.dark:has(.ios-settings-scroll),
   /* Full-screen chart pages sit above the app; the strip rises with them and takes their colour. */
   .phone-frame:has(.chart-page) .ios-status-fill { z-index: 60; background-color: var(--ios-surface, var(--background)); }
 }
+/* A real, opaque, full-width strip touching the bottom edge under the tabs. The phone's home area
+   takes its colour from this element, so dark mode stays dark all the way down. */
+.app-bottom-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: max(24px, env(safe-area-inset-bottom, 0px));
+  background-color: var(--background);
+  pointer-events: none;
+  z-index: 5;
+}
+/* The tabs paint above the strip; the strip only fills the band below them. */
+.app-bottom-nav { position: relative; z-index: 10; }
+/* The iPhone Settings surface is tinted, so the strip follows it there as the top strip does. */
+.ios-interface:has(.ios-settings-scroll) .app-bottom-fill { background-color: var(--ios-surface); }
 .ios-interface .chart-page { padding-top: env(safe-area-inset-top, 0px); }
 .dark .ios-interface {
   --ios-surface: var(--section);
