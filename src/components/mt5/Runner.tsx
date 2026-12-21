@@ -13,8 +13,11 @@ import { flickReady, markInterval, scalpMark, brokerEase } from "@/lib/trading/s
 /** Longest one refresh may keep the next from starting; the broker is given ten seconds to answer. */
 export const SYNC_GIVE_UP_MS = 6_000;
 export const BROKER_GIVE_UP_MS = 12_000;
-/** A linked broker account is read every two seconds, on every screen. */
-export const BROKER_POLL_MS = 2_000;
+/** A linked broker account is read at least twice a second, on every screen: the next read starts this
+ *  long after the previous one started, or at once when that one took longer. */
+export const BROKER_POLL_MS = 400;
+/** After a read the broker did not answer, unless it named its own wait. */
+export const BROKER_RETRY_MS = 2_000;
 
 /** Time between refreshes for what this phone shows right now; null stops until the app is reopened. */
 export function pollWaitMs(): number | null {
@@ -22,7 +25,7 @@ export function pollWaitMs(): number | null {
   const { fault, retryMs } = getLinkHealth();
   if (fault === "unauthorized") return null;
   if (fault === "not_found") return 10_000;
-  if (fault === "offline") return retryMs || BROKER_POLL_MS;
+  if (fault === "offline") return retryMs || BROKER_RETRY_MS;
   if (account.linkedBroker) return BROKER_POLL_MS;
   // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
   return positions.length > 0 || ["scheduled", "running", "stopping"].includes(engine.status) ? 150 : 1000;

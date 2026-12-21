@@ -95,9 +95,11 @@ export const syncTerminal = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => syncInput.parse(d))
   .handler(async ({ data, context }) => {
     const { runCycle } = await import("./terminal.server");
+    const { withBroker, readBroker } = await import("@/lib/fbs/fbs.server");
+    // The broker is asked while the account's own refresh runs, not after it.
+    const early = data.broker ? readBroker(context.accountId) : undefined;
     const snap = await runCycle({ accountId: context.accountId, since: simSince(data), epoch: data.epoch, ...(data.watch ? { watch: data.watch } : {}) });
-    const { withBroker } = await import("@/lib/fbs/fbs.server");
-    return withBroker(context.accountId, snap, data.broker);
+    return withBroker(context.accountId, snap, data.broker, early);
   });
 
 /** Run one trade or admin action on the shared account. */

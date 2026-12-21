@@ -121,21 +121,36 @@ async function history(token: string, from: number): Promise<{ deals: FbsDeal[];
 /** What the phone already holds of the broker account: the broker's revision and its newest deal time. */
 export type BrokerView = { rev: number; mark: number };
 
+export type BrokerReading = { token: string | null; reply?: unknown; error?: unknown };
+
+/**
+ * The broker's account as it is right now. Never rejects, so it can be started alongside the account's
+ * own refresh instead of after it: a new trade reaches the phone one database round trip sooner.
+ */
+export function readBroker(accountId: string): Promise<BrokerReading> {
+  return (async (): Promise<BrokerReading> => {
+    const token = await savedToken(accountId);
+    if (!token) return { token };
+    try { return { token, reply: await call("/account", "GET", token) }; } catch (error) { return { token, error }; }
+  })().catch((error: unknown) => ({ token: null, error }));
+}
+
 /**
  * A linked customer has two accounts side by side. Without `want`, the reply is the simulated account
  * and only names the broker one; with it, the reply is the broker's account, trades and new history.
  * Reply only: nothing read from the broker is ever saved here or sent back to it.
  */
-export async function withBroker(accountId: string, snap: TerminalSnapshot, want?: BrokerView): Promise<TerminalSnapshot> {
+export async function withBroker(accountId: string, snap: TerminalSnapshot, want?: BrokerView, early?: Promise<BrokerReading>): Promise<TerminalSnapshot> {
   const link = snap.shared.account.linkedBroker;
   if (!link) return snap;
   const { linkedBroker: _link, hiddenTrades: _hidden, ...own } = snap.shared.account;
   if (!want) return { ...snap, shared: { ...snap.shared, account: { ...own, other: { kind: "fbs", name: link.name, login: link.login, server: link.server, ...(link.icon ? { icon: link.icon } : {}) } } } };
   const local = async () => { await forget(accountId); return runCycle({ accountId }); };
-  const token = await savedToken(accountId);
-  if (!token) return local();
+  const read = await (early ?? readBroker(accountId));
+  if (!read.token) { if (read.error) throw read.error; return local(); }
+  const token = read.token;
   let reply;
-  try { reply = parse(fbsAccountReply, await call("/account", "GET", token)); } catch (error) {
+  try { if (read.error) throw read.error; reply = parse(fbsAccountReply, read.reply); } catch (error) {
     if (!(error instanceof FbsError)) throw error;
     // Only the broker saying this token was revoked removes the link; anything else keeps it and is tried again.
     if (error.status === 403 && error.code === "token_revoked") return local();
