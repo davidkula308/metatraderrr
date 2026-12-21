@@ -86,6 +86,46 @@ describe("the live feed from FBSS", () => {
     expect(store.getState().account.balance).toBe(103);
   });
 
+  it("never lets a feed that is behind put a closed trade back, and returns to quick readings", async () => {
+    const { store, reply } = await linked();
+    const { brokerPositions } = await import("@/lib/fbs/contract");
+    const at = (rev: number, tickets: string[]) => brokerPositions(reading(rev, 100, tickets.map((t) => pos(t))) as never).positions;
+    let next: unknown = reply(100, 7, at(7, ["11", "12"]));
+    store.setTransport({ sync: (() => Promise.resolve(next)) as never, send: (() => new Promise(() => undefined)) as never });
+    await store.syncNow();
+    store.setBrokerLive(true);
+    store.applyBrokerPush(reading(7, 100, [pos("11"), pos("12")]) as never);
+    expect(store.brokerFeedKeepsUp()).toBe(true);
+    // A reading finds trade 11 closed and trade 13 opened; the feed still repeats the old revision.
+    next = reply(102, 9, at(9, ["12", "13"]));
+    await store.syncNow();
+    expect(store.brokerFeedKeepsUp()).toBe(false);
+    store.applyBrokerPush(reading(7, 100, [pos("11"), pos("12")]) as never);
+    expect(store.getState().positions.map((p) => p.brokerTicket)).toEqual(["12", "13"]);
+    expect(store.getState().account.balance).toBe(102);
+    // Once the feed catches up it is shown again.
+    store.applyBrokerPush(reading(10, 105, [pos("13")]) as never);
+    expect(store.getState().positions.map((p) => p.brokerTicket)).toEqual(["13"]);
+    expect(store.getState().account.balance).toBe(105);
+  });
+
+  it("reads twice a second again while the feed is behind, and once a second while it keeps up", async () => {
+    const { store, reply } = await linked();
+    const { pollWaitMs, BROKER_POLL_MS, BROKER_LIVE_POLL_MS } = await import("@/components/mt5/Runner");
+    let next: unknown = reply(100, 7);
+    store.setTransport({ sync: (() => Promise.resolve(next)) as never, send: (() => new Promise(() => undefined)) as never });
+    await store.syncNow();
+    expect(pollWaitMs()).toBe(BROKER_POLL_MS);
+    store.setBrokerLive(true);
+    store.applyBrokerPush(reading(7, 100, []) as never);
+    expect(pollWaitMs()).toBe(BROKER_LIVE_POLL_MS);
+    expect(BROKER_LIVE_POLL_MS).toBeLessThanOrEqual(1000);
+    next = reply(100, 8);
+    await store.syncNow();
+    expect(pollWaitMs()).toBe(BROKER_POLL_MS);
+    expect(BROKER_POLL_MS).toBeLessThanOrEqual(500);
+  });
+
   it("leaves the simulated account alone", async () => {
     const { store, reply } = await linked();
     localStorage.setItem("mt5sim:accountView", "sim");

@@ -5,7 +5,7 @@ import { getSyntheticSymbols } from "@/lib/market/market.functions";
 import { registerSynthetic } from "@/lib/market/symbols";
 import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
-import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, getState, getLinkHealth, applyBrokerPush, isBrokerLive, onBrokerChange, onServerSnapshot, setBrokerLive, showsBroker, type Snapshot } from "@/lib/trading/store";
+import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, getState, getLinkHealth, applyBrokerPush, brokerFeedKeepsUp, onBrokerChange, onServerSnapshot, setBrokerLive, showsBroker, type Snapshot } from "@/lib/trading/store";
 import { startBrokerLive } from "@/lib/fbs/live";
 import { licenseHeaders } from "@/lib/licensing/client";
 import { startPolling } from "@/lib/trading/poll";
@@ -18,9 +18,10 @@ export const BROKER_GIVE_UP_MS = 12_000;
 /** A linked broker account is read at least twice a second, on every screen: the next read starts this
  *  long after the previous one started, or at once when that one took longer. */
 export const BROKER_POLL_MS = 400;
-/** While the broker's live feed is delivering every change itself, a reading is only a safety net (and
- *  is still taken at once whenever the feed reports a change, to fetch the new deals). */
-export const BROKER_LIVE_POLL_MS = 5_000;
+/** While the broker's live feed is keeping up, a reading every second checks on it (and one is still
+ *  taken at once whenever the feed reports a change, to fetch the new deals). The moment a reading is
+ *  ahead of the feed, the app returns to BROKER_POLL_MS for a while: a late feed must never slow a phone. */
+export const BROKER_LIVE_POLL_MS = 1_000;
 /** After a read the broker did not answer, unless it named its own wait. */
 export const BROKER_RETRY_MS = 2_000;
 
@@ -31,7 +32,7 @@ export function pollWaitMs(): number | null {
   if (fault === "unauthorized") return null;
   if (fault === "not_found") return 10_000;
   if (fault === "offline") return retryMs || BROKER_RETRY_MS;
-  if (account.linkedBroker) return isBrokerLive() ? BROKER_LIVE_POLL_MS : BROKER_POLL_MS;
+  if (account.linkedBroker) return brokerFeedKeepsUp() ? BROKER_LIVE_POLL_MS : BROKER_POLL_MS;
   // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
   return positions.length > 0 || ["scheduled", "running", "stopping"].includes(engine.status) ? 150 : 1000;
 }

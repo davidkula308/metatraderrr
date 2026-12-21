@@ -188,6 +188,8 @@ export async function switchAccount(view: "sim" | "fbs") {
   historyAt = 0;
   pushed = null;
   askedRev = -1;
+  seen = { rev: -1, at: 0 };
+  behindUntil = 0;
   setHealth({ at: 0, fault: "", retryMs: 0 });
   // An answer for the account being left must not be shown after the switch.
   mutationSeq++;
@@ -201,6 +203,18 @@ export async function switchAccount(view: "sim" | "fbs") {
 let live = false;
 let pushed: { reading: FbsAccountReply; at: number } | null = null;
 let askedRev = -1;
+// The newest broker revision on screen, whichever way it arrived. The feed and the readings in turns can
+// disagree for a moment; the older of the two must never replace the newer one.
+let seen = { rev: -1, at: 0 };
+/** A lower revision is trusted again after this long without a newer one (the broker restarted its count). */
+const REV_RESET_MS = 10_000;
+const outdated = (rev: number) => rev < seen.rev && Date.now() - seen.at < REV_RESET_MS;
+const noteRev = (rev: number) => { if (!outdated(rev)) seen = { rev, at: Date.now() }; };
+/** How long the app goes back to reading in quick turns after a reading was ahead of the feed. */
+export const FEED_BEHIND_MS = 30_000;
+let behindUntil = 0;
+/** True while the feed is connected and no reading in turns has been ahead of it lately. */
+export const brokerFeedKeepsUp = () => live && Date.now() >= behindUntil;
 const changeListeners = new Set<() => void>();
 export const isBrokerLive = () => live;
 export function setBrokerLive(on: boolean) {
@@ -239,6 +253,9 @@ const pushedAccount = (account: Account, reading: FbsAccountReply, hidden: numbe
  */
 export function applyBrokerPush(reading: FbsAccountReply) {
   if (!showsBroker()) return;
+  // A feed that is behind what a reading already showed must not put closed trades back or hide new ones.
+  if (outdated(reading.revision)) return;
+  noteRev(reading.revision);
   pushed = { reading, at: Date.now() };
   setHealth({ at: pushed.at, fault: "", retryMs: 0 });
   const { positions, hidden } = brokerPositions(reading);
@@ -314,9 +331,16 @@ export function applySnapshot(snap: Snapshot, askedAt = Date.now()) {
   else if (health.at || health.fault) setHealth({ at: 0, fault: "", retryMs: 0 });
   // The live feed delivered after this reading was asked for: its trades and balance are the newer ones,
   // so a trade it already closed is not shown again. The reading still brings the deals.
-  if (snap.broker && live && pushed && pushed.at >= askedAt && snap.shared.account.linkedBroker) {
+  // Whichever of the two holds the higher broker revision wins; an unfinished deal read carries none.
+  const rev = snap.broker?.rev ?? -1;
+  const ahead = pushed !== null && (rev < 0 ? pushed.at >= askedAt : pushed.reading.revision > rev || (pushed.reading.revision === rev && pushed.at >= askedAt));
+  if (snap.broker && live && pushed && ahead && snap.shared.account.linkedBroker) {
     const { positions, hidden } = brokerPositions(pushed.reading);
     snap = { ...snap, shared: { ...snap.shared, positions, account: pushedAccount(snap.shared.account, pushed.reading, hidden) } };
+  } else if (snap.broker && rev >= 0) {
+    // This reading knew of a change the feed has not delivered: the feed is late, so read in quick turns.
+    if (live && (!pushed || pushed.reading.revision < rev)) behindUntil = Date.now() + FEED_BEHIND_MS;
+    noteRev(rev);
   }
   // Linking or unlinking a broker swaps the whole account view, exactly like another customer signing in.
   const relinked = Boolean(snap.shared.account.linkedBroker) !== Boolean(state.account.linkedBroker);
