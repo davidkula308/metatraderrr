@@ -36,8 +36,10 @@ export function FbsLinkSheet({ onClose }: { onClose: () => void }) {
       if (!result.ok) return;
       setPassword("");
       toast.success("Account linked");
-      await switchAccount("fbs");
+      // Close at once; the new account's balance and trades load behind the Accounts screen.
       onClose();
+      // The first reading adds the new card under the current account even if the broker is slow to answer.
+      void syncNow().catch(() => undefined).then(() => switchAccount("fbs"));
     },
   });
   const error = save.data && !save.data.ok ? save.data.error : save.isError ? "Could not link the account, check your connection" : "";

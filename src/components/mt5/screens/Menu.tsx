@@ -451,6 +451,14 @@ export function accountRef(login: string | number): string {
   return String(10000000 + (h % 90000000));
 }
 
+/** The customer's own branding belongs to their simulated account; the FBSS card keeps the default mark. */
+function AccountLogo({ broker, size }: { broker: boolean; size: number }) {
+  const config = useTerminal().remote?.config;
+  if (!broker && config?.logoImage) return <img src={config.logoImage} alt="Broker logo" className="h-full w-full object-cover" referrerPolicy="no-referrer" />;
+  if (!broker && config?.logoText !== undefined) return <div className="remote-logo grid h-full w-full place-items-center px-1 text-xs font-semibold break-all">{config.logoText}</div>;
+  return <Mt5Logo size={size} />;
+}
+
 export function AccountsScreen() {
   const s = useTerminal();
   const navigate = useNavigate();
@@ -490,11 +498,7 @@ export function AccountsScreen() {
       <Scroll className="border-t border-border bg-section px-3 py-3">
         <div className="account-summary rounded-xl bg-card px-3 pb-6 pt-5 text-center text-card-foreground">
           <div className="mx-auto grid h-[60px] w-[60px] place-items-center overflow-hidden rounded-full">
-            {s.remote?.config.logoImage ? (
-              <img src={s.remote.config.logoImage} alt="Broker logo" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-            ) : s.remote?.config.logoText !== undefined ? (
-              <div className="remote-logo grid h-full w-full place-items-center px-1 text-xs font-semibold break-all">{s.remote.config.logoText}</div>
-            ) : <Mt5Logo size={60} />}
+            <AccountLogo broker={Boolean(linked)} size={60} />
           </div>
           <div className="mt-5 break-words font-condensed text-[28px] font-bold">{s.account.name}</div>
           {s.account.company && <div className="mt-2 break-words font-condensed text-[22px] font-semibold text-primary">{s.account.company}</div>}
@@ -523,7 +527,7 @@ export function AccountsScreen() {
             onClick={() => open(other.kind)}
             className="account-summary mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl bg-card px-3 py-3 text-left text-card-foreground press disabled:opacity-60"
           >
-            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full"><Mt5Logo size={44} /></span>
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full"><AccountLogo broker={other.kind === "fbs"} size={44} /></span>
             <span className="min-w-0">
               <span className="block truncate font-condensed text-[19px] font-bold">{other.name}</span>
               <span className="block truncate font-condensed text-[15px] font-medium text-muted-foreground">{other.login} — {other.server}</span>

@@ -88,12 +88,16 @@ export async function unlinkBroker(accountId: string) {
   if (token) await call("/link", "DELETE", token).catch(() => undefined);
 }
 
-/** How many pages of deals one refresh may read; a long history arrives over the next refreshes. */
+/** How many pages of deals one refresh may read, and for how long; a long history arrives over the next refreshes. */
 const HISTORY_PAGES = 6;
+const HISTORY_BUDGET_MS = 2000;
 async function history(token: string, from: number): Promise<{ deals: FbsDeal[]; done: boolean }> {
   const deals: FbsDeal[] = [];
+  const started = Date.now();
   let cursor: string | undefined;
   for (let page = 0; page < HISTORY_PAGES; page++) {
+    // A slow broker must not hold the account and its open trades back: the phone gives up on a late reply.
+    if (page > 0 && Date.now() - started > HISTORY_BUDGET_MS) return { deals, done: false };
     const query = new URLSearchParams({ from: String(Math.max(0, Math.floor(from))), to: String(Date.now() + 60_000), ...(cursor ? { cursor } : {}) });
     const reply = parse(fbsHistoryReply, await call(`/history?${query}`, "GET", token));
     deals.push(...reply.deals);
