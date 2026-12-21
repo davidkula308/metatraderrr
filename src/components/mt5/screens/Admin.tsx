@@ -360,11 +360,16 @@ function AdminPanel() {
         </Section>
         <HomeScreenSection a={a} />
 
-        {linked ? (
+        {linked ? (<>
           <Section title="FBSS account">
             <FbsAccountSettings key={`${linked.login}|${linked.server}|${linked.name}|${linked.icon?.length ?? 0}`} link={linked} inputCls={inputCls} />
           </Section>
-        ) : (<>
+          {/* The speed is this account's own setting: it governs how fast its trade numbers move. */}
+          <Section title="Execution speed">
+            <SpeedControl admin={a} />
+            <p className="text-[12px] text-muted-foreground">Applies to the trades shown on this FBS account.</p>
+          </Section>
+        </>) : (<>
         <Section title="Account">
           <DepositControl inputCls={inputCls} />
           <Field label="Account balance (USD)" hint="Set balance adds a deposit or withdrawal. Reset clears all trades and history.">

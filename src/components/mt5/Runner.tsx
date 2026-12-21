@@ -7,7 +7,7 @@ import { captureBaseline } from "@/lib/app-update";
 import { refreshHomeScreenLinks, brandingVersion } from "@/lib/app/home-screen";
 import { hydrate, useTerminal, setTransport, syncNow, setState, nowMs, type Snapshot } from "@/lib/trading/store";
 import { isFreshLaunch } from "@/lib/app/launch";
-import { flickReady, markInterval, scalpMark } from "@/lib/trading/scalp";
+import { flickReady, markInterval, scalpMark, brokerEase, brokerPollMs } from "@/lib/trading/scalp";
 
 /** Longest one refresh may keep the next from starting. */
 export const SYNC_GIVE_UP_MS = 6_000;
@@ -38,11 +38,11 @@ export function TerminalRunner() {
 
   // Between server updates, keep open trades flicking quickly between their profit values.
   // The pace is the speed saved in Admin, whichever app sent the trades.
-  const fast = flickReady({ hydrated, positions });
+  const fast = flickReady({ hydrated, positions }) || positions.some((p) => p.brokerMark !== undefined);
   const markMs = markInterval(admin.markSpeed);
   useEffect(() => {
     if (!fast) return;
-    const id = setInterval(() => { if (!document.hidden) setState((s) => scalpMark(s, nowMs())); }, Math.max(16, Math.min(markMs, 70)));
+    const id = setInterval(() => { if (!document.hidden) setState((s) => brokerEase(scalpMark(s, nowMs()))); }, Math.max(16, Math.min(markMs, 70)));
     return () => clearInterval(id);
   }, [fast, markMs]);
 
@@ -77,8 +77,8 @@ export function TerminalRunner() {
       }
     };
     void loop();
-    // A linked broker is read once a second: its trades are not animated between readings.
-    const id = setInterval(loop, linked ? 1000 : live ? 150 : 1000);
+    // A linked broker is read at the speed saved in Admin: its trades are not animated between readings.
+    const id = setInterval(loop, linked ? brokerPollMs(admin.markSpeed) : live ? 150 : 1000);
     const onVis = () => void loop();
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -86,7 +86,7 @@ export function TerminalRunner() {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [syncFn, sendFn, live, linked]);
+  }, [syncFn, sendFn, live, linked, admin.markSpeed]);
 
   return null;
 }

@@ -26,6 +26,9 @@ export interface Position {
   brokerTicket?: string;
   brokerProfit?: number;
   brokerMargin?: number;
+  /** The broker's latest reported price and profit: what the shown values ease toward between readings. */
+  brokerMark?: number;
+  brokerTargetProfit?: number;
   origin?: string;
 }
 

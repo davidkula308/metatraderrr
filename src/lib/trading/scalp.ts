@@ -19,6 +19,13 @@ export const clampMarkSpeed = (pct: number | undefined) =>
 export const markInterval = (pct: number | undefined) => Math.round(BASE_MARK_MS * 100 / clampMarkSpeed(pct));
 /** A speed below 100% also stretches automatic trade timing (gaps and time open) by the same factor; above 100% never shortens it. */
 export const tradePace = (pct: number | undefined) => Math.max(1, 100 / clampMarkSpeed(pct));
+/**
+ * How often the phone reads a linked broker at the saved speed. 100% is once a second, as before;
+ * a faster speed asks the broker sooner, a slower one waits longer. The broker's own numbers are
+ * never guessed between readings.
+ */
+export const brokerPollMs = (pct: number | undefined) =>
+  Math.max(400, Math.min(4000, Math.round(1000 * 100 / clampMarkSpeed(pct))));
 /** Repeatable 0–1 value per trade and time step, so every screen and the server agree. */
 export function markSwing(ticket: number, step: number): number {
   let h = (Math.imul(ticket | 0, 0x9e3779b1) ^ Math.imul((step % 0x7fffffff) | 0, 0x85ebca6b)) >>> 0;
@@ -183,5 +190,28 @@ export function scalpMark(s: TerminalState, now: number): TerminalState {
     const dip = step * every - p.openTime < life * (1 - DIP_FREE_TAIL) && (Math.floor(step / DIP_STEPS) + Math.floor(markSwing(p.ticket, 0) * DIP_CYCLE)) % DIP_CYCLE === DIP_CYCLE - 1;
     const pnl = p.targetProfit > 0 ? (age < lossMs ? -t * 0.4 * swing : dip ? -t * 0.45 * swing : t * swing) : -t * swing;
     return { ...p, markPrice: targetClosePrice(s, p, pnl) };
+  }) };
+}
+
+/** Steps of the saved speed it takes a linked broker's shown value to cover half its remaining gap. */
+const EASE_HALF_STEPS = 4;
+
+/**
+ * Ease a linked broker's shown price and profit toward the broker's latest reported values, one step
+ * per tick of the saved speed. The broker's own numbers are always the target: nothing is invented
+ * past them, and a value that has caught up stays exactly where the broker put it.
+ */
+export function brokerEase(s: TerminalState): TerminalState {
+  if (!s.positions.some((p) => p.brokerMark !== undefined)) return s;
+  const k = 1 - Math.pow(0.5, 1 / EASE_HALF_STEPS);
+  return { ...s, positions: s.positions.map((p) => {
+    if (p.brokerMark === undefined || p.brokerTargetProfit === undefined || p.markPrice === undefined || p.brokerProfit === undefined) return p;
+    const gap = p.brokerMark - p.markPrice;
+    const pgap = p.brokerTargetProfit - p.brokerProfit;
+    return {
+      ...p,
+      markPrice: Math.abs(gap) < 1e-9 ? p.brokerMark : p.markPrice + gap * k,
+      brokerProfit: Math.abs(pgap) < 0.005 ? p.brokerTargetProfit : p.brokerProfit + pgap * k,
+    };
   }) };
 }

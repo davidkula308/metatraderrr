@@ -235,10 +235,21 @@ export function applySnapshot(snap: Snapshot) {
     const logs = mergeLogs(base, snap.broker ? brokerRows(snap.logs, base) : snap.logs);
     // The broker sends no deposit records: its deposit is the balance less what the closed trades made.
     const account = snap.broker ? { ...snap.shared.account, deposit: brokerDeposit(snap.shared.account.balance, logs.history) } : snap.shared.account;
+    // A broker reading brings new targets; keep the values this phone is already showing so the trade
+    // numbers ease toward them at the saved speed instead of jumping.
+    const positions = snap.broker
+      ? snap.shared.positions.map((p) => {
+          if (p.brokerMark === undefined) return p;
+          const held = s.positions.find((x) => x.ticket === p.ticket);
+          return held && held.brokerMark !== undefined && held.markPrice !== undefined && held.brokerProfit !== undefined
+            ? { ...p, markPrice: held.markPrice, brokerProfit: held.brokerProfit }
+            : p;
+        })
+      : snap.shared.positions;
     snap = { ...snap, shared: { ...snap.shared, account, display, real } };
     // The server marked these trades at its own moment; re-mark for this phone's current step so a
     // late reply never flashes an older value between two steps of the saved speed.
-    return scalpMark({ ...s, ...snap.shared, ...logs, hydrated: true }, nowMs());
+    return scalpMark({ ...s, ...snap.shared, positions, ...logs, hydrated: true }, nowMs());
   });
   let max = snap.full ? 0 : cursor;
   for (const r of snap.logs) if (r.id > max) max = r.id;

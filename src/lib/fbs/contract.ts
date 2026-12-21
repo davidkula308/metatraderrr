@@ -99,6 +99,7 @@ export function brokerPositions(reply: FbsAccountReply): { positions: Position[]
     ticket: ticketNumber(p.ticket), symbol, type: p.type, volume: p.volume, openPrice: p.openPrice, openTime: p.openTime,
     sl: p.sl, tp: p.tp, swap: p.swap, commission: p.commission, markPrice: p.currentPrice,
     brokerTicket: p.ticket, brokerProfit: p.profit,
+    brokerMark: p.currentPrice, brokerTargetProfit: p.profit,
     brokerMargin: weight > 0 ? (reply.account.margin * p.volume * p.openPrice) / weight : reply.account.margin / known.length,
     ...(p.origin ? { origin: p.origin } : {}),
   }));
