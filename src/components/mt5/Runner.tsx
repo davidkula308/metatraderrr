@@ -65,7 +65,17 @@ export function TerminalRunner() {
   const markMs = markInterval(admin.markSpeed);
   useEffect(() => {
     if (!fast) return;
-    const id = setInterval(() => { if (!document.hidden) setState((s) => brokerEase(scalpMark(s, nowMs()))); }, Math.max(16, Math.min(markMs, 70)));
+    // The linked broker's numbers move one step per step of the saved speed, like the simulated ones:
+    // the timer itself never runs slower than 70 ms, so a slow speed must skip the turns in between.
+    let eased = -1;
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      const now = nowMs();
+      const step = Math.floor(now / markMs);
+      const ease = step !== eased;
+      eased = step;
+      setState((s) => { const marked = scalpMark(s, now); return ease ? brokerEase(marked) : marked; });
+    }, Math.max(16, Math.min(markMs, 70)));
     return () => clearInterval(id);
   }, [fast, markMs]);
 
