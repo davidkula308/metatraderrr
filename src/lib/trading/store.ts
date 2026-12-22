@@ -163,7 +163,7 @@ const VIEW_KEY = "mt5sim:accountView";
 // A phone that cannot keep the choice (private mode, blocked storage) holds it until it is closed.
 let viewHeld: string | null = null;
 const viewChoice = (): string | null => {
-  try { return localStorage.getItem(VIEW_KEY) ?? viewHeld; } catch { return viewHeld; }
+  try { return viewHeld ?? localStorage.getItem(VIEW_KEY); } catch { return viewHeld; }
 };
 const NOTHING_HELD: BrokerSync = { rev: -1, mark: 0 };
 let brokerSync = NOTHING_HELD;
@@ -343,6 +343,14 @@ export function applySnapshot(snap: Snapshot, askedAt = Date.now()) {
   // was on the default account when it was deleted). Otherwise that phone keeps showing the deleted
   // account, where no FBSS trade or balance ever appears.
   const only = snap.shared.account;
+  // Another phone removed the link (or FBSS revoked it). The broker request suppressed simulator
+  // logs, so return to the default account and ask again from zero rather than keeping that request
+  // on every refresh. This also repairs a stale saved choice when the app is reopened.
+  if (!snap.broker && !only.linkedBroker && only.other?.kind !== "fbs" && viewChoice() === "fbs" && chooseView("sim")) {
+    cursor = 0;
+    void switchAccount("sim");
+    return;
+  }
   if (!snap.broker && only.manageHidden && only.other?.kind === "fbs" && chooseView("fbs")) {
     void switchAccount("fbs");
     return;
