@@ -17,19 +17,18 @@ export const RELINK_TEXT = "Link the account again";
 const FAULTS = { relink: RELINK_TEXT, not_found: "Account not found", offline: "Reconnecting to FBSS…" } as const;
 
 /**
- * Linked trading screens look like any other account; this small line only says when FBSS last
- * answered (so a stalled connection is visible) and what is wrong with the link. The Trade screen
- * also names the linked account number.
+ * Linked trading screens keep connection errors visible without displaying the update time.
+ * The Trade screen can also name the linked account number.
  */
 export function LinkedNotice({ showAccount = false }: { showAccount?: boolean } = {}) {
   const { account } = useTerminal();
-  const { at, fault } = useLinkHealth();
-  if (!account.linkedBroker && !fault) return null;
+  const { fault } = useLinkHealth();
+  const showLogin = Boolean(showAccount && account.linkedBroker);
+  if (!fault && !showLogin) return null;
   return (
     <div role="status" className="shrink-0 border-b border-border bg-section px-3 py-0.5 text-center text-[11px] leading-snug text-muted-foreground">
-      {showAccount && account.linkedBroker && <span>FBSS account {account.login} · </span>}
-      {fault && <span className="font-medium text-destructive">{FAULTS[fault]} · </span>}
-      <span>Last update: {at ? new Date(at).toLocaleTimeString("en-GB") : "—"}</span>
+      {showLogin && <span>FBSS account {account.login}{fault ? " · " : ""}</span>}
+      {fault && <span className="font-medium text-destructive">{FAULTS[fault]}</span>}
     </div>
   );
 }
