@@ -365,7 +365,7 @@ export function TradeScreen() {
           }
         />
       )}
-      <LinkedNotice showAccount />
+      <LinkedNotice />
       <Scroll className={ios ? "ios-trade-scroll relative" : "android-trade-scroll"}>
         <TradeSummary />
         <PositionsList sort={sort} />

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 
@@ -30,21 +30,19 @@ async function phone() {
 }
 
 describe("every trade on the linked FBSS account", () => {
-  it("displays Flux Bot positions and the account number without showing the last-update time", async () => {
+  it("displays Flux Bot positions without showing the FBSS account ID or last-update label", async () => {
     const { store, reading, answers } = await phone();
     answers.push(reading(1, [row("11"), row("12", { origin: "fbss-web", type: "sell" }), row("13", { origin: "mt5-simulator" })]));
     await store.syncNow();
     expect(store.getState().positions.map((p) => p.origin)).toEqual(["flux-bot", "fbss-web", "mt5-simulator"]);
     const { PositionsList } = await import("@/components/mt5/screens/Trade");
     const { LinkedNotice } = await import("@/components/mt5/FbsLink");
-    render(<><LinkedNotice showAccount /><PositionsList /></>);
+    render(<><LinkedNotice /><PositionsList /></>);
     expect(screen.getAllByText(/BTCUSD/)).toHaveLength(3);
-    const notice = screen.getByRole("status").textContent ?? "";
-    expect(notice).toContain("24810487");
-    expect(notice).not.toContain("Last update");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/FBSS account/i)).toBeNull();
+    expect(screen.queryByText(/24810487/)).toBeNull();
     expect(store.getLinkHealth().at).toBeGreaterThan(0);
-    const plain = render(<LinkedNotice />);
-    expect(within(plain.container).queryByRole("status")).toBeNull();
   });
 
   it("moves a position that disappears to History", async () => {
@@ -112,6 +110,8 @@ describe("every trade on the linked FBSS account", () => {
     const { LinkedNotice } = await import("@/components/mt5/FbsLink");
     render(<LinkedNotice />);
     expect(screen.getByRole("status").textContent).toContain("Link the account again");
+    expect(screen.getByRole("status").textContent).not.toContain("FBSS account");
+    expect(screen.getByRole("status").textContent).not.toContain("24810487");
     expect(screen.getByRole("status").textContent).not.toContain("Last update");
     expect(pollWaitMs()).toBe(5000);
   });

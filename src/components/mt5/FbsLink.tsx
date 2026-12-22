@@ -6,7 +6,7 @@ import { FBS_DEFAULT_SERVER } from "@/lib/fbs/contract";
 import { linkFbsAccount, modifyFbsPosition, unlinkFbsAccount } from "@/lib/fbs/fbs.functions";
 import { saveFbsProfile } from "@/lib/trading/terminal.functions";
 import { getSpec } from "@/lib/market/symbols";
-import { switchAccount, syncNow, useLinkHealth, useTerminal } from "@/lib/trading/store";
+import { switchAccount, syncNow, useLinkHealth } from "@/lib/trading/store";
 import type { BrokerLink, Position } from "@/lib/trading/types";
 import { BottomSheet } from "./Shell";
 
@@ -17,18 +17,14 @@ export const RELINK_TEXT = "Link the account again";
 const FAULTS = { relink: RELINK_TEXT, not_found: "Account not found", offline: "Reconnecting to FBSS…" } as const;
 
 /**
- * Linked trading screens keep connection errors visible without displaying the update time.
- * The Trade screen can also name the linked account number.
+ * Linked trading screens show only connection errors; the account ID and update time stay hidden.
  */
-export function LinkedNotice({ showAccount = false }: { showAccount?: boolean } = {}) {
-  const { account } = useTerminal();
+export function LinkedNotice() {
   const { fault } = useLinkHealth();
-  const showLogin = Boolean(showAccount && account.linkedBroker);
-  if (!fault && !showLogin) return null;
+  if (!fault) return null;
   return (
     <div role="status" className="shrink-0 border-b border-border bg-section px-3 py-0.5 text-center text-[11px] leading-snug text-muted-foreground">
-      {showLogin && <span>FBSS account {account.login}{fault ? " · " : ""}</span>}
-      {fault && <span className="font-medium text-destructive">{FAULTS[fault]}</span>}
+      <span className="font-medium text-destructive">{FAULTS[fault]}</span>
     </div>
   );
 }
