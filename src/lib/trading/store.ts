@@ -4,7 +4,7 @@ import { initialState } from "./ops";
 import { scalpMark } from "./scalp";
 import type { Account, AdminConfig, Position, Quote, TerminalState } from "./types";
 import { findSpec, registerSynthetic, type SyntheticRow } from "@/lib/market/symbols";
-import { brokerDeposit, brokerPositions, brokerRows, type FbsAccountReply } from "@/lib/fbs/contract";
+import { brokerDeposit, brokerPositions, brokerRows, knowBrokerSymbols, type FbsAccountReply } from "@/lib/fbs/contract";
 
 /**
  * Client copy of the shared terminal. The account, trades and admin settings come from the
@@ -111,7 +111,8 @@ export interface Snapshot {
   /** The broker could not be read: nothing on screen changes. */
   brokerFault?: { code: LinkFault; retryAfter?: number };
 }
-type LinkFault = "unauthorized" | "not_found" | "offline";
+/** "relink": the broker refused this link (401 or 403), so the account card asks to link again. */
+type LinkFault = "relink" | "not_found" | "offline";
 /** What this phone holds of the linked broker account: the broker's revision and its newest deal time. */
 type BrokerSync = { rev: number; mark: number };
 
@@ -250,12 +251,11 @@ const keepShown = (next: Position[], shown: Position[]) => next.map((p) => {
     ? { ...p, markPrice: held.markPrice, brokerProfit: held.brokerProfit }
     : p;
 });
-const pushedAccount = (account: Account, reading: FbsAccountReply, hidden: number): Account => {
+const pushedAccount = (account: Account, reading: FbsAccountReply): Account => {
   const { hiddenTrades: _hidden, ...rest } = account;
   return {
     ...rest, balance: reading.account.balance,
     name: reading.account.name?.trim() || rest.name, login: reading.account.login || rest.login, server: reading.account.server?.trim() || rest.server,
-    ...(hidden ? { hiddenTrades: hidden } : {}),
   };
 };
 /**
@@ -269,10 +269,10 @@ export function applyBrokerPush(reading: FbsAccountReply) {
   noteRev(reading.revision);
   pushed = { reading, at: Date.now() };
   setHealth({ at: pushed.at, fault: "", retryMs: 0 });
-  const { positions, hidden } = brokerPositions(reading);
+  const { positions } = brokerPositions(reading);
   setState((s) => {
     if (!s.account.linkedBroker) return s;
-    const account = { ...pushedAccount(s.account, reading, hidden), deposit: brokerDeposit(reading.account.balance, s.history) };
+    const account = { ...pushedAccount(s.account, reading), deposit: brokerDeposit(reading.account.balance, s.history) };
     return scalpMark({ ...s, account, positions: keepShown(positions, s.positions) }, nowMs());
   });
   if (reading.revision !== brokerSync.rev && reading.revision !== askedRev) {
@@ -313,6 +313,8 @@ export type SavedView = Pick<
 export function restoreSavedView(input: SavedView) {
   let saved = input;
   if (snapshotAccount !== undefined || state.hydrated) return false;
+  // A linked account's saved trades keep the broker's own names for instruments this app does not list.
+  if (saved.account?.linkedBroker) knowBrokerSymbols([...(saved.positions ?? []), ...(saved.deals ?? []), ...(saved.orders ?? []), ...(saved.history ?? [])]);
   // A saved symbol this version does not know yet waits for the server's answer.
   const known = <V>(rec: Record<string, V> | undefined) => Object.fromEntries(Object.entries(rec ?? {}).filter(([k]) => findSpec(k)));
   saved = { ...saved, positions: (saved.positions ?? []).filter((p) => findSpec(p.symbol)), real: known(saved.real), display: known(saved.display), offsets: known(saved.offsets) };
@@ -363,8 +365,8 @@ export function applySnapshot(snap: Snapshot, askedAt = Date.now()) {
   const rev = snap.broker?.rev ?? -1;
   const ahead = pushed !== null && (rev < 0 ? pushed.at >= askedAt : pushed.reading.revision > rev || (pushed.reading.revision === rev && pushed.at >= askedAt));
   if (snap.broker && live && pushed && ahead && snap.shared.account.linkedBroker) {
-    const { positions, hidden } = brokerPositions(pushed.reading);
-    snap = { ...snap, shared: { ...snap.shared, positions, account: pushedAccount(snap.shared.account, pushed.reading, hidden) } };
+    const { positions } = brokerPositions(pushed.reading);
+    snap = { ...snap, shared: { ...snap.shared, positions, account: pushedAccount(snap.shared.account, pushed.reading) } };
   } else if (snap.broker && rev >= 0) {
     // This reading knew of a change the feed has not delivered: the feed is late, so read in quick turns.
     if (live && (!pushed || pushed.reading.revision < rev)) behindUntil = Date.now() + FEED_BEHIND_MS;
@@ -377,6 +379,8 @@ export function applySnapshot(snap: Snapshot, askedAt = Date.now()) {
   brokerSync = snap.broker ?? NOTHING_HELD;
   snapshotAccount = snap.accountId;
   if (snap.symbols?.length) registerSynthetic(snap.symbols);
+  // A broker trade in an instrument this app does not list is shown under the broker's own name.
+  if (snap.broker) knowBrokerSymbols([...snap.shared.positions, ...snap.logs.map((r) => r.data)]);
   setState((s) => {
     // Watched Deriv prices are not part of the saved account: keep the last one through a missed refresh
     // and work out the tick direction against what this phone showed before.

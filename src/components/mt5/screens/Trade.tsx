@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { getSpec } from "@/lib/market/symbols";
+import { getSpec, isListed } from "@/lib/market/symbols";
 import { closePrice, fmtMoney, fmtPrice, positionProfit, shownTradePrice, summarize } from "@/lib/trading/calc";
 import { dispatch, getState, setState, useTerminal } from "@/lib/trading/store";
 import type { Position } from "@/lib/trading/types";
@@ -233,17 +233,20 @@ export function PositionsList({
           items={[
             { label: "Close position", onClick: () => setClosing(target) },
             ...(target.brokerTicket ? [{ label: "Modify position", onClick: () => setModifying(target) }] : []),
-            {
-              label: "New order",
-              onClick: () => navigate({ to: "/order", search: { symbol: target.symbol } }),
-            },
-            {
-              label: "Chart",
-              onClick: () => {
-                setState((st) => ({ ...st, chart: { ...st.chart, symbol: target.symbol } }));
-                navigate({ to: "/charts" });
+            // A broker-only instrument has no chart or order ticket in this app.
+            ...(isListed(target.symbol) ? [
+              {
+                label: "New order",
+                onClick: () => navigate({ to: "/order", search: { symbol: target.symbol } }),
               },
-            },
+              {
+                label: "Chart",
+                onClick: () => {
+                  setState((st) => ({ ...st, chart: { ...st.chart, symbol: target.symbol } }));
+                  navigate({ to: "/charts" });
+                },
+              },
+            ] : []),
           ]}
         />
       )}
@@ -362,7 +365,7 @@ export function TradeScreen() {
           }
         />
       )}
-      <LinkedNotice showLastUpdate={false} />
+      <LinkedNotice showAccount />
       <Scroll className={ios ? "ios-trade-scroll relative" : "android-trade-scroll"}>
         <TradeSummary />
         <PositionsList sort={sort} />

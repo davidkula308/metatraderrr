@@ -182,13 +182,13 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, want
   let reply;
   try { if (read.error) throw read.error; reply = parse(fbsAccountReply, read.reply); } catch (error) {
     if (!(error instanceof FbsError)) throw error;
-    // Only the broker saying this token was revoked removes the link; anything else keeps it and is tried again.
-    if (error.status === 403 && error.code === "token_revoked") return local();
+    // No broker answer removes the link by itself: a refusal (401 or 403) asks the customer to link again
+    // on the account card, and anything else keeps the last reading and is tried again.
     console.warn("[fbs] account read failed", error.status, error.code);
-    const code = error.status === 401 ? "unauthorized" : error.status === 404 ? "not_found" : "offline";
+    const code = error.status === 401 || error.status === 403 ? "relink" : error.status === 404 ? "not_found" : "offline";
     return { ...snap, brokerFault: { code, ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}) } };
   }
-  const { positions, hidden } = brokerPositions(reply);
+  const { positions } = brokerPositions(reply);
   const first = want.mark <= 0;
   // Deals are read when the broker says something changed or the phone asks again (it sends no revision
   // every ten seconds), from a minute before the newest deal it holds so a late-booked one is not missed.
@@ -197,7 +197,7 @@ export async function withBroker(accountId: string, snap: TerminalSnapshot, want
   const account: Account = {
     name: reply.account.name?.trim() || link.name, login: reply.account.login || link.login, server: reply.account.server?.trim() || link.server,
     leverage: link.leverage, balance: reply.account.balance, withdrawal: 0, linkedBroker: link,
-    other: { kind: "sim", name: own.name, login: own.login, server: own.server, balance: own.balance, ...(own.manageHidden ? { manageHidden: true } : {}) }, ...(hidden ? { hiddenTrades: hidden } : {}),
+    other: { kind: "sim", name: own.name, login: own.login, server: own.server, balance: own.balance, ...(own.manageHidden ? { manageHidden: true } : {}) },
   };
   return {
     ...snap, shared: { ...snap.shared, account, positions }, logs: past ? brokerLogs(past.deals) : [], full: first,

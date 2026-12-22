@@ -13,24 +13,23 @@ import { BottomSheet } from "./Shell";
 const field = "mt-1 block h-12 w-full border-b border-input bg-transparent text-[17px] text-foreground outline-hidden focus:border-primary";
 const action = "h-12 w-full rounded-full bg-primary font-semibold text-primary-foreground disabled:opacity-60";
 
-const FAULTS = { unauthorized: "Link key mismatch", not_found: "Account not found", offline: "Reconnecting to FBSS…" } as const;
+export const RELINK_TEXT = "Link the account again";
+const FAULTS = { relink: RELINK_TEXT, not_found: "Account not found", offline: "Reconnecting to FBSS…" } as const;
 
 /**
  * Linked trading screens look like any other account; this small line only says when FBSS last
- * answered (so a stalled connection is visible), what is wrong with the link, and when some broker
- * trades cannot be listed.
+ * answered (so a stalled connection is visible) and what is wrong with the link. The Trade screen
+ * also names the linked account number.
  */
-export function LinkedNotice({ showLastUpdate = true }: { showLastUpdate?: boolean } = {}) {
+export function LinkedNotice({ showAccount = false }: { showAccount?: boolean } = {}) {
   const { account } = useTerminal();
   const { at, fault } = useLinkHealth();
   if (!account.linkedBroker && !fault) return null;
-  const hidden = account.hiddenTrades ?? 0;
-  if (!showLastUpdate && !fault && hidden === 0) return null;
   return (
     <div role="status" className="shrink-0 border-b border-border bg-section px-3 py-0.5 text-center text-[11px] leading-snug text-muted-foreground">
-      {fault && <span className="font-medium text-destructive">{FAULTS[fault]}{showLastUpdate || hidden > 0 ? " · " : ""}</span>}
-      {showLastUpdate && <span>Last update: {at ? new Date(at).toLocaleTimeString("en-GB") : "—"}</span>}
-      {hidden > 0 && <span>{`${showLastUpdate ? " · " : ""}${hidden} trade${hidden === 1 ? "" : "s"} in symbols this app does not list ${hidden === 1 ? "is" : "are"} not shown.`}</span>}
+      {showAccount && account.linkedBroker && <span>FBSS account {account.login} · </span>}
+      {fault && <span className="font-medium text-destructive">{FAULTS[fault]} · </span>}
+      <span>Last update: {at ? new Date(at).toLocaleTimeString("en-GB") : "—"}</span>
     </div>
   );
 }

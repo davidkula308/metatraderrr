@@ -22,16 +22,17 @@ export const BROKER_POLL_MS = 400;
  *  taken at once whenever the feed reports a change, to fetch the new deals). The moment a reading is
  *  ahead of the feed, the app returns to BROKER_POLL_MS for a while: a late feed must never slow a phone. */
 export const BROKER_LIVE_POLL_MS = 1_000;
-/** After a read the broker did not answer, unless it named its own wait. */
-export const BROKER_RETRY_MS = 2_000;
+/** After a read the broker did not answer, unless it named its own wait: the last reading stays on screen. */
+export const BROKER_RETRY_MS = 1_000;
+/** While the broker refuses the link (401 or 403): slow checks, so linking again on another phone is noticed. */
+export const BROKER_RELINK_MS = 5_000;
 
 /** Time between refreshes for what this phone shows right now; null stops until the app is reopened. */
 export function pollWaitMs(): number | null {
   const { account, positions, engine } = getState();
   const { fault, retryMs } = getLinkHealth();
-  if (fault === "unauthorized") return null;
-  if (fault === "not_found") return 10_000;
-  if (fault === "offline") return retryMs || BROKER_RETRY_MS;
+  if (fault === "relink") return BROKER_RELINK_MS;
+  if (fault) return retryMs || BROKER_RETRY_MS;
   if (account.linkedBroker) return brokerFeedKeepsUp() ? BROKER_LIVE_POLL_MS : BROKER_POLL_MS;
   // Poll fast only while trades or a bot are live; an idle account needs far fewer requests.
   return positions.length > 0 || ["scheduled", "running", "stopping"].includes(engine.status) ? 150 : 1000;

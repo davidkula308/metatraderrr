@@ -30,7 +30,7 @@ export function syntheticBadge(name: string): string {
 
 export function SymbolIcon({ symbol, size = 40 }: { symbol: string; size?: number }) {
   const spec = getSpec(symbol);
-  if (spec.kind === "synthetic") {
+  if (spec.kind === "synthetic" || spec.kind === "broker") {
     const text = syntheticBadge(symbol);
     return (
       <span

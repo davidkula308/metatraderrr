@@ -18,7 +18,7 @@ async function linked() {
 describe("the FBSS link on a phone", () => {
   it("keeps the account on screen and names the problem when the broker cannot be read", async () => {
     const { store, reply } = await linked();
-    const answers: unknown[] = [reply(100, 7), { ...reply(0, 0), broker: undefined, brokerFault: { code: "offline", retryAfter: 5 } }, { ...reply(0, 0), broker: undefined, brokerFault: { code: "unauthorized" } }];
+    const answers: unknown[] = [reply(100, 7), { ...reply(0, 0), broker: undefined, brokerFault: { code: "offline", retryAfter: 5 } }, { ...reply(0, 0), broker: undefined, brokerFault: { code: "relink" } }];
     store.setTransport({ sync: (() => Promise.resolve(answers.shift())) as never, send: (() => new Promise(() => undefined)) as never });
     await store.syncNow();
     expect(store.getLinkHealth().fault).toBe("");
@@ -29,7 +29,7 @@ describe("the FBSS link on a phone", () => {
     expect(store.getState().account.balance).toBe(100);
     expect(store.getState().account.linkedBroker).toBeTruthy();
     await store.syncNow();
-    expect(store.getLinkHealth().fault).toBe("unauthorized");
+    expect(store.getLinkHealth().fault).toBe("relink");
     expect(store.getState().account.balance).toBe(100);
   });
 

@@ -9,7 +9,7 @@ import { fmtMoney } from "@/lib/trading/calc";
 import { downloadApk, applyUpdate, fetchLatestUpdate, isAndroidApp } from "@/lib/app-update";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { setState, switchAccount, unlockAdmin, useTerminal } from "@/lib/trading/store";
+import { setState, switchAccount, unlockAdmin, useLinkHealth, useTerminal } from "@/lib/trading/store";
 import type { UiSettings } from "@/lib/trading/types";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,7 @@ import { BottomSheet, EmptyState, IconBtn, Page, PopupMenu, Scroll, TopBar } fro
 import { setDeviceTheme, useAppInterface, useDarkTheme } from "@/lib/interface";
 import { CurrentDeviceLicense } from "../CurrentDeviceLicense";
 import { IosSettings } from "./IosSettings";
-import { FbsLinkSheet, useUnlinkFbs } from "../FbsLink";
+import { FbsLinkSheet, RELINK_TEXT, useUnlinkFbs } from "../FbsLink";
 
 export function MessagesScreen() {
   return (
@@ -487,6 +487,8 @@ export function AccountsScreen() {
   }, [viewKind, s.account.login, s.account.balance]);
   const otherBalance = other ? other.balance ?? rememberedBalance(other.kind, other.login) : undefined;
   const hasFbs = Boolean(linked) || other?.kind === "fbs";
+  // FBSS refused this link (401 or 403): the card says so and the plus opens the link form again.
+  const relink = useLinkHealth().fault === "relink";
   const [switching, setSwitching] = useState(false);
   const open = (view: "sim" | "fbs") => {
     if (switching) return;
@@ -503,7 +505,7 @@ export function AccountsScreen() {
             <IconBtn label="Account details" onClick={() => setDetails(true)}>
               <ContactRound className="size-6" strokeWidth={1.8} />
             </IconBtn>
-            <IconBtn label="Add account" onClick={() => (hasFbs ? toast("Your FBSS account is already linked. Tap its card to open it") : setLinking(true))}>
+            <IconBtn label="Add account" onClick={() => (hasFbs && !relink ? toast("Your FBSS account is already linked. Tap its card to open it") : setLinking(true))}>
               <Plus className="size-6" strokeWidth={1.8} />
             </IconBtn>
             <IconBtn label="Account options" onClick={() => setOptions(true)}>
@@ -524,6 +526,7 @@ export function AccountsScreen() {
             <CircleAlert className="size-4 shrink-0" strokeWidth={1.6} aria-hidden />
           </div>
           <div className="mt-1 font-condensed text-[18px] font-medium text-muted-foreground">{accountRef(s.account.login)}, Hedge</div>
+          {relink && <button type="button" role="alert" onClick={() => setLinking(true)} className="mt-3 font-condensed text-[18px] font-semibold text-destructive underline underline-offset-4">{RELINK_TEXT}</button>}
           <div className="mt-8 flex items-center justify-between gap-1">
             <Button variant="ghost" size="icon" aria-label="Account QR code" title="Account QR code" onClick={() => toast(`${s.account.login} — ${s.account.server}`)} className="shrink-0 text-muted-foreground">
               <QrCode className="size-5" strokeWidth={1.5} />

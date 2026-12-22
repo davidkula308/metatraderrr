@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { resolveSymbol } from "@/lib/market/symbols";
+import { isListed, registerBrokerSymbol, resolveSymbol } from "@/lib/market/symbols";
 import { round2 } from "@/lib/trading/calc";
 import type { LogEntry } from "@/lib/trading/commands";
 import type { ClosedPosition, Deal, OrderRec, Position, TerminalState } from "@/lib/trading/types";
@@ -14,12 +14,17 @@ const number = z.preprocess((v) => (v === null || v === undefined || v === "" ? 
 /** Milliseconds, or a date the broker wrote as text. */
 const time = z.preprocess((v) => (typeof v === "string" && !/^\d+$/.test(v) ? Date.parse(v) : v), number);
 const id = z.union([z.string().min(1).max(100), z.number()]).transform(String);
+/** A detail the broker left out or wrote oddly is shown as zero instead of hiding the whole trade. */
+const soft = number.catch(0);
+/** "BUY", " Sell " or MetaTrader's 0 / 1. */
+const side = z.preprocess((v) => (v === 0 || v === "0" ? "buy" : v === 1 || v === "1" ? "sell" : typeof v === "string" ? v.trim().toLowerCase() : v), z.enum(["buy", "sell"]));
+const lower = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : v);
 const label = z.preprocess((v) => (typeof v === "string" ? v.slice(0, 40) : undefined), z.string().optional());
 
 export const fbsPosition = z.object({
-  ticket: id, symbol: z.string().min(1).max(60), type: z.enum(["buy", "sell"]),
-  volume: number, openPrice: number, openTime: time, currentPrice: number,
-  sl: number, tp: number, swap: number, commission: number, profit: number, origin: label,
+  ticket: id, symbol: z.string().min(1).max(60), type: side,
+  volume: number, openPrice: number, openTime: time.catch(0), currentPrice: number,
+  sl: soft, tp: soft, swap: soft, commission: soft, profit: number, origin: label,
 });
 export type FbsPosition = z.infer<typeof fbsPosition>;
 
@@ -36,9 +41,9 @@ export const fbsAccountReply = z.object({
 export type FbsAccountReply = z.infer<typeof fbsAccountReply>;
 
 export const fbsDeal = z.object({
-  ticket: id, positionTicket: id, time, symbol: z.string().max(60).nullish(), type: z.string().max(20),
-  entry: z.enum(["in", "out"]).nullish(), volume: number, price: number, profit: number,
-  swap: number, commission: number, comment: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 200) : null), z.string().nullable()), origin: label,
+  ticket: id, positionTicket: id, time, symbol: z.string().max(60).nullish(), type: z.preprocess(lower, z.string().max(20)),
+  entry: z.preprocess(lower, z.enum(["in", "out"]).nullish()).catch(null), volume: soft, price: number, profit: number,
+  swap: soft, commission: soft, comment: z.preprocess((v) => (typeof v === "string" ? v.slice(0, 200) : null), z.string().nullable()), origin: label,
 });
 export type FbsDeal = z.infer<typeof fbsDeal>;
 export const fbsHistoryReply = z.object({ deals: z.array(fbsDeal.nullable().catch(null)).max(5000).transform((rows) => rows.filter((d): d is FbsDeal => d !== null)), nextCursor: z.union([z.string().max(400), z.number()]).nullish() });
@@ -91,12 +96,42 @@ export function localSymbol(raw: string): string | null {
   return resolveSymbol(raw) ?? resolveSymbol(plain) ?? (plain.endsWith("USDT") ? resolveSymbol(plain.slice(0, -1)) : null);
 }
 
-/** Open trades exactly as the broker reports them; its margin is shared out so the totals add up to its own. */
-export function brokerPositions(reply: FbsAccountReply): { positions: Position[]; hidden: number } {
-  const known = reply.positions.flatMap((p) => {
-    const symbol = localSymbol(p.symbol);
-    return symbol ? [{ p, symbol }] : [];
-  });
+/** Decimal places the broker wrote a price with (at least two), for an instrument this app has no entry for. */
+export function priceDigits(...prices: number[]): number {
+  let most = 2;
+  for (const n of prices) {
+    if (!Number.isFinite(n)) continue;
+    const text = String(n);
+    if (text.includes("e")) continue;
+    const dot = text.indexOf(".");
+    most = Math.max(most, dot < 0 ? 0 : text.length - dot - 1);
+  }
+  return Math.min(most, 8);
+}
+
+/** The name a broker trade is listed under: this app's own, or the broker's when the app lists nothing like it. */
+export const shownSymbol = (raw: string, ...prices: number[]) => localSymbol(raw) ?? registerBrokerSymbol(raw, priceDigits(...prices));
+
+/**
+ * A phone receives broker trades already named by the server: learn the broker-only names among them
+ * (open trades, deals, orders and closed trades alike) so every screen can round and label them.
+ */
+export function knowBrokerSymbols(rows: readonly unknown[]) {
+  for (const row of rows) {
+    if (typeof row !== "object" || row === null) continue;
+    const r = row as Record<string, unknown>;
+    const symbol = r["symbol"];
+    if (typeof symbol !== "string" || !symbol || isListed(symbol)) continue;
+    registerBrokerSymbol(symbol, priceDigits(...["price", "openPrice", "closePrice", "markPrice"].map((k) => r[k]).filter((n): n is number => typeof n === "number")));
+  }
+}
+
+/**
+ * Every open trade exactly as the broker reports it, whichever app opened it; its margin is shared out
+ * so the totals add up to its own. None is left out for its origin or its instrument.
+ */
+export function brokerPositions(reply: FbsAccountReply): { positions: Position[] } {
+  const known = reply.positions.map((p) => ({ p, symbol: shownSymbol(p.symbol, p.openPrice, p.currentPrice) }));
   const weight = known.reduce((sum, { p }) => sum + p.volume * p.openPrice, 0);
   const positions = known.map(({ p, symbol }): Position => ({
     ticket: ticketNumber(p.ticket), symbol, type: p.type, volume: p.volume, openPrice: p.openPrice, openTime: p.openTime,
@@ -106,7 +141,7 @@ export function brokerPositions(reply: FbsAccountReply): { positions: Position[]
     brokerMargin: weight > 0 ? (reply.account.margin * p.volume * p.openPrice) / weight : reply.account.margin / known.length,
     ...(p.origin ? { origin: p.origin } : {}),
   }));
-  return { positions, hidden: reply.positions.length - known.length };
+  return { positions };
 }
 
 /** The broker's deals as this app's History lists: closed positions, orders and deals. */
@@ -116,7 +151,7 @@ export function brokerLogs(deals: FbsDeal[]): LogEntry[] {
   for (const d of deals) if (d.entry === "in") opened.set(d.positionTicket, d);
   for (const d of deals) {
     const side = d.type === "buy" || d.type === "sell" ? d.type : null;
-    const symbol = d.symbol ? localSymbol(d.symbol) : null;
+    const symbol = d.symbol?.trim() ? shownSymbol(d.symbol, d.price) : null;
     if (!side) {
       if (d.type === "balance") {
         const deal: Deal = { ticket: ticketNumber(d.ticket), order: 0, time: d.time, symbol: null, type: "balance", entry: null, volume: 0, price: 0, profit: d.profit, comment: d.comment ?? "" };
@@ -182,8 +217,8 @@ const REFUSALS: Record<string, string> = {
   not_found: "This position is no longer open",
   request_conflict: "The broker already has a different request with this ID",
   login_taken: "That account number is already used at FBSS",
-  token_revoked: "The broker link was removed. Link the account again",
-  unauthorized: "The broker did not accept this app's link key",
+  token_revoked: "Link the account again",
+  unauthorized: "Link the account again",
   link_key_missing: "The FBSS link key has not been saved in this app yet",
   broker_unreachable: "The broker could not be reached, try again",
 };

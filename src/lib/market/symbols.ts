@@ -1,4 +1,4 @@
-export type SymbolKind = "fx" | "metal" | "crypto" | "synthetic";
+export type SymbolKind = "fx" | "metal" | "crypto" | "synthetic" | "broker";
 
 export interface SymbolSpec {
   name: string;
@@ -189,14 +189,37 @@ export function subscribeSymbols(l: () => void) {
 }
 export const getSymbolsVersion = () => symbolsVersion;
 
+/** Instruments a linked broker trades that this app does not list, under the broker's own names. */
+const brokerOnly = new Map<string, SymbolSpec>();
+const BROKER_ONLY_MAX = 300;
+
+/** True for a pair or index this app prices, charts and trades itself. */
+export const isListed = (name: string) => Boolean(SYMBOL_MAP[name] ?? synthetic.get(name));
+
+/**
+ * Remember a broker's instrument this app does not list, so its trades can be shown under the broker's
+ * own name with the broker's own numbers. It is display only: never priced, charted, offered in a
+ * picker or accepted from a controller, and never mapped to another instrument.
+ */
+export function registerBrokerSymbol(raw: string, digits: number): string {
+  const name = raw.trim().replace(/\s+/g, " ").slice(0, 60) || "Unknown";
+  if (isListed(name)) return name;
+  const d = Math.max(0, Math.min(8, Number.isFinite(digits) ? Math.round(digits) : 2));
+  const old = brokerOnly.get(name);
+  if (old && old.digits >= d) return name;
+  if (!old && brokerOnly.size >= BROKER_ONLY_MAX) { const first = brokerOnly.keys().next().value; if (first !== undefined) brokerOnly.delete(first); }
+  brokerOnly.set(name, { name, description: "FBSS instrument", yahoo: "", digits: d, contract: 1, spread: 0, base: "USD", quote: "USD", kind: "broker" });
+  return name;
+}
+
 export function findSpec(name: string): SymbolSpec | undefined {
-  return SYMBOL_MAP[name] ?? synthetic.get(name);
+  return SYMBOL_MAP[name] ?? synthetic.get(name) ?? brokerOnly.get(name);
 }
 
 /** The app's own name for what a controller sent (exact name, any letter case, or the Deriv feed code). */
 export function resolveSymbol(input: string): string | null {
   const text = input.trim().replace(/\s+/g, " ");
-  return findSpec(text)?.name ?? aliases.get(text.toLowerCase()) ?? null;
+  return (isListed(text) ? text : null) ?? aliases.get(text.toLowerCase()) ?? null;
 }
 
 export class UnknownSymbolError extends Error {

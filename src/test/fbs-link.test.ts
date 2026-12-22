@@ -16,9 +16,9 @@ const reply = fbsAccountReply.parse({
 
 describe("FBSS linked account", () => {
   it("shows the broker's own profit, price and margin instead of recalculating them", () => {
-    const { positions, hidden } = brokerPositions(reply);
-    expect(hidden).toBe(1);
-    expect(positions.map((p) => p.symbol)).toEqual(["BTCUSD", "XAUUSD"]);
+    const { positions } = brokerPositions(reply);
+    // An instrument this app does not list is shown under the broker's own name, never dropped.
+    expect(positions.map((p) => p.symbol)).toEqual(["BTCUSD", "XAUUSD", "NOT-A-SYMBOL"]);
     const [btc] = positions;
     if (!btc) throw new Error("missing position");
     expect(positionProfit(btc, 1, {})).toBe(10);
@@ -32,11 +32,11 @@ describe("FBSS linked account", () => {
 
   it("keeps which app opened each trade and a stable number for the broker's text ticket", () => {
     const { positions } = brokerPositions(reply);
-    expect(positions.map((p) => p.origin)).toEqual(["flux-bot", "mt5-simulator"]);
+    expect(positions.map((p) => p.origin)).toEqual(["flux-bot", "mt5-simulator", undefined]);
     expect(positions[0]?.brokerTicket).toBe("0b0e6c1a-1111-4222-8333-444455556666");
     expect(ticketNumber("0b0e6c1a-1111-4222-8333-444455556666")).toBe(positions[0]?.ticket);
     expect(Number.isSafeInteger(positions[0]?.ticket)).toBe(true);
-    expect(new Set(positions.map((p) => p.ticket)).size).toBe(2);
+    expect(new Set(positions.map((p) => p.ticket)).size).toBe(3);
     expect(localSymbol("btcusdt")).toBe("BTCUSD");
   });
 
