@@ -145,14 +145,48 @@ async function save(accountId: string, expected: number, shared: SharedState, lo
   return typeof data === "number" && data > 0;
 }
 
+/** The database hands back at most this many rows per request, whatever limit is asked for. */
+const LOG_PAGE = 1000;
+/** How much of each list a phone gets when it loads an account afresh. */
+const FULL_READ: { kind: LogKind; balance?: true; rows: number }[] = [
+  { kind: "history", rows: 2000 }, { kind: "deal", rows: 2500 }, { kind: "order", rows: 2500 }, { kind: "journal", rows: 400 },
+  // Deposits and withdrawals are kept for good, however many trades came after them.
+  { kind: "deal", balance: true, rows: 1000 },
+];
+
 async function readLogs(accountId: string, since: number): Promise<LogEntry[]> {
-  const query = accountId === OWNER_ACCOUNT ? supabaseAdmin.from('terminal_log').select('id, kind, data') : supabaseAdmin.from('account_logs').select('id, kind, data').eq('account_id', accountId);
-  const { data, error } = await query
-    .gt("id", since)
-    .order("id", { ascending: false })
-    .limit(since > 0 ? 1000 : 4000);
-  if (error) throw new TerminalUnavailableError(`Could not load history: ${error.message}`);
-  return (data ?? []).map((r) => ({ id: Number(r.id), kind: r.kind as LogKind, data: r.data as unknown as LogData }));
+  type Raw = { id: number; kind: string; data: unknown };
+  const page = async (part: { kind: LogKind; balance?: true } | null, after: number, before: number | null, rows: number): Promise<Raw[]> => {
+    let query = accountId === OWNER_ACCOUNT ? supabaseAdmin.from('terminal_log').select('id, kind, data') : supabaseAdmin.from('account_logs').select('id, kind, data').eq('account_id', accountId);
+    if (part) query = query.eq("kind", part.kind);
+    if (part?.balance) query = query.eq("data->>type", "balance");
+    if (before !== null) query = query.lt("id", before);
+    const { data, error } = await query.gt("id", after).order("id", { ascending: false }).limit(rows);
+    if (error) throw new TerminalUnavailableError(`Could not load history: ${error.message}`);
+    return data ?? [];
+  };
+  let raw: Raw[];
+  if (since > 0) raw = await page(null, since, null, LOG_PAGE);
+  else {
+    // A busy account writes thousands of rows an hour: each list is read on its own, page by page, so
+    // journal lines and newer trades never push closed trades or balance records out of the reply.
+    const lists = await Promise.all(FULL_READ.map(async (part) => {
+      const got: Raw[] = [];
+      let before: number | null = null;
+      while (got.length < part.rows) {
+        const asked = Math.min(LOG_PAGE, part.rows - got.length);
+        const rows = await page(part, 0, before, asked);
+        got.push(...rows);
+        const last = rows[rows.length - 1];
+        if (rows.length < asked || !last) break;
+        before = Number(last.id);
+      }
+      return got;
+    }));
+    const seen = new Set<number>();
+    raw = lists.flat().filter((r) => !seen.has(Number(r.id)) && Boolean(seen.add(Number(r.id))));
+  }
+  return raw.map((r) => ({ id: Number(r.id), kind: r.kind as LogKind, data: r.data as unknown as LogData }));
 }
 
 async function hydrate(accountId: string, row: Row | null, now: number): Promise<TerminalState> {
